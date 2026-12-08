@@ -2,11 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,11 +19,15 @@ import {
   Plug,
   RefreshCw,
   Search,
-  Target,
   Tv,
-  Wifi,
 } from 'lucide-react';
-import { BrandLogo } from '@/components/BrandLogo';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
+import { ConversionBar } from '@/components/ui/ConversionBar';
+import { EntregoLogo } from '@/components/ui/EntregoLogo';
+import { LiveStatusPill } from '@/components/ui/LiveStatusPill';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Sparkline } from '@/components/ui/Sparkline';
 import { CATEGORIAS_IFOOD, CORES_IFOOD } from '@/lib/constants';
 import { formatDateBR } from '@/lib/domain';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
@@ -39,79 +43,92 @@ function formatDateTimeSP(iso: string | null | undefined): string {
   if (!iso) return 'Nunca';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('pt-BR', {
+  return d.toLocaleTimeString('pt-BR', {
     timeZone: 'America/Sao_Paulo',
-    day: '2-digit',
-    month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
   });
 }
 
-function MetricTable({
+function PrecisionTable({
   title,
   colLabel,
   rows,
   totais,
   rodLabel,
-  showDot = false,
+  showAvatar = false,
 }: {
   title: string;
   colLabel: string;
   rows: RowMetric[];
   totais: { env: number; lib: number; rod: number; taxaLib: number };
   rodLabel: string;
-  showDot?: boolean;
+  showAvatar?: boolean;
 }) {
   return (
-    <div className="glass-panel rounded-2xl p-5">
-      <h3 className="mb-4 font-display text-lg font-bold text-white">{title}</h3>
+    <div className="surface-card rounded-xl p-5">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-sm font-semibold tracking-tight text-white">{title}</h3>
+        <span className="font-mono text-[11px] text-zinc-500">
+          {totais.taxaLib}% conv.
+        </span>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-[#8FA3CF]">
-              <th className="pb-2.5 text-left font-semibold">{colLabel}</th>
-              <th className="pb-2.5 text-center font-semibold">Enviados</th>
-              <th className="pb-2.5 text-center font-semibold">Liberados</th>
-              <th className="pb-2.5 text-center font-semibold">{rodLabel}</th>
-              <th className="pb-2.5 text-right font-semibold">Conv.</th>
+            <tr className="border-b border-white/[0.07] font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+              <th className="pb-2.5 text-left font-medium">{colLabel}</th>
+              <th className="pb-2.5 text-center font-medium">Env</th>
+              <th className="pb-2.5 text-center font-medium">Lib</th>
+              <th className="pb-2.5 text-center font-medium">{rodLabel}</th>
+              <th className="w-28 pb-2.5 text-right font-medium">Conv.</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.06] tabular-nums">
+          <tbody className="divide-y divide-white/[0.05] tabular-nums">
             {rows.map((r) => {
               const pct = r.env > 0 ? Math.round((r.lib / r.env) * 100) : 0;
               return (
-                <tr key={r.rotulo} className="hover:bg-white/[0.025]">
-                  <td className="py-2.5 font-medium text-slate-100">
-                    {showDot && (
-                      <span
-                        className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: r.cor }}
-                      />
+                <tr key={r.rotulo} className="transition-colors hover:bg-white/[0.02]">
+                  <td className="py-2.5 font-medium text-zinc-200">
+                    {showAvatar && (
+                      <span className="mr-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] font-mono text-[11px] font-medium text-zinc-300 align-middle">
+                        {r.rotulo.slice(0, 1)}
+                      </span>
                     )}
                     {r.rotulo}
                   </td>
-                  <td className={`py-2.5 text-center font-semibold ${r.env ? 'text-[#FF9F43]' : 'text-slate-600'}`}>
+                  <td className={`py-2.5 text-center font-mono ${r.env ? 'font-medium text-white' : 'text-zinc-700'}`}>
                     {r.env}
                   </td>
-                  <td className={`py-2.5 text-center font-semibold ${r.lib ? 'text-[#2EE59D]' : 'text-slate-600'}`}>
+                  <td className={`py-2.5 text-center font-mono ${r.lib ? 'font-medium text-emerald-400' : 'text-zinc-700'}`}>
                     {r.lib}
                   </td>
-                  <td className={`py-2.5 text-center font-semibold ${r.rod ? 'text-[#5B9BFF]' : 'text-slate-600'}`}>
+                  <td className={`py-2.5 text-center font-mono ${r.rod ? 'text-zinc-300' : 'text-zinc-700'}`}>
                     {r.rod}
                   </td>
-                  <td className="py-2.5 text-right font-mono text-xs text-[#8FA3CF]">
-                    {r.env ? `${pct}%` : '—'}
+                  <td className="py-2.5 pl-3 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <ConversionBar
+                        percent={pct}
+                        color={pct >= 70 ? '#10B981' : '#0A66FF'}
+                        className="w-12"
+                      />
+                      <span className="w-8 font-mono text-xs text-zinc-400">
+                        {r.env ? `${pct}%` : '—'}
+                      </span>
+                    </div>
                   </td>
                 </tr>
               );
             })}
-            <tr className="border-t-2 border-[#5B9BFF]/40 bg-[#2B68E8]/15 font-bold text-white">
-              <td className="py-2.5 pl-2">TOTAL</td>
-              <td className="py-2.5 text-center text-[#FF9F43]">{totais.env}</td>
-              <td className="py-2.5 text-center text-[#2EE59D]">{totais.lib}</td>
-              <td className="py-2.5 text-center text-[#5B9BFF]">{totais.rod}</td>
-              <td className="py-2.5 pr-2 text-right font-mono text-xs text-[#2EE59D]">{totais.taxaLib}%</td>
+            <tr className="border-t border-white/[0.12] bg-white/[0.025] font-semibold text-white">
+              <td className="py-2.5 pl-2">Total</td>
+              <td className="py-2.5 text-center font-mono">{totais.env}</td>
+              <td className="py-2.5 text-center font-mono text-emerald-400">{totais.lib}</td>
+              <td className="py-2.5 text-center font-mono text-zinc-300">{totais.rod}</td>
+              <td className="py-2.5 pr-2 text-right font-mono text-xs text-emerald-400">
+                {totais.taxaLib}%
+              </td>
             </tr>
           </tbody>
         </table>
@@ -120,27 +137,31 @@ function MetricTable({
   );
 }
 
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: '#111114',
+  border: '1px solid rgba(255,255,255,0.1)',
+  borderRadius: '10px',
+  fontSize: '12px',
+  color: '#FAFAFA',
+};
+
 export default function DashboardPage() {
   const [tab, setTab] = useState<TabKey>('hoje');
   const [data, setData] = useState<DashboardFullPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [realtimeOk, setRealtimeOk] = useState(false);
 
-  // Filtros das abas
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [useDt1, setUseDt1] = useState(false);
-  const [ifoodDays, setIfoodDays] = useState<14 | 30>(14);
+  const [ifoodDays, setIfoodDays] = useState<'14' | '30'>('14');
 
-  // Inputs de custos e metas
   const [custoDiaInput, setCustoDiaInput] = useState('0');
   const [custoSemanaInput, setCustoSemanaInput] = useState('0');
-  const [goalForm, setGoalForm] = useState({ env: '0', lib: '0', rod: '0', custo: '0' });
-  const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [custoMesInput, setCustoMesInput] = useState('0');
 
-  // Filtros da aba Base de Leads
   const [search, setSearch] = useState('');
   const [filterEtapa, setFilterEtapa] = useState('');
   const [filterRegiao, setFilterRegiao] = useState('');
@@ -148,9 +169,14 @@ export default function DashboardPage() {
   const [filterIfood, setFilterIfood] = useState('');
   const [page, setPage] = useState(1);
 
+  const flash = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 4000);
+  };
+
   const loadData = useCallback(async () => {
     try {
-      const params = new URLSearchParams({ mode: 'full', ifoodDays: String(ifoodDays) });
+      const params = new URLSearchParams({ mode: 'full', ifoodDays });
       if (selectedDate) params.set('date', selectedDate);
       if (selectedMonth) params.set('month', selectedMonth);
       if (useDt1) params.set('useDt1', 'true');
@@ -165,12 +191,7 @@ export default function DashboardPage() {
 
       setCustoDiaInput(String(json.custoDia || 0));
       setCustoSemanaInput(String(json.custoSemana || 0));
-      setGoalForm({
-        env: String(json.monthly.meta.meta_env || 0),
-        lib: String(json.monthly.meta.meta_lib || 0),
-        rod: String(json.monthly.meta.meta_rod || 0),
-        custo: String(json.monthly.meta.custo || 0),
-      });
+      setCustoMesInput(String(json.monthly.custoMensal || 0));
     } catch (e) {
       console.error(e);
     } finally {
@@ -182,14 +203,13 @@ export default function DashboardPage() {
     loadData();
   }, [loadData]);
 
-  // Supabase Realtime no painel gerencial
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
     const channel = sb
-      .channel('dashboard-live')
+      .channel('admin-telemetry')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => loadData())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_costs' }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'monthly_goals' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'period_costs' }, () => loadData())
       .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
 
     return () => {
@@ -200,7 +220,7 @@ export default function DashboardPage() {
   const handleSync = async () => {
     if (syncing) return;
     setSyncing(true);
-    setSyncNotice('Sincronizando DataCrazy (~15s)…');
+    setNotice('Sincronizando DataCrazy…');
     try {
       const res = await fetch('/api/sync', {
         method: 'POST',
@@ -209,26 +229,20 @@ export default function DashboardPage() {
       });
       const json = await res.json();
       if (json.ok) {
-        setSyncNotice(
+        flash(
           json.skipped
             ? `Sincronização já em andamento (${json.reason}).`
             : `Atualizado: ${json.totalLeads} leads em ${(json.durationMs / 1000).toFixed(1)}s`
         );
         await loadData();
       } else {
-        setSyncNotice(`Erro: ${json.error}`);
+        flash(`Erro: ${json.error}`);
       }
     } catch (e) {
-      setSyncNotice(`Falha: ${e instanceof Error ? e.message : String(e)}`);
+      flash(`Falha: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSyncing(false);
-      setTimeout(() => setSyncNotice(null), 6000);
     }
-  };
-
-  const flashSaved = (msg: string) => {
-    setSavedToast(msg);
-    setTimeout(() => setSavedToast(null), 3000);
   };
 
   const saveDailyCost = async () => {
@@ -239,7 +253,7 @@ export default function DashboardPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'daily', refDate, custo: Number(custoDiaInput) || 0 }),
     });
-    flashSaved('Custo do dia salvo!');
+    flash('Custo do dia salvo.');
     loadData();
   };
 
@@ -249,30 +263,22 @@ export default function DashboardPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'period', periodKey: 'week:current', custo: Number(custoSemanaInput) || 0 }),
     });
-    flashSaved('Custo de 7 dias salvo!');
+    flash('Custo de 7 dias salvo.');
     loadData();
   };
 
-  const saveMonthlyGoal = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveMonthCost = async () => {
     const monthKey = selectedMonth || data?.hoje.slice(0, 7);
     if (!monthKey) return;
-    await fetch('/api/goals', {
+    await fetch('/api/costs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        monthKey,
-        metaEnv: Number(goalForm.env) || 0,
-        metaLib: Number(goalForm.lib) || 0,
-        metaRod: Number(goalForm.rod) || 0,
-        custo: Number(goalForm.custo) || 0,
-      }),
+      body: JSON.stringify({ type: 'period', periodKey: `month:${monthKey}`, custo: Number(custoMesInput) || 0 }),
     });
-    flashSaved('Metas e custo do mês salvos!');
+    flash('Custo mensal salvo.');
     loadData();
   };
 
-  // Filtros da Base de Leads
   const filteredLeads = useMemo(() => {
     if (!data?.leads) return [];
     const q = search.trim().toLowerCase();
@@ -307,42 +313,16 @@ export default function DashboardPage() {
 
   const exportCSV = () => {
     const header = [
-      'Código',
-      'Lead',
-      'Telefone',
-      'Atendente',
-      'Região',
-      'Subpraça',
-      'Etapa',
-      'Status',
-      'Rodando',
-      'Criado em',
-      'DT a enviar',
-      'DT 1',
-      'Liberado dia',
-      'Rodou dia',
-      'Situação iFood',
-      'Categoria iFood',
+      'Código', 'Lead', 'Telefone', 'Atendente', 'Região', 'Subpraça', 'Etapa',
+      'Status', 'Rodando', 'Criado em', 'DT a enviar', 'DT 1', 'Liberado dia',
+      'Rodou dia', 'Situação iFood', 'Categoria iFood',
     ];
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = filteredLeads.map((l) =>
       [
-        l.code ?? '',
-        l.lead_name,
-        l.phone,
-        l.attendant,
-        l.regiao,
-        l.subpraca,
-        l.etapa,
-        l.status_negocio,
-        l.rodando,
-        l.criado_em ?? '',
-        l.dt_enviar ?? '',
-        l.dt_1 ?? '',
-        l.liberado_dia ?? '',
-        l.rodou_dia ?? '',
-        l.ifood,
-        l.categoria_ifood,
+        l.code ?? '', l.lead_name, l.phone, l.attendant, l.regiao, l.subpraca, l.etapa,
+        l.status_negocio, l.rodando, l.criado_em ?? '', l.dt_enviar ?? '', l.dt_1 ?? '',
+        l.liberado_dia ?? '', l.rodou_dia ?? '', l.ifood, l.categoria_ifood,
       ]
         .map(esc)
         .join(';')
@@ -353,243 +333,276 @@ export default function DashboardPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `leads-status-${data?.hoje || 'export'}.csv`;
+    a.download = `entrego-leads-${data?.hoje || 'export'}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   if (loading || !data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
-        <BrandLogo className="h-14 w-14" />
-        <p className="text-sm text-[#8FA3CF]">Carregando painel gerencial…</p>
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 bg-[#09090B]">
+        <BrandAmbientBackground variant="admin" />
+        <EntregoLogo variant="full" className="relative z-10 h-8" />
+        <p className="relative z-10 font-mono text-xs tracking-widest text-zinc-500 uppercase">
+          Carregando painel…
+        </p>
       </div>
     );
   }
 
   const { daySummary, sevenDays, monthly, ifood, syncState } = data;
+  const lastSyncIso = syncState.last_webhook_at || syncState.last_full_sync_at;
+  const sparkEnv = sevenDays.serieDiaria.map((d) => d.env);
+  const sparkRod = sevenDays.serieDiaria.map((d) => d.rod);
+
   const custoPorEnvDia = daySummary.totais.env > 0 ? data.custoDia / daySummary.totais.env : 0;
   const custoPorLibDia = daySummary.totais.lib > 0 ? data.custoDia / daySummary.totais.lib : 0;
   const custoPorEnvSem = sevenDays.totais.env > 0 ? data.custoSemana / sevenDays.totais.env : 0;
-  const custoPorEnvMes = monthly.totais.env > 0 ? monthly.meta.custo / monthly.totais.env : 0;
+  const custoPorEnvMes = monthly.totais.env > 0 ? monthly.custoMensal / monthly.totais.env : 0;
+  const custoPorLibMes = monthly.totais.lib > 0 ? monthly.custoMensal / monthly.totais.lib : 0;
 
   return (
-    <div className="min-h-screen pb-16">
-      {/* HEADER */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060B1A]/90 backdrop-blur-xl">
+    <div className="relative min-h-screen bg-[#09090B] pb-16">
+      <BrandAmbientBackground variant="admin" />
+
+      {/* TOPBAR MINIMALISTA */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <BrandLogo className="h-10 w-10" />
-            <div>
-              <h1 className="font-display text-lg font-bold leading-tight text-white">
+          <div className="flex items-center gap-4">
+            <EntregoLogo variant="full" className="h-6" />
+            <div className="hidden h-5 w-px bg-white/[0.1] sm:block" />
+            <div className="hidden sm:block">
+              <div className="text-sm font-semibold tracking-tight text-white">
                 Controle de Liberação
-              </h1>
-              <div className="flex items-center gap-2 text-xs text-[#8FA3CF]">
-                <span>Marketing · Entrego Itaim</span>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <Wifi className={`h-3 w-3 ${realtimeOk ? 'text-[#2EE59D]' : 'text-slate-500'}`} />
-                  Sync: {formatDateTimeSP(syncState.last_webhook_at || syncState.last_full_sync_at)}
-                </span>
               </div>
+              <div className="text-[11px] text-zinc-500">Marketing · Entrego Itaim</div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <LiveStatusPill
+              connected={realtimeOk}
+              syncing={syncing || syncState.in_progress}
+              updatedLabel={formatDateTimeSP(lastSyncIso)}
+            />
             <button
               onClick={handleSync}
               disabled={syncing}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-slate-100 transition hover:bg-white/10 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:text-white disabled:opacity-40"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#5B9BFF]' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : 'text-zinc-400'}`} />
               <span>{syncing ? 'Sincronizando…' : 'Sincronizar'}</span>
             </button>
-
             <Link
               href="/integracoes"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-slate-100 transition hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:text-white"
             >
-              <Plug className="h-3.5 w-3.5 text-[#A78BFA]" />
+              <Plug className="h-3.5 w-3.5 text-zinc-400" />
               <span>Integrações</span>
             </Link>
-
             <Link
               href="/tv"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2B68E8] to-[#3B82F6] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-[#2B68E8]/30 transition hover:brightness-110"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
             >
               <Tv className="h-3.5 w-3.5" />
-              <span>Abrir Modo TV</span>
+              <span>Modo TV</span>
             </Link>
           </div>
         </div>
 
-        {/* TABS */}
-        <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-5 pb-2">
-          {(
-            [
-              { key: 'hoje', label: 'Hoje' },
-              { key: '7dias', label: 'Últimos 7 Dias' },
-              { key: 'mensal', label: 'Mensal & Metas' },
-              { key: 'ifood', label: 'Leads iFood' },
-              { key: 'base', label: `Base de Leads (${data.leads.length})` },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                tab === t.key
-                  ? 'bg-[#2B68E8]/25 text-white ring-1 ring-[#5B9BFF]/50'
-                  : 'text-[#8FA3CF] hover:bg-white/[0.05] hover:text-white'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        {/* NAVEGAÇÃO POR ABAS */}
+        <div className="mx-auto flex max-w-7xl items-center justify-between overflow-x-auto px-5 pb-3">
+          <SegmentedControl
+            layoutId="main-tabs"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'hoje', label: 'Hoje' },
+              { value: '7dias', label: '7 Dias' },
+              { value: 'mensal', label: 'Mensal' },
+              { value: 'ifood', label: 'Leads iFood' },
+              { value: 'base', label: 'Base de Leads', badge: data.leads.length },
+            ]}
+          />
         </div>
       </header>
 
-      {/* TOASTS */}
-      {(syncNotice || savedToast) && (
-        <div className="mx-auto mt-4 max-w-7xl px-5">
-          <div className="rounded-xl border border-[#2EE59D]/30 bg-[#0D2B24]/80 px-4 py-2.5 text-xs font-medium text-[#2EE59D]">
-            {syncNotice || savedToast}
-          </div>
-        </div>
-      )}
+      {/* TOAST */}
+      <AnimatePresence>
+        {notice && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="mx-auto mt-4 max-w-7xl px-5"
+          >
+            <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-[#111114] px-3.5 py-2 text-xs text-emerald-400">
+              <Check className="h-3.5 w-3.5" />
+              <span>{notice}</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      <main className="mx-auto mt-6 max-w-7xl space-y-6 px-5">
+      <main className="relative z-10 mx-auto mt-6 max-w-7xl space-y-6 px-5">
         {/* ================= ABA HOJE ================= */}
         {tab === 'hoje' && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Calendar className="h-4 w-4 text-[#5B9BFF]" />
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">
-                  Data do relatório:
-                </label>
+              <div className="flex items-center gap-2.5">
+                <Calendar className="h-4 w-4 text-zinc-500" />
                 <input
                   type="date"
                   value={selectedDate || data.hoje}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="rounded-xl border border-white/15 bg-[#0D152C] px-3 py-1.5 font-mono text-sm text-white focus:border-[#5B9BFF] focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 font-mono text-xs text-white focus:border-[#0A66FF] focus:outline-none"
                 />
                 {selectedDate && selectedDate !== data.hoje && (
                   <button
                     onClick={() => setSelectedDate(data.hoje)}
-                    className="text-xs font-medium text-[#5B9BFF] hover:underline"
+                    className="text-xs font-medium text-[#0A66FF] hover:underline"
                   >
                     Voltar para hoje
                   </button>
                 )}
               </div>
 
-              {/* Editor rápido de Custo do Dia */}
-              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0D152C]/80 px-3 py-1.5">
-                <span className="text-xs text-[#8FA3CF]">Custo do dia (R$):</span>
+              <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5">
+                <span className="text-xs text-zinc-400">Custo do dia (R$)</span>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
                   value={custoDiaInput}
                   onChange={(e) => setCustoDiaInput(e.target.value)}
-                  className="w-24 rounded-lg border border-white/10 bg-[#060B1A] px-2 py-1 text-right font-mono text-xs text-white"
+                  className="w-24 rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-1 text-right font-mono text-xs text-white focus:border-[#0A66FF] focus:outline-none"
                 />
                 <button
                   onClick={saveDailyCost}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#2EE59D]/20 px-2.5 py-1 text-xs font-semibold text-[#2EE59D] hover:bg-[#2EE59D]/30"
+                  className="rounded-md bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-white hover:bg-white/[0.14]"
                 >
-                  <Check className="h-3.5 w-3.5" /> Salvar
+                  Salvar
                 </button>
               </div>
             </div>
 
-            {/* KPIs do Dia */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Enviados</div>
-                <div className="mt-2 font-display text-4xl font-extrabold tabular-nums text-[#FF9F43]">
-                  {daySummary.totais.env}
+            {/* 5 KPIs em Bento Hairline */}
+            <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
+              <div className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" /> Enviados
+                  </span>
+                  <Sparkline values={sparkEnv} color="#0A66FF" className="h-5 w-14" />
                 </div>
-                <div className="mt-1 text-xs text-[#8FA3CF]">DT a enviar = {formatDateBR(daySummary.dataRef)}</div>
+                <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
+                  <AnimatedNumber value={daySummary.totais.env} />
+                </div>
+                <div className="mt-1 text-[11px] text-zinc-500">DT a enviar = {formatDateBR(daySummary.dataRef)}</div>
               </div>
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">
-                  <span>Liberados</span>
-                  <span className="font-mono text-[#2EE59D]">{daySummary.totais.taxaLib}%</span>
+
+              <div className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Liberados
+                  </span>
+                  <span className="font-mono text-xs font-medium text-emerald-400">
+                    {daySummary.totais.taxaLib}%
+                  </span>
                 </div>
-                <div className="mt-2 font-display text-4xl font-extrabold tabular-nums text-[#2EE59D]">
-                  {daySummary.totais.lib}
+                <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
+                  <AnimatedNumber value={daySummary.totais.lib} />
                 </div>
-                <div className="mt-1 text-xs text-[#8FA3CF]">Liberado dia = {formatDateBR(daySummary.dataRef)}</div>
+                <ConversionBar percent={daySummary.totais.taxaLib} color="#10B981" className="mt-2.5" />
               </div>
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Começou Ontem</div>
-                <div className="mt-2 font-display text-4xl font-extrabold tabular-nums text-[#5B9BFF]">
-                  {daySummary.totais.rod}
+
+              <div className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" /> Começou Ontem
+                  </span>
+                  <Sparkline values={sparkRod} color="#71717A" className="h-5 w-14" />
                 </div>
-                <div className="mt-1 text-xs text-[#8FA3CF]">Rodou dia = {formatDateBR(daySummary.ontem)}</div>
-              </div>
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Aguardando</div>
-                <div className="mt-2 font-display text-4xl font-extrabold tabular-nums text-[#FF8585]">
-                  {daySummary.totais.aguardando}
+                <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
+                  <AnimatedNumber value={daySummary.totais.rod} />
                 </div>
-                <div className="mt-1 text-xs text-[#8FA3CF]">Na fila de liberação</div>
+                <div className="mt-1 text-[11px] text-zinc-500">Rodou dia = {formatDateBR(daySummary.ontem)}</div>
               </div>
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Custo / Enviado</div>
-                <div className="mt-2 font-display text-3xl font-extrabold tabular-nums text-white">
+
+              <div className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        daySummary.totais.aguardando > 0 ? 'bg-amber-400' : 'bg-emerald-500'
+                      }`}
+                    />
+                    Aguardando
+                  </span>
+                </div>
+                <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
+                  <AnimatedNumber value={daySummary.totais.aguardando} />
+                </div>
+                <div className="mt-1 text-[11px] text-zinc-500">Na fila de liberação</div>
+              </div>
+
+              <div className="p-5">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  Custo / Enviado
+                </div>
+                <div className="mt-3 font-mono text-2xl font-semibold tabular-nums text-white">
                   {formatBRL(custoPorEnvDia)}
                 </div>
-                <div className="mt-1 text-xs text-[#8FA3CF]">
-                  Por liberado: <span className="text-slate-200">{formatBRL(custoPorLibDia)}</span>
+                <div className="mt-1.5 text-[11px] text-zinc-500">
+                  Por liberado: <span className="font-mono text-zinc-300">{formatBRL(custoPorLibDia)}</span>
                 </div>
               </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-              <MetricTable
+            <div className="grid gap-5 lg:grid-cols-2">
+              <PrecisionTable
                 title="Por Região"
                 colLabel="Região"
                 rows={daySummary.porRegiao}
                 totais={daySummary.totais}
                 rodLabel="Ontem"
               />
-              <MetricTable
+              <PrecisionTable
                 title="Por Atendente"
                 colLabel="Atendente"
                 rows={daySummary.porAtendente}
                 totais={daySummary.totais}
                 rodLabel="Ontem"
-                showDot
+                showAvatar
               />
             </div>
 
-            {/* Fila completa de Aguardando Liberação */}
-            <div className="glass-panel rounded-2xl p-5">
+            <div className="surface-card rounded-xl p-5">
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-white">
-                  Aguardando Liberação ({daySummary.filaAguardando.length})
+                <h3 className="text-sm font-semibold tracking-tight text-white">
+                  Aguardando Liberação
                 </h3>
+                <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-zinc-300">
+                  {daySummary.filaAguardando.length}
+                </span>
               </div>
               {daySummary.filaAguardando.length === 0 ? (
-                <p className="py-6 text-center text-sm text-[#2EE59D]">
-                  Tudo liberado para esta data ✓
+                <p className="py-6 text-center text-xs text-zinc-500">
+                  Fila zerada para esta data.
                 </p>
               ) : (
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {daySummary.filaAguardando.map((l) => (
                     <div
                       key={l.lead_id}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5"
+                      className="rounded-lg border border-white/[0.07] bg-[#0D0D10] px-3.5 py-2.5"
                     >
-                      <div className="truncate font-semibold text-white">{l.lead_name}</div>
-                      <div className="mt-1 flex items-center justify-between text-xs text-[#8FA3CF]">
+                      <div className="truncate text-sm font-medium text-zinc-100">{l.lead_name}</div>
+                      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
                         <span className="truncate">
                           {l.attendant} · {l.regiao}
                         </span>
-                        <span className="rounded bg-[#2B68E8]/25 px-2 py-0.5 text-[11px] text-[#9EC2FF]">
+                        <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
                           {l.etapa}
                         </span>
                       </div>
@@ -606,214 +619,221 @@ export default function DashboardPage() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-xl font-bold text-white">
-                  Últimos 7 Dias ({formatDateBR(sevenDays.inicio)} a {formatDateBR(sevenDays.fim)})
+                <h2 className="text-base font-semibold tracking-tight text-white">
+                  Últimos 7 Dias · {formatDateBR(sevenDays.inicio)} a {formatDateBR(sevenDays.fim)}
                 </h2>
-                <p className="text-xs text-[#8FA3CF]">
-                  Enviados = DT A ENVIAR · Liberados = LIBERADO DIA · Rodou = RODOU DIA no período
+                <p className="text-xs text-zinc-500">
+                  Enviados = DT A ENVIAR · Liberados = LIBERADO DIA · Rodou = RODOU DIA
                 </p>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0D152C]/80 px-3 py-1.5">
-                <span className="text-xs text-[#8FA3CF]">Custo 7 dias (R$):</span>
+              <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5">
+                <span className="text-xs text-zinc-400">Custo 7 dias (R$)</span>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
                   value={custoSemanaInput}
                   onChange={(e) => setCustoSemanaInput(e.target.value)}
-                  className="w-24 rounded-lg border border-white/10 bg-[#060B1A] px-2 py-1 text-right font-mono text-xs text-white"
+                  className="w-24 rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-1 text-right font-mono text-xs text-white"
                 />
                 <button
                   onClick={saveWeekCost}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#2EE59D]/20 px-2.5 py-1 text-xs font-semibold text-[#2EE59D] hover:bg-[#2EE59D]/30"
+                  className="rounded-md bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-white hover:bg-white/[0.14]"
                 >
-                  <Check className="h-3.5 w-3.5" /> Salvar
+                  Salvar
                 </button>
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Enviados (7d)</div>
-                <div className="mt-2 font-display text-4xl font-extrabold text-[#FF9F43]">{sevenDays.totais.env}</div>
+            <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="p-5">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Enviados (7d)</div>
+                <div className="mt-2 font-mono text-3xl font-semibold text-white">{sevenDays.totais.env}</div>
               </div>
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Liberados (7d)</div>
-                <div className="mt-2 font-display text-4xl font-extrabold text-[#2EE59D]">
-                  {sevenDays.totais.lib}{' '}
-                  <span className="font-mono text-base font-normal text-[#8FA3CF]">({sevenDays.totais.taxaLib}%)</span>
+              <div className="p-5">
+                <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  <span>Liberados (7d)</span>
+                  <span className="font-mono text-emerald-400">{sevenDays.totais.taxaLib}%</span>
                 </div>
+                <div className="mt-2 font-mono text-3xl font-semibold text-white">{sevenDays.totais.lib}</div>
               </div>
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Rodou (7d)</div>
-                <div className="mt-2 font-display text-4xl font-extrabold text-[#5B9BFF]">{sevenDays.totais.rod}</div>
+              <div className="p-5">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Rodou (7d)</div>
+                <div className="mt-2 font-mono text-3xl font-semibold text-white">{sevenDays.totais.rod}</div>
               </div>
-              <div className="glass-panel rounded-2xl p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">Custo / Enviado</div>
-                <div className="mt-2 font-display text-3xl font-extrabold text-white">{formatBRL(custoPorEnvSem)}</div>
+              <div className="p-5">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Custo / Enviado</div>
+                <div className="mt-2 font-mono text-2xl font-semibold text-white">{formatBRL(custoPorEnvSem)}</div>
               </div>
             </div>
 
-            <div className="glass-panel rounded-2xl p-5">
-              <h3 className="mb-4 font-display text-lg font-bold text-white">Evolução Diária</h3>
+            <div className="surface-card rounded-xl p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white">Evolução Diária</h3>
+                <div className="flex items-center gap-4 text-xs text-zinc-400">
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-zinc-600" /> Rodou</span>
+                </div>
+              </div>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={sevenDays.serieDiaria}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="label" stroke="#8FA3CF" fontSize={12} />
-                    <YAxis stroke="#8FA3CF" fontSize={12} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0A1228',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        borderRadius: '12px',
-                      }}
-                    />
-                    <Legend />
-                    <Bar dataKey="env" name="Enviados" fill="#FF9F43" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="lib" name="Liberados" fill="#2EE59D" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="rod" name="Rodou" fill="#5B9BFF" radius={[6, 6, 0, 0]} />
+                  <BarChart data={sevenDays.serieDiaria} barGap={4}>
+                    <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+                    <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                    <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
+                    <Bar dataKey="env" name="Enviados" fill="#0A66FF" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="lib" name="Liberados" fill="#10B981" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="rod" name="Rodou" fill="#52525B" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-              <MetricTable
+            <div className="grid gap-5 lg:grid-cols-2">
+              <PrecisionTable
                 title="Por Região (7 dias)"
                 colLabel="Região"
                 rows={sevenDays.porRegiao}
                 totais={sevenDays.totais}
                 rodLabel="Rodou"
               />
-              <MetricTable
+              <PrecisionTable
                 title="Por Atendente (7 dias)"
                 colLabel="Atendente"
                 rows={sevenDays.porAtendente}
                 totais={sevenDays.totais}
                 rodLabel="Rodou"
-                showDot
+                showAvatar
               />
             </div>
           </>
         )}
 
-        {/* ================= ABA MENSAL & METAS ================= */}
+        {/* ================= ABA MENSAL (SEM METAS) ================= */}
         {tab === 'mensal' && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
-                <Target className="h-4 w-4 text-[#A78BFA]" />
                 <input
                   type="month"
                   value={selectedMonth || data.hoje.slice(0, 7)}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="rounded-xl border border-white/15 bg-[#0D152C] px-3 py-1.5 font-mono text-sm text-white"
+                  className="rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 font-mono text-xs text-white focus:border-[#0A66FF] focus:outline-none"
                 />
-                <div className="inline-flex rounded-xl border border-white/10 bg-[#0D152C] p-1 text-xs">
-                  <button
-                    onClick={() => setUseDt1(false)}
-                    className={`rounded-lg px-3 py-1 font-semibold ${!useDt1 ? 'bg-[#2B68E8] text-white' : 'text-[#8FA3CF]'}`}
-                  >
-                    Base: DT A ENVIAR
-                  </button>
-                  <button
-                    onClick={() => setUseDt1(true)}
-                    className={`rounded-lg px-3 py-1 font-semibold ${useDt1 ? 'bg-[#2B68E8] text-white' : 'text-[#8FA3CF]'}`}
-                  >
-                    Base: DT 1
-                  </button>
-                </div>
+                <SegmentedControl
+                  layoutId="dt-base"
+                  value={useDt1 ? 'dt1' : 'dtenv'}
+                  onChange={(v) => setUseDt1(v === 'dt1')}
+                  options={[
+                    { value: 'dtenv', label: 'Base: DT A ENVIAR' },
+                    { value: 'dt1', label: 'Base: DT 1' },
+                  ]}
+                />
               </div>
-              <div className="text-xs text-[#8FA3CF]">
-                Dia {monthly.diasDecorridos} de {monthly.diasNoMes} · Custo/Env:{' '}
-                <strong className="text-white">{formatBRL(custoPorEnvMes)}</strong>
+
+              <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5">
+                <span className="text-xs text-zinc-400">Custo do mês (R$)</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={custoMesInput}
+                  onChange={(e) => setCustoMesInput(e.target.value)}
+                  className="w-28 rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-1 text-right font-mono text-xs text-white"
+                />
+                <button
+                  onClick={saveMonthCost}
+                  className="rounded-md bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-white hover:bg-white/[0.14]"
+                >
+                  Salvar
+                </button>
               </div>
             </div>
 
-            {/* Cards de Meta e Projeção */}
-            <div className="grid gap-4 md:grid-cols-3">
-              {[
-                { label: 'Enviados', atual: monthly.totais.env, meta: monthly.meta.meta_env, proj: monthly.projecao.env, cor: '#FF9F43' },
-                { label: 'Liberados', atual: monthly.totais.lib, meta: monthly.meta.meta_lib, proj: monthly.projecao.lib, cor: '#2EE59D' },
-                { label: 'Rodou', atual: monthly.totais.rod, meta: monthly.meta.meta_rod, proj: monthly.projecao.rod, cor: '#5B9BFF' },
-              ].map((m) => {
-                const pct = m.meta > 0 ? Math.min(100, Math.round((m.atual / m.meta) * 100)) : 0;
-                return (
-                  <div key={m.label} className="glass-panel rounded-2xl p-5">
-                    <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[#8FA3CF]">
-                      <span>{m.label}</span>
-                      <span className="font-mono font-bold" style={{ color: m.cor }}>
-                        {m.meta > 0 ? `${pct}%` : 'Sem meta'}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-baseline gap-2">
-                      <span className="font-display text-4xl font-extrabold tabular-nums" style={{ color: m.cor }}>
-                        {m.atual}
-                      </span>
-                      {m.meta > 0 && <span className="font-mono text-sm text-[#8FA3CF]">/ {m.meta}</span>}
-                    </div>
-                    <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">
-                      <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: m.cor }} />
-                    </div>
-                    <div className="mt-2 text-xs text-[#8FA3CF]">
-                      Projeção linear: <strong className="text-white">{m.proj}</strong>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Formulário Metas & Custo Mensal */}
-            <form onSubmit={saveMonthlyGoal} className="glass-panel rounded-2xl p-5">
-              <h3 className="mb-3 font-display text-base font-bold text-white">
-                Definir Metas e Custo do Mês ({monthly.monthKey})
-              </h3>
-              <div className="grid gap-3 sm:grid-cols-5">
-                {[
-                  { key: 'env', label: 'Meta Enviados' },
-                  { key: 'lib', label: 'Meta Liberados' },
-                  { key: 'rod', label: 'Meta Rodou' },
-                  { key: 'custo', label: 'Custo Total (R$)' },
-                ].map((f) => (
-                  <label key={f.key} className="flex flex-col gap-1 text-xs text-[#8FA3CF]">
-                    <span>{f.label}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step={f.key === 'custo' ? '0.01' : '1'}
-                      value={goalForm[f.key as keyof typeof goalForm]}
-                      onChange={(e) => setGoalForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 font-mono text-sm text-white"
-                    />
-                  </label>
-                ))}
-                <div className="flex items-end">
-                  <button
-                    type="submit"
-                    className="w-full rounded-xl bg-[#2B68E8] px-4 py-2 text-sm font-bold text-white hover:brightness-110"
-                  >
-                    Salvar Metas
-                  </button>
+            <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="p-5">
+                <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  <span>Enviados no Mês</span>
+                  <span className="font-mono text-zinc-500">{monthly.mediaDiaria.env}/dia</span>
+                </div>
+                <div className="mt-2 font-mono text-3xl font-semibold text-white">{monthly.totais.env}</div>
+                <div className="mt-1.5 text-xs text-zinc-500">
+                  Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.env}</span>
                 </div>
               </div>
-            </form>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-              <MetricTable
+              <div className="p-5">
+                <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  <span>Liberados no Mês</span>
+                  <span className="font-mono text-emerald-400">{monthly.totais.taxaLib}%</span>
+                </div>
+                <div className="mt-2 font-mono text-3xl font-semibold text-white">{monthly.totais.lib}</div>
+                <div className="mt-1.5 text-xs text-zinc-500">
+                  Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.lib}</span>
+                </div>
+              </div>
+
+              <div className="p-5">
+                <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  <span>Rodou no Mês</span>
+                  <span className="font-mono text-zinc-500">Dia {monthly.diasDecorridos}/{monthly.diasNoMes}</span>
+                </div>
+                <div className="mt-2 font-mono text-3xl font-semibold text-white">{monthly.totais.rod}</div>
+                <div className="mt-1.5 text-xs text-zinc-500">
+                  Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.rod}</span>
+                </div>
+              </div>
+
+              <div className="p-5">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Custo / Enviado</div>
+                <div className="mt-2 font-mono text-2xl font-semibold text-white">{formatBRL(custoPorEnvMes)}</div>
+                <div className="mt-1.5 text-xs text-zinc-500">
+                  Por liberado: <span className="font-mono text-zinc-300">{formatBRL(custoPorLibMes)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="surface-card rounded-xl p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white">Ritmo Diário · {monthly.monthKey}</h3>
+                <div className="flex items-center gap-4 text-xs text-zinc-400">
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-zinc-600" /> Rodou</span>
+                </div>
+              </div>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthly.serieDiaria}>
+                    <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+                    <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                    <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
+                    <Bar dataKey="env" name="Enviados" fill="#0A66FF" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="lib" name="Liberados" fill="#10B981" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="rod" name="Rodou" fill="#52525B" radius={[3, 3, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-2">
+              <PrecisionTable
                 title="Por Região (Mês)"
                 colLabel="Região"
                 rows={monthly.porRegiao}
                 totais={monthly.totais}
                 rodLabel="Rodou"
               />
-              <MetricTable
+              <PrecisionTable
                 title="Por Atendente (Mês)"
                 colLabel="Atendente"
                 rows={monthly.porAtendente}
                 totais={monthly.totais}
                 rodLabel="Rodou"
-                showDot
+                showAvatar
               />
             </div>
           </>
@@ -824,59 +844,49 @@ export default function DashboardPage() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-xl font-bold text-white">
-                  Situação iFood · Últimos {ifood.days} dias ({ifood.total} leads criados)
+                <h2 className="text-base font-semibold tracking-tight text-white">
+                  Situação iFood · Últimos {ifood.days} dias ({ifood.total} leads)
                 </h2>
-                <p className="text-xs text-[#8FA3CF]">
-                  Leads criados na pipeline Status entre {formatDateBR(ifood.inicio)} e {formatDateBR(ifood.fim)}
+                <p className="text-xs text-zinc-500">
+                  Criados na pipeline Status entre {formatDateBR(ifood.inicio)} e {formatDateBR(ifood.fim)}
                 </p>
               </div>
-              <div className="inline-flex rounded-xl border border-white/10 bg-[#0D152C] p-1 text-xs">
-                <button
-                  onClick={() => setIfoodDays(14)}
-                  className={`rounded-lg px-3 py-1 font-semibold ${ifoodDays === 14 ? 'bg-[#2B68E8] text-white' : 'text-[#8FA3CF]'}`}
-                >
-                  14 dias
-                </button>
-                <button
-                  onClick={() => setIfoodDays(30)}
-                  className={`rounded-lg px-3 py-1 font-semibold ${ifoodDays === 30 ? 'bg-[#2B68E8] text-white' : 'text-[#8FA3CF]'}`}
-                >
-                  30 dias
-                </button>
-              </div>
+              <SegmentedControl
+                layoutId="ifood-days"
+                value={ifoodDays}
+                onChange={setIfoodDays}
+                options={[
+                  { value: '14', label: '14 dias' },
+                  { value: '30', label: '30 dias' },
+                ]}
+              />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0">
               {ifood.porCategoria.map((c) => (
-                <div key={c.categoria} className="glass-panel rounded-2xl p-4">
-                  <div className="truncate text-xs font-semibold text-[#8FA3CF]">{c.categoria}</div>
-                  <div className="mt-2 font-display text-3xl font-extrabold tabular-nums" style={{ color: c.cor }}>
+                <div key={c.categoria} className="p-4">
+                  <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-zinc-400">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.cor }} />
+                    <span className="truncate">{c.categoria}</span>
+                  </div>
+                  <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
                     {c.count}
                   </div>
-                  <div className="mt-1 font-mono text-xs text-slate-400">{c.pct}% do total</div>
+                  <ConversionBar percent={c.pct} color={c.cor} className="mt-2" />
+                  <div className="mt-1 font-mono text-[11px] text-zinc-500">{c.pct}%</div>
                 </div>
               ))}
             </div>
 
-            <div className="glass-panel rounded-2xl p-5">
-              <h3 className="mb-4 font-display text-lg font-bold text-white">
-                Distribuição Diária por Situação iFood
-              </h3>
-              <div className="h-80 w-full">
+            <div className="surface-card rounded-xl p-5">
+              <h3 className="mb-4 text-sm font-semibold text-white">Distribuição Diária</h3>
+              <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ifood.serieDiaria}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="label" stroke="#8FA3CF" fontSize={12} />
-                    <YAxis stroke="#8FA3CF" fontSize={12} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0A1228',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        borderRadius: '12px',
-                      }}
-                    />
-                    <Legend />
+                    <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+                    <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                    <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
                     {CATEGORIAS_IFOOD.map((cat) => (
                       <Bar key={cat} dataKey={cat} stackId="a" fill={CORES_IFOOD[cat]} />
                     ))}
@@ -889,11 +899,11 @@ export default function DashboardPage() {
 
         {/* ================= ABA BASE DE LEADS ================= */}
         {tab === 'base' && (
-          <div className="glass-panel rounded-2xl p-5">
+          <div className="surface-card rounded-xl p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8FA3CF]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
                   <input
                     value={search}
                     onChange={(e) => {
@@ -901,76 +911,56 @@ export default function DashboardPage() {
                       setPage(1);
                     }}
                     placeholder="Buscar nome, telefone, código…"
-                    className="w-64 rounded-xl border border-white/10 bg-[#060B1A] py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-[#5B9BFF] focus:outline-none"
+                    className="w-60 rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-zinc-600 focus:border-[#0A66FF] focus:outline-none"
                   />
                 </div>
                 <select
                   value={filterEtapa}
-                  onChange={(e) => {
-                    setFilterEtapa(e.target.value);
-                    setPage(1);
-                  }}
-                  className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 text-xs text-white"
+                  onChange={(e) => { setFilterEtapa(e.target.value); setPage(1); }}
+                  className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                 >
-                  <option value="">Todas as etapas</option>
+                  <option value="">Todas etapas</option>
                   {data.stages.map((s) => (
-                    <option key={s.id} value={s.name}>
-                      {s.name}
-                    </option>
+                    <option key={s.id} value={s.name}>{s.name}</option>
                   ))}
                 </select>
                 <select
                   value={filterRegiao}
-                  onChange={(e) => {
-                    setFilterRegiao(e.target.value);
-                    setPage(1);
-                  }}
-                  className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 text-xs text-white"
+                  onChange={(e) => { setFilterRegiao(e.target.value); setPage(1); }}
+                  className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                 >
-                  <option value="">Todas as regiões</option>
+                  <option value="">Todas regiões</option>
                   {uniqueRegioes.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
+                    <option key={r} value={r}>{r}</option>
                   ))}
                 </select>
                 <select
                   value={filterAtendente}
-                  onChange={(e) => {
-                    setFilterAtendente(e.target.value);
-                    setPage(1);
-                  }}
-                  className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 text-xs text-white"
+                  onChange={(e) => { setFilterAtendente(e.target.value); setPage(1); }}
+                  className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                 >
                   <option value="">Todos atendentes</option>
                   {uniqueAtendentes.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
+                    <option key={a} value={a}>{a}</option>
                   ))}
                 </select>
                 <select
                   value={filterIfood}
-                  onChange={(e) => {
-                    setFilterIfood(e.target.value);
-                    setPage(1);
-                  }}
-                  className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 text-xs text-white"
+                  onChange={(e) => { setFilterIfood(e.target.value); setPage(1); }}
+                  className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                 >
-                  <option value="">Todas situações iFood</option>
+                  <option value="">Situação iFood</option>
                   {CATEGORIAS_IFOOD.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
+                    <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
               </div>
 
               <button
                 onClick={exportCSV}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#2EE59D]/35 bg-[#2EE59D]/15 px-3.5 py-2 text-xs font-semibold text-[#2EE59D] hover:bg-[#2EE59D]/25"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white hover:bg-white/[0.08]"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 text-zinc-400" />
                 <span>Exportar CSV ({filteredLeads.length})</span>
               </button>
             </div>
@@ -978,7 +968,7 @@ export default function DashboardPage() {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-white/10 text-left uppercase tracking-wider text-[#8FA3CF]">
+                  <tr className="border-b border-white/[0.08] text-left font-mono text-[11px] uppercase tracking-wider text-zinc-500">
                     <th className="py-2.5 pr-3">Cód</th>
                     <th className="py-2.5 pr-3">Lead</th>
                     <th className="py-2.5 pr-3">Telefone</th>
@@ -993,28 +983,28 @@ export default function DashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-white/[0.05] tabular-nums">
                   {pagedLeads.map((l) => (
-                    <tr key={l.lead_id} className="hover:bg-white/[0.025]">
-                      <td className="py-2 pr-3 font-mono text-slate-400">{l.code ?? '—'}</td>
-                      <td className="max-w-[200px] truncate py-2 pr-3 font-medium text-white">{l.lead_name}</td>
-                      <td className="py-2 pr-3 font-mono text-slate-300">{l.phone || '—'}</td>
-                      <td className="py-2 pr-3 text-slate-200">{l.attendant}</td>
-                      <td className="py-2 pr-3 text-slate-200">{l.regiao}</td>
+                    <tr key={l.lead_id} className="transition-colors hover:bg-white/[0.02]">
+                      <td className="py-2 pr-3 font-mono text-zinc-500">{l.code ?? '—'}</td>
+                      <td className="max-w-[200px] truncate py-2 pr-3 font-medium text-zinc-100">{l.lead_name}</td>
+                      <td className="py-2 pr-3 font-mono text-zinc-400">{l.phone || '—'}</td>
+                      <td className="py-2 pr-3 text-zinc-300">{l.attendant}</td>
+                      <td className="py-2 pr-3 text-zinc-300">{l.regiao}</td>
                       <td className="py-2 pr-3">
-                        <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] text-[#9EC2FF]">
+                        <span className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
                           {l.etapa}
                         </span>
                       </td>
-                      <td className="py-2 pr-3 font-mono text-[#FF9F43]">{formatDateBR(l.dt_enviar)}</td>
-                      <td className="py-2 pr-3 font-mono text-[#2EE59D]">{formatDateBR(l.liberado_dia)}</td>
-                      <td className="py-2 pr-3 font-mono text-[#5B9BFF]">{formatDateBR(l.rodou_dia)}</td>
-                      <td className="py-2 text-slate-300">{l.categoria_ifood}</td>
+                      <td className="py-2 pr-3 font-mono text-zinc-200">{formatDateBR(l.dt_enviar)}</td>
+                      <td className="py-2 pr-3 font-mono text-emerald-400">{formatDateBR(l.liberado_dia)}</td>
+                      <td className="py-2 pr-3 font-mono text-zinc-400">{formatDateBR(l.rodou_dia)}</td>
+                      <td className="py-2 text-zinc-400">{l.categoria_ifood}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
 
-            <div className="mt-4 flex items-center justify-between text-xs text-[#8FA3CF]">
+            <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
               <span>
                 Mostrando {pagedLeads.length} de {filteredLeads.length} leads
               </span>
@@ -1022,17 +1012,17 @@ export default function DashboardPage() {
                 <button
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-white/10 px-3 py-1 disabled:opacity-40"
+                  className="rounded-md border border-white/[0.08] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.05] disabled:opacity-30"
                 >
                   Anterior
                 </button>
-                <span className="font-mono">
+                <span className="font-mono text-zinc-400">
                   {Math.min(page, totalPages)} / {totalPages}
                 </span>
                 <button
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="rounded-lg border border-white/10 px-3 py-1 disabled:opacity-40"
+                  className="rounded-md border border-white/[0.08] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.05] disabled:opacity-30"
                 >
                   Próxima
                 </button>

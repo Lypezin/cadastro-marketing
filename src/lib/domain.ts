@@ -15,7 +15,6 @@ import type {
   DailySeriesPoint,
   DaySummary,
   IfoodSummary,
-  MonthlyGoal,
   MonthlySummary,
   PipelineLead,
   RowMetric,
@@ -410,7 +409,7 @@ export function computeMonthlySummary(
   leads: PipelineLead[],
   monthKey: string,
   todayIso: string,
-  goal?: MonthlyGoal,
+  custoMensal: number = 0,
   useDt1: boolean = false
 ): MonthlySummary {
   const [yStr, mStr] = monthKey.split('-');
@@ -486,7 +485,12 @@ export function computeMonthlySummary(
       lib: Math.round(lib * fator),
       rod: Math.round(rod * fator),
     },
-    meta: goal || { month_key: monthKey, meta_env: 0, meta_lib: 0, meta_rod: 0, custo: 0 },
+    mediaDiaria: {
+      env: Number((env / Math.max(1, diasDecorridos)).toFixed(1)),
+      lib: Number((lib / Math.max(1, diasDecorridos)).toFixed(1)),
+      rod: Number((rod / Math.max(1, diasDecorridos)).toFixed(1)),
+    },
+    custoMensal,
     serieDiaria: Object.values(serieMap),
     porRegiao: regs,
     porAtendente: ats,

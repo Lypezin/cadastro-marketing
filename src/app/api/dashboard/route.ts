@@ -7,7 +7,7 @@ import {
   todaySP,
 } from '@/lib/domain';
 import { createServerReadClient, fetchAllPipelineLeadsFromDB } from '@/lib/supabase-server';
-import type { DashboardFullPayload, DashboardTVPayload, MonthlyGoal, PipelineStage, SyncState } from '@/lib/types';
+import type { DashboardFullPayload, DashboardTVPayload, PipelineStage, SyncState } from '@/lib/types';
 
 export async function GET(request: Request) {
   try {
@@ -21,12 +21,11 @@ export async function GET(request: Request) {
 
     const sb = createServerReadClient();
 
-    const [leads, syncRes, costsRes, periodCostsRes, goalsRes, stagesRes] = await Promise.all([
+    const [leads, syncRes, costsRes, periodCostsRes, stagesRes] = await Promise.all([
       fetchAllPipelineLeadsFromDB(),
       sb.from('sync_state').select('*').eq('id', 'main').maybeSingle(),
       sb.from('daily_costs').select('ref_date, custo'),
       sb.from('period_costs').select('period_key, custo'),
-      sb.from('monthly_goals').select('*'),
       sb.from('pipeline_stages').select('*').order('stage_index', { ascending: true }),
     ]);
 
@@ -38,17 +37,6 @@ export async function GET(request: Request) {
     const periodCosts: Record<string, number> = {};
     for (const row of periodCostsRes.data || []) {
       periodCosts[String(row.period_key)] = Number(row.custo || 0);
-    }
-
-    const monthlyGoals: Record<string, MonthlyGoal> = {};
-    for (const row of goalsRes.data || []) {
-      monthlyGoals[String(row.month_key)] = {
-        month_key: String(row.month_key),
-        meta_env: Number(row.meta_env || 0),
-        meta_lib: Number(row.meta_lib || 0),
-        meta_rod: Number(row.meta_rod || 0),
-        custo: Number(row.custo || 0),
-      };
     }
 
     const syncState: SyncState = (syncRes.data as SyncState) || {
@@ -68,13 +56,14 @@ export async function GET(request: Request) {
       updated_at: new Date().toISOString(),
     };
 
-    const daySummary = computeDaySummary(leads, refDate);
-    const sevenDays = computeSevenDaysSummary(leads, hoje);
-    const monthly = computeMonthlySummary(leads, monthKey, hoje, monthlyGoals[monthKey], useDt1);
-    const ifood = computeIfoodSummary(leads, hoje, ifoodDays);
-
     const custoDia = dailyCosts[refDate] || 0;
     const custoSemana = periodCosts['week:current'] || 0;
+    const custoMensal = periodCosts[`month:${monthKey}`] || 0;
+
+    const daySummary = computeDaySummary(leads, refDate);
+    const sevenDays = computeSevenDaysSummary(leads, hoje);
+    const monthly = computeMonthlySummary(leads, monthKey, hoje, custoMensal, useDt1);
+    const ifood = computeIfoodSummary(leads, hoje, ifoodDays);
 
     if (mode === 'tv') {
       const payload: DashboardTVPayload = {
@@ -105,7 +94,6 @@ export async function GET(request: Request) {
       syncState,
       dailyCosts,
       periodCosts,
-      monthlyGoals,
       stages: (stagesRes.data || []) as PipelineStage[],
       leads,
     };

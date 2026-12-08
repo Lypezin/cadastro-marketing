@@ -1,29 +1,21 @@
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 
-const bricolage = Bricolage_Grotesque({
+const geistSans = Geist({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
-  variable: '--font-display',
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
 });
 
-const mono = JetBrains_Mono({
+const geistMono = Geist_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
   variable: '--font-mono',
 });
 
 export const metadata: Metadata = {
-  title: 'Controle de Liberação · GO Itaim Marketing',
+  title: 'EntreGO · Controle de Liberação Marketing',
   description:
-    'Painel em tempo real de acompanhamento de cadastros, liberações, metas e integração DataCrazy / Google Sheets.',
+    'Telemetria em tempo real de cadastros, liberações e integrações DataCrazy / Google Sheets.',
 };
 
 export default function RootLayout({
@@ -32,11 +24,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="pt-BR"
-      className={`${bricolage.variable} ${jakarta.variable} ${mono.variable} dark`}
-    >
-      <body className="min-h-screen bg-[#060B1A] text-[#EAF0FF] font-sans antialiased selection:bg-[#2B68E8]/40 selection:text-white">
+    <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable} dark`}>
+      <body className="min-h-screen bg-[#09090B] text-[#FAFAFA] font-sans antialiased selection:bg-[#0A66FF]/30 selection:text-white">
         {children}
       </body>
     </html>

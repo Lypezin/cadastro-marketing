@@ -50,12 +50,12 @@ export const CATEGORIAS_IFOOD = [
 ] as const;
 
 export const CORES_IFOOD: Record<string, string> = {
-  'Não tenho conta no IFood': '#FF9F43',
-  Nuvem: '#5B9BFF',
-  'Sou OL': '#2EE59D',
-  'Fila de espera': '#F472B6',
-  Conversas: '#94A3B8',
-  Outros: '#A78BFA',
+  'Não tenho conta no IFood': '#0A66FF',
+  Nuvem: '#3B82F6',
+  'Sou OL': '#10B981',
+  'Fila de espera': '#F59E0B',
+  Conversas: '#71717A',
+  Outros: '#52525B',
 };
 
 export const CAMPOS_DATACRAZY = {

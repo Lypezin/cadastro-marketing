@@ -50,14 +50,6 @@ export interface SyncState {
   updated_at: string;
 }
 
-export interface MonthlyGoal {
-  month_key: string;
-  meta_env: number;
-  meta_lib: number;
-  meta_rod: number;
-  custo: number;
-}
-
 export interface RowMetric {
   rotulo: string;
   valor?: string;
@@ -120,7 +112,12 @@ export interface MonthlySummary {
     lib: number;
     rod: number;
   };
-  meta: MonthlyGoal;
+  mediaDiaria: {
+    env: number;
+    lib: number;
+    rod: number;
+  };
+  custoMensal: number;
   serieDiaria: DailySeriesPoint[];
   porRegiao: RowMetric[];
   porAtendente: RowMetric[];
@@ -152,7 +149,6 @@ export interface DashboardTVPayload {
 export interface DashboardFullPayload extends DashboardTVPayload {
   dailyCosts: Record<string, number>;
   periodCosts: Record<string, number>;
-  monthlyGoals: Record<string, MonthlyGoal>;
   stages: PipelineStage[];
   leads: PipelineLead[];
 }

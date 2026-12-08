@@ -1,69 +1,98 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-sans), "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-display: var(--font-display), "Bricolage Grotesque", system-ui, sans-serif;
-  --font-mono: var(--font-mono), "JetBrains Mono", monospace;
+  --font-sans: var(--font-sans), "Geist", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "Geist Mono", monospace;
 }
 
 :root {
-  --bg-deep: #060b1a;
-  --surface: rgba(15, 23, 48, 0.72);
-  --surface-border: rgba(255, 255, 255, 0.085);
-  --accent-blue: #2b68e8;
-  --accent-env: #ff9f43;
-  --accent-lib: #2ee59d;
-  --accent-rod: #5b9bff;
-  --accent-warn: #ff6b6b;
-  --accent-purple: #a78bfa;
+  --bg-canvas: #09090b;
+  --surface-1: #111114;
+  --surface-2: #16161a;
+  --border-hairline: rgba(255, 255, 255, 0.07);
+  --brand: #0a66ff;
+  --emerald: #10b981;
+  --amber: #f59e0b;
+  --rose: #ef4444;
 }
 
 body {
-  background:
-    radial-gradient(110% 80% at 88% -12%, rgba(43, 104, 232, 0.42) 0%, rgba(43, 104, 232, 0) 56%),
-    radial-gradient(85% 65% at -8% 112%, rgba(46, 229, 157, 0.14) 0%, rgba(46, 229, 157, 0) 58%),
-    var(--bg-deep);
-  background-attachment: fixed;
+  background-color: var(--bg-canvas);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-.glass-panel {
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  backdrop-filter: blur(12px);
+.surface-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border-hairline);
 }
 
-@keyframes pulseRing {
-  0% {
-    box-shadow: 0 0 0 0 rgba(46, 229, 157, 0.55);
+/* Fundo arquitetônico: grade de pontos ultrafina */
+.dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Animação GPU suave da marca EntreGO no fundo */
+@keyframes entregoBreath {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.042;
   }
-  70% {
-    box-shadow: 0 0 0 18px rgba(46, 229, 157, 0);
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.028);
+    opacity: 0.068;
+  }
+}
+
+@keyframes entregoBreathSubtle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.022;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.018);
+    opacity: 0.036;
+  }
+}
+
+@keyframes lightSweep {
+  0% {
+    transform: translate3d(-120%, -15%, 0) rotate(-18deg);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(46, 229, 157, 0);
+    transform: translate3d(160%, 15%, 0) rotate(-18deg);
   }
 }
 
-.celebrate-pulse {
-  animation: pulseRing 1.4s ease-out 2;
+.animate-entrego-tv {
+  animation: entregoBreath 16s ease-in-out infinite;
 }
 
-/* Scrollbar sutil no painel gerencial */
+.animate-entrego-admin {
+  animation: entregoBreathSubtle 20s ease-in-out infinite;
+}
+
+.animate-light-sweep {
+  animation: lightSweep 14s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Scrollbar minimalista */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(6, 11, 26, 0.6);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(143, 163, 207, 0.22);
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(143, 163, 207, 0.38);
+  background: rgba(255, 255, 255, 0.22);
 }

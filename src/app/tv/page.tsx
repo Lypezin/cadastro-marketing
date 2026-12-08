@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Activity,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   LayoutDashboard,
@@ -12,36 +13,42 @@ import {
   RefreshCw,
   Volume2,
   VolumeX,
-  Wifi,
-  WifiOff,
 } from 'lucide-react';
-import { BrandLogo } from '@/components/BrandLogo';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
+import { ConversionBar } from '@/components/ui/ConversionBar';
+import { EntregoLogo } from '@/components/ui/EntregoLogo';
+import { LiveStatusPill } from '@/components/ui/LiveStatusPill';
+import { Sparkline } from '@/components/ui/Sparkline';
 import { isBusinessHoursSP } from '@/lib/domain';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
 import type { DashboardTVPayload } from '@/lib/types';
 
-function playCelebrationChime() {
+const CAROUSEL_INTERVAL_MS = 28000;
+
+function playSubtleChime() {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, idx) => {
+    [587.33, 880].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.value = freq;
-      const start = ctx.currentTime + idx * 0.09;
+      const start = ctx.currentTime + idx * 0.11;
       gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.08, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.36);
+      osc.stop(start + 0.44);
     });
   } catch {
-    // browser autoplay policy
+    // autoplay policy
   }
 }
 
@@ -62,17 +69,14 @@ export default function TVPage() {
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
-  // Relógio de Brasília
-  const [clock, setClock] = useState({ hora: '--:--:--', data: '' });
+  const [clock, setClock] = useState({ hm: '--:--', sec: '--', data: '' });
 
-  // Carrossel & controles discretos
   const [slide, setSlide] = useState<0 | 1>(0);
   const [carouselOn, setCarouselOn] = useState(true);
   const [soundOn, setSoundOn] = useState(false);
   const [showControls, setShowControls] = useState(false);
   const [queuePage, setQueuePage] = useState(0);
 
-  // Celebração quando entra nova liberação
   const [celebrating, setCelebrating] = useState<string | null>(null);
   const prevLibRef = useRef<number | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -85,9 +89,11 @@ export default function TVPage() {
 
       if (prevLibRef.current !== null && json.daySummary.totais.lib > prevLibRef.current) {
         const diff = json.daySummary.totais.lib - prevLibRef.current;
-        setCelebrating(`+${diff} ${diff === 1 ? 'novo cadastro liberado!' : 'novos cadastros liberados!'}`);
-        if (soundOn) playCelebrationChime();
-        setTimeout(() => setCelebrating(null), 6000);
+        setCelebrating(
+          `+${diff} ${diff === 1 ? 'cadastro liberado' : 'cadastros liberados'}`
+        );
+        if (soundOn) playSubtleChime();
+        setTimeout(() => setCelebrating(null), 5500);
       }
       prevLibRef.current = json.daySummary.totais.lib;
       setData(json);
@@ -117,23 +123,26 @@ export default function TVPage() {
     [fetchTV, syncing]
   );
 
-  // Relógio ao vivo
   useEffect(() => {
     const tick = () => {
       const now = new Date();
+      const parts = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Sao_Paulo',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }).formatToParts(now);
+      const h = parts.find((p) => p.type === 'hour')?.value ?? '--';
+      const m = parts.find((p) => p.type === 'minute')?.value ?? '--';
+      const s = parts.find((p) => p.type === 'second')?.value ?? '--';
       setClock({
-        hora: now.toLocaleTimeString('pt-BR', {
-          timeZone: 'America/Sao_Paulo',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        }),
+        hm: `${h}:${m}`,
+        sec: s,
         data: now.toLocaleDateString('pt-BR', {
           timeZone: 'America/Sao_Paulo',
           weekday: 'long',
           day: 'numeric',
           month: 'long',
-          year: 'numeric',
         }),
       });
     };
@@ -142,39 +151,16 @@ export default function TVPage() {
     return () => clearInterval(id);
   }, []);
 
-  // Carga inicial + Supabase Realtime (zero flood: assina sync_state, daily_costs e monthly_goals)
   useEffect(() => {
     fetchTV();
-
     const sb = getSupabaseBrowserClient();
     const channel = sb
-      .channel('tv-live-updates')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'sync_state' },
-        () => {
-          fetchTV();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'daily_costs' },
-        () => {
-          fetchTV();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'monthly_goals' },
-        () => {
-          fetchTV();
-        }
-      )
-      .subscribe((status) => {
-        setRealtimeConnected(status === 'SUBSCRIBED');
-      });
+      .channel('tv-telemetry')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => fetchTV())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_costs' }, () => fetchTV())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'period_costs' }, () => fetchTV())
+      .subscribe((status) => setRealtimeConnected(status === 'SUBSCRIBED'));
 
-    // Polling leve de segurança (a cada 90s) caso WebSocket oscile
     const pollId = setInterval(() => {
       if (!document.hidden) fetchTV();
     }, 90000);
@@ -185,7 +171,6 @@ export default function TVPage() {
     };
   }, [fetchTV]);
 
-  // Auto-sync silencioso em horário comercial se last_full_sync_at > 3 min (lock no Postgres impede duplicidade)
   useEffect(() => {
     const checkAutoSync = () => {
       if (document.hidden || !isBusinessHoursSP()) return;
@@ -199,16 +184,14 @@ export default function TVPage() {
     return () => clearInterval(id);
   }, [data?.syncState?.in_progress, data?.syncState?.last_full_sync_at, triggerSync]);
 
-  // Carrossel suave entre Slide 1 (Hoje ao Vivo) e Slide 2 (7 Dias + Meta Mensal + iFood)
   useEffect(() => {
     if (!carouselOn) return;
     const id = setInterval(() => {
       setSlide((s) => (s === 0 ? 1 : 0));
-    }, 28000);
+    }, CAROUSEL_INTERVAL_MS);
     return () => clearInterval(id);
   }, [carouselOn]);
 
-  // Auto-paginação da fila "Aguardando liberação" a cada 8s
   const fila = useMemo(() => data?.daySummary.filaAguardando ?? [], [data]);
   const ITEMS_PER_PAGE = 7;
   const totalQueuePages = Math.max(1, Math.ceil(fila.length / ITEMS_PER_PAGE));
@@ -218,9 +201,7 @@ export default function TVPage() {
       setQueuePage(0);
       return;
     }
-    const id = setInterval(() => {
-      setQueuePage((p) => (p + 1) % totalQueuePages);
-    }, 8000);
+    const id = setInterval(() => setQueuePage((p) => (p + 1) % totalQueuePages), 8000);
     return () => clearInterval(id);
   }, [totalQueuePages]);
 
@@ -229,19 +210,19 @@ export default function TVPage() {
     return fila.slice(start, start + ITEMS_PER_PAGE);
   }, [fila, queuePage, totalQueuePages]);
 
-  // Mostrar controles e cursor apenas quando mover o mouse
   const handleMouseMove = () => {
     setShowControls(true);
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = setTimeout(() => setShowControls(false), 4000);
+    hideTimerRef.current = setTimeout(() => setShowControls(false), 3800);
   };
 
   if (!data) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-[#060B1A] text-[#8FA3CF]">
-        <BrandLogo className="h-16 w-16" />
-        <p className="font-display text-2xl font-semibold text-white">
-          {error ? `Erro ao conectar: ${error}` : 'Conectando ao painel em tempo real…'}
+      <div className="relative flex h-screen w-screen flex-col items-center justify-center gap-6 bg-[#09090B]">
+        <BrandAmbientBackground variant="tv" />
+        <EntregoLogo variant="full" className="relative z-10 h-10" />
+        <p className="relative z-10 font-mono text-xs tracking-widest text-zinc-500 uppercase">
+          {error ? `Reconectando · ${error}` : 'Inicializando telemetria ao vivo…'}
         </p>
       </div>
     );
@@ -254,6 +235,8 @@ export default function TVPage() {
       ? syncState.last_webhook_at
       : syncState.last_full_sync_at;
 
+  const sparkEnv = sevenDays.serieDiaria.map((d) => d.env);
+  const sparkRod = sevenDays.serieDiaria.map((d) => d.rod);
   const maxSevenDayVal = Math.max(
     1,
     ...sevenDays.serieDiaria.map((d) => Math.max(d.env, d.lib, d.rod))
@@ -262,568 +245,595 @@ export default function TVPage() {
   return (
     <div
       onMouseMove={handleMouseMove}
-      className={`relative flex h-screen w-screen flex-col overflow-hidden select-none ${
+      className={`relative flex h-screen w-screen flex-col overflow-hidden bg-[#09090B] select-none ${
         showControls ? 'cursor-default' : 'cursor-none'
       }`}
     >
-      {/* Banner discreto de celebração ao vivo */}
-      {celebrating && (
-        <div className="pointer-events-none fixed left-1/2 top-[2vh] z-40 -translate-x-1/2 animate-bounce rounded-full border border-[#2EE59D]/50 bg-[#0D2B24]/95 px-6 py-2.5 text-[2vh] font-bold text-[#2EE59D] shadow-[0_0_40px_rgba(46,229,157,0.4)]">
-          ✦ {celebrating}
+      <BrandAmbientBackground variant="tv" />
+
+      {/* Barra ultrafina de progresso do carrossel no topo extremo */}
+      {carouselOn && (
+        <div className="fixed inset-x-0 top-0 z-40 h-[2px] bg-white/[0.04]">
+          <motion.div
+            key={`progress-${slide}`}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: CAROUSEL_INTERVAL_MS / 1000, ease: 'linear' }}
+            className="h-full origin-left bg-[#0A66FF]"
+          />
         </div>
       )}
 
-      {/* Barra flutuante de controle (aparece ao mover o mouse) */}
+      {/* Notificação discreta de nova liberação */}
+      <AnimatePresence>
+        {celebrating && (
+          <motion.div
+            initial={{ opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            className="pointer-events-none fixed left-1/2 top-[2.2vh] z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-emerald-500/30 bg-[#111114]/95 px-5 py-2 text-[1.8vh] font-medium text-emerald-400 shadow-2xl"
+          >
+            <CheckCircle2 className="h-[2vh] w-[2vh]" />
+            <span>{celebrating}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dock minimalista no hover */}
       <div
-        className={`fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-[#0A1228]/95 px-4 py-2 text-xs text-slate-200 shadow-2xl backdrop-blur-md transition-opacity duration-300 ${
+        className={`fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.1] bg-[#111114]/95 px-3 py-1.5 text-xs text-zinc-300 shadow-2xl backdrop-blur-md transition-opacity duration-300 ${
           showControls ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
         <button
           onClick={() => setSlide((s) => (s === 0 ? 1 : 0))}
-          className="flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-white/10"
-          title="Alternar tela"
+          className="flex items-center gap-1 rounded-full px-2.5 py-1 hover:bg-white/[0.07]"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
-          <span>{slide === 0 ? 'Tela 1/2 · Hoje' : 'Tela 2/2 · 7d & Metas'}</span>
+          <span className="font-mono text-[11px]">{slide === 0 ? '01/02 · Hoje' : '02/02 · Consolidado'}</span>
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
-        <div className="h-4 w-px bg-white/15" />
+        <div className="mx-1 h-3.5 w-px bg-white/[0.1]" />
         <button
           onClick={() => setCarouselOn((v) => !v)}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 hover:bg-white/10"
+          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-white/[0.07]"
         >
-          {carouselOn ? <Pause className="h-3.5 w-3.5 text-[#2EE59D]" /> : <Play className="h-3.5 w-3.5 text-amber-400" />}
-          <span>{carouselOn ? 'Carrossel ON' : 'Fixo'}</span>
+          {carouselOn ? <Pause className="h-3.5 w-3.5 text-emerald-400" /> : <Play className="h-3.5 w-3.5 text-zinc-400" />}
+          <span>{carouselOn ? 'Auto' : 'Fixo'}</span>
         </button>
         <button
           onClick={() => setSoundOn((v) => !v)}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 hover:bg-white/10"
+          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-white/[0.07]"
         >
-          {soundOn ? <Volume2 className="h-3.5 w-3.5 text-[#2EE59D]" /> : <VolumeX className="h-3.5 w-3.5 text-slate-400" />}
-          <span>{soundOn ? 'Som ON' : 'Som OFF'}</span>
+          {soundOn ? <Volume2 className="h-3.5 w-3.5 text-emerald-400" /> : <VolumeX className="h-3.5 w-3.5 text-zinc-500" />}
+          <span>Som</span>
         </button>
         <button
           onClick={() => triggerSync(true)}
           disabled={syncing}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 hover:bg-white/10 disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-white/[0.07] disabled:opacity-40"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#5B9BFF]' : ''}`} />
-          <span>Sincronizar</span>
+          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : ''}`} />
+          <span>Sync</span>
         </button>
-        <div className="h-4 w-px bg-white/15" />
+        <div className="mx-1 h-3.5 w-px bg-white/[0.1]" />
         <Link
           href="/"
-          className="flex items-center gap-1.5 rounded-full bg-[#2B68E8]/30 px-3 py-1.5 font-medium text-white hover:bg-[#2B68E8]/50"
+          className="flex items-center gap-1.5 rounded-full bg-[#0A66FF] px-3 py-1 font-medium text-white hover:brightness-110"
         >
           <LayoutDashboard className="h-3.5 w-3.5" />
-          <span>Painel Gerencial</span>
+          <span>Painel</span>
         </Link>
       </div>
 
-      {/* HEADER */}
-      <header className="flex shrink-0 items-center justify-between px-[2.4vw] pb-[1.2vh] pt-[1.8vh]">
-        <div className="flex items-center gap-[1.2vw]">
-          <BrandLogo className="h-[7.2vh] w-[7.2vh]" />
+      {/* HEADER EDITORIAL */}
+      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.07] px-[2.4vw] py-[1.6vh]">
+        <div className="flex items-center gap-[1.4vw]">
+          <EntregoLogo variant="full" className="h-[4.2vh] w-auto" />
+          <div className="h-[3.2vh] w-px bg-white/[0.1]" />
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="font-display text-[3.8vh] font-bold leading-none tracking-tight text-white">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-[2.2vh] font-semibold tracking-tight text-white">
                 Controle de Liberação
               </h1>
-              <span className="rounded-full border border-[#5B9BFF]/35 bg-[#2B68E8]/20 px-3 py-0.5 text-[1.45vh] font-semibold uppercase tracking-widest text-[#9EC2FF]">
-                {slide === 0 ? 'Ao Vivo · Hoje' : 'Ritmo 7 Dias & Meta'}
+              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.25vh] text-zinc-400">
+                {slide === 0 ? '01 · HOJE' : '02 · CONSOLIDADO'}
               </span>
             </div>
-            <p className="mt-[0.5vh] text-[1.6vh] font-medium uppercase tracking-[0.18em] text-[#8FA3CF]">
-              Marketing · Entrego Itaim · GO Itaim
+            <p className="text-[1.35vh] tracking-wide text-zinc-500">
+              Operação Marketing · Entrego Itaim
             </p>
           </div>
         </div>
 
-        <div className="text-right">
-          <div className="font-display text-[5vh] font-bold leading-none tabular-nums text-white">
-            {clock.hora}
-          </div>
-          <div className="mt-[0.3vh] text-[1.65vh] capitalize text-[#8FA3CF]">{clock.data}</div>
-          <div className="mt-[0.5vh] inline-flex items-center gap-2 text-[1.4vh] text-[#8FA3CF]">
-            {realtimeConnected && !error ? (
-              <Wifi className="h-[1.6vh] w-[1.6vh] text-[#2EE59D]" />
-            ) : (
-              <WifiOff className="h-[1.6vh] w-[1.6vh] text-[#FF6B6B]" />
-            )}
-            <span
-              className={`h-[1vh] w-[1vh] rounded-full ${
-                error
-                  ? 'bg-[#FF6B6B] shadow-[0_0_10px_#FF6B6B]'
-                  : syncState.in_progress || syncing
-                    ? 'animate-ping bg-[#5B9BFF]'
-                    : 'bg-[#2EE59D] shadow-[0_0_10px_#2EE59D]'
-              }`}
-            />
-            <span>
-              {error
-                ? 'Reconectando…'
-                : syncState.in_progress || syncing
-                  ? 'Sincronizando DataCrazy…'
-                  : `Tempo Real · atualizado ${formatTimeSP(lastUpdateIso)}`}
-            </span>
+        <div className="flex items-center gap-[1.8vw]">
+          <LiveStatusPill
+            connected={realtimeConnected}
+            syncing={syncState.in_progress || syncing}
+            error={error}
+            updatedLabel={formatTimeSP(lastUpdateIso)}
+            className="px-3 py-1.5 text-[1.35vh]"
+          />
+          <div className="text-right">
+            <div className="font-mono text-[3.8vh] font-semibold leading-none tracking-tight tabular-nums text-white">
+              {clock.hm}
+              <span className="text-[2.2vh] text-zinc-500">:{clock.sec}</span>
+            </div>
+            <div className="mt-[0.35vh] text-[1.35vh] capitalize text-zinc-500">{clock.data}</div>
           </div>
         </div>
       </header>
 
-      {/* CONTEÚDO PRINCIPAL */}
-      {slide === 0 ? (
-        <main className="grid min-h-0 flex-1 grid-rows-[auto_1fr] gap-[1.8vh] px-[2.4vw] pb-[2vh]">
-          {/* 4 KPIs GIGANTES */}
-          <section className="grid grid-cols-4 gap-[1.3vw]">
-            {/* Enviados */}
-            <div className="glass-panel relative overflow-hidden rounded-[2vh] px-[1.8vw] py-[1.8vh]">
-              <div className="absolute inset-y-0 left-0 w-[0.65vh] bg-[#FF9F43] shadow-[0_0_24px_#FF9F43]" />
-              <div className="text-[1.65vh] font-semibold uppercase tracking-[0.16em] text-[#8FA3CF]">
-                Cadastros Enviados
-              </div>
-              <div className="mt-[0.4vh] font-display text-[11vh] font-extrabold leading-none tabular-nums text-[#FF9F43] drop-shadow-[0_0_28px_rgba(255,159,67,0.35)]">
-                {daySummary.totais.env}
-              </div>
-              <div className="mt-[0.4vh] text-[1.55vh] text-[#8FA3CF]">DT a enviar = hoje</div>
-            </div>
-
-            {/* Liberados */}
-            <div
-              className={`glass-panel relative overflow-hidden rounded-[2vh] px-[1.8vw] py-[1.8vh] ${
-                celebrating ? 'celebrate-pulse border-[#2EE59D]/60' : ''
-              }`}
+      {/* BODY COM TRANSIÇÃO SUAVE */}
+      <div className="relative z-10 min-h-0 flex-1 px-[2.4vw] py-[2vh]">
+        <AnimatePresence mode="wait">
+          {slide === 0 ? (
+            <motion.main
+              key="slide-hoje"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="grid h-full grid-rows-[auto_1fr] gap-[1.8vh]"
             >
-              <div className="absolute inset-y-0 left-0 w-[0.65vh] bg-[#2EE59D] shadow-[0_0_24px_#2EE59D]" />
-              <div className="flex items-center justify-between">
-                <span className="text-[1.65vh] font-semibold uppercase tracking-[0.16em] text-[#8FA3CF]">
-                  Cadastros Liberados
-                </span>
-                <span className="rounded-full bg-[#2EE59D]/15 px-2.5 py-0.5 font-mono text-[1.6vh] font-bold text-[#2EE59D]">
-                  {daySummary.totais.taxaLib}%
-                </span>
-              </div>
-              <div className="mt-[0.4vh] font-display text-[11vh] font-extrabold leading-none tabular-nums text-[#2EE59D] drop-shadow-[0_0_28px_rgba(46,229,157,0.35)]">
-                {daySummary.totais.lib}
-              </div>
-              <div className="mt-[0.6vh] h-[0.7vh] w-full overflow-hidden rounded-full bg-white/10">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#2EE59D] to-[#6EE7B7] transition-all duration-700"
-                  style={{ width: `${Math.min(100, daySummary.totais.taxaLib)}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Começou Ontem */}
-            <div className="glass-panel relative overflow-hidden rounded-[2vh] px-[1.8vw] py-[1.8vh]">
-              <div className="absolute inset-y-0 left-0 w-[0.65vh] bg-[#5B9BFF] shadow-[0_0_24px_#5B9BFF]" />
-              <div className="text-[1.65vh] font-semibold uppercase tracking-[0.16em] text-[#8FA3CF]">
-                Começou Ontem
-              </div>
-              <div className="mt-[0.4vh] font-display text-[11vh] font-extrabold leading-none tabular-nums text-[#5B9BFF] drop-shadow-[0_0_28px_rgba(91,155,255,0.35)]">
-                {daySummary.totais.rod}
-              </div>
-              <div className="mt-[0.4vh] text-[1.55vh] text-[#8FA3CF]">Rodou dia = ontem</div>
-            </div>
-
-            {/* Aguardando Liberação */}
-            <div className="glass-panel relative overflow-hidden rounded-[2vh] px-[1.8vw] py-[1.8vh]">
-              <div
-                className="absolute inset-y-0 left-0 w-[0.65vh]"
-                style={{
-                  background: daySummary.totais.aguardando > 0 ? '#FF6B6B' : '#2EE59D',
-                  boxShadow:
-                    daySummary.totais.aguardando > 0
-                      ? '0 0 24px #FF6B6B'
-                      : '0 0 24px #2EE59D',
-                }}
-              />
-              <div className="text-[1.65vh] font-semibold uppercase tracking-[0.16em] text-[#8FA3CF]">
-                Aguardando Fila
-              </div>
-              <div
-                className={`mt-[0.4vh] font-display text-[11vh] font-extrabold leading-none tabular-nums ${
-                  daySummary.totais.aguardando > 0 ? 'text-[#FF8585]' : 'text-[#2EE59D]'
-                }`}
-              >
-                {daySummary.totais.aguardando}
-              </div>
-              <div className="mt-[0.4vh] text-[1.55vh] text-[#8FA3CF]">
-                {daySummary.totais.aguardando === 0 ? 'Fila zerada ✓' : 'Em andamento hoje'}
-              </div>
-            </div>
-          </section>
-
-          {/* 3 PAINÉIS INFERIORES */}
-          <section className="grid min-h-0 grid-cols-[1.12fr_1.03fr_0.85fr] gap-[1.3vw]">
-            {/* Por Região */}
-            <div className="glass-panel flex min-h-0 flex-col overflow-hidden rounded-[2vh] px-[1.4vw] py-[1.6vh]">
-              <h2 className="mb-[1vh] flex items-center justify-between font-display text-[2.3vh] font-bold text-white">
-                <span>Por Região</span>
-                <span className="text-[1.45vh] font-normal text-[#8FA3CF]">Hoje</span>
-              </h2>
-              <div className="min-h-0 flex-1">
-                <table className="h-full w-full border-collapse">
-                  <thead>
-                    <tr className="text-[1.35vh] uppercase tracking-[0.12em] text-[#8FA3CF]">
-                      <th className="pb-[0.8vh] text-left font-semibold">Região</th>
-                      <th className="pb-[0.8vh] text-center font-semibold">Env</th>
-                      <th className="pb-[0.8vh] text-center font-semibold">Lib</th>
-                      <th className="pb-[0.8vh] text-center font-semibold">Ontem</th>
-                      <th className="pb-[0.8vh] text-right font-semibold">Conv.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {daySummary.porRegiao.map((r) => {
-                      const pct = r.env > 0 ? Math.round((r.lib / r.env) * 100) : 0;
-                      return (
-                        <tr
-                          key={r.rotulo}
-                          className="border-t border-white/[0.07] text-[2vh] tabular-nums"
-                        >
-                          <td className="truncate py-[0.3vh] font-semibold text-slate-100">
-                            {r.rotulo}
-                          </td>
-                          <td
-                            className={`text-center font-bold ${
-                              r.env ? 'text-[#FF9F43]' : 'text-slate-600'
-                            }`}
-                          >
-                            {r.env}
-                          </td>
-                          <td
-                            className={`text-center font-bold ${
-                              r.lib ? 'text-[#2EE59D]' : 'text-slate-600'
-                            }`}
-                          >
-                            {r.lib}
-                          </td>
-                          <td
-                            className={`text-center font-bold ${
-                              r.rod ? 'text-[#5B9BFF]' : 'text-slate-600'
-                            }`}
-                          >
-                            {r.rod}
-                          </td>
-                          <td className="text-right font-mono text-[1.6vh] text-[#8FA3CF]">
-                            {r.env ? `${pct}%` : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    <tr className="border-t-2 border-[#5B9BFF]/45 bg-[#2B68E8]/15 text-[2.1vh] font-extrabold tabular-nums text-white">
-                      <td className="pl-2">TOTAL</td>
-                      <td className="text-center text-[#FF9F43]">{daySummary.totais.env}</td>
-                      <td className="text-center text-[#2EE59D]">{daySummary.totais.lib}</td>
-                      <td className="text-center text-[#5B9BFF]">{daySummary.totais.rod}</td>
-                      <td className="pr-2 text-right font-mono text-[1.7vh] text-[#2EE59D]">
-                        {daySummary.totais.taxaLib}%
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Por Atendente */}
-            <div className="glass-panel flex min-h-0 flex-col overflow-hidden rounded-[2vh] px-[1.4vw] py-[1.6vh]">
-              <h2 className="mb-[1vh] flex items-center justify-between font-display text-[2.3vh] font-bold text-white">
-                <span>Por Atendente</span>
-                <span className="text-[1.45vh] font-normal text-[#8FA3CF]">Ranking do Dia</span>
-              </h2>
-              <div className="min-h-0 flex-1">
-                <table className="h-full w-full border-collapse">
-                  <thead>
-                    <tr className="text-[1.35vh] uppercase tracking-[0.12em] text-[#8FA3CF]">
-                      <th className="pb-[0.8vh] text-left font-semibold">Atendente</th>
-                      <th className="pb-[0.8vh] text-center font-semibold">Env</th>
-                      <th className="pb-[0.8vh] text-center font-semibold">Lib</th>
-                      <th className="pb-[0.8vh] text-center font-semibold">Ontem</th>
-                      <th className="pb-[0.8vh] text-right font-semibold">Conv.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {daySummary.porAtendente.map((a) => {
-                      const pct = a.env > 0 ? Math.round((a.lib / a.env) * 100) : 0;
-                      return (
-                        <tr
-                          key={a.rotulo}
-                          className="border-t border-white/[0.07] text-[2.1vh] tabular-nums"
-                        >
-                          <td className="py-[0.4vh] font-semibold text-slate-100">
-                            <span
-                              className="mr-2.5 inline-block h-[1.4vh] w-[1.4vh] rounded-full align-middle"
-                              style={{ backgroundColor: a.cor }}
-                            />
-                            {a.rotulo}
-                          </td>
-                          <td
-                            className={`text-center font-bold ${
-                              a.env ? 'text-[#FF9F43]' : 'text-slate-600'
-                            }`}
-                          >
-                            {a.env}
-                          </td>
-                          <td
-                            className={`text-center font-bold ${
-                              a.lib ? 'text-[#2EE59D]' : 'text-slate-600'
-                            }`}
-                          >
-                            {a.lib}
-                          </td>
-                          <td
-                            className={`text-center font-bold ${
-                              a.rod ? 'text-[#5B9BFF]' : 'text-slate-600'
-                            }`}
-                          >
-                            {a.rod}
-                          </td>
-                          <td className="text-right font-mono text-[1.6vh] text-[#8FA3CF]">
-                            {a.env ? `${pct}%` : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    <tr className="border-t-2 border-[#5B9BFF]/45 bg-[#2B68E8]/15 text-[2.1vh] font-extrabold tabular-nums text-white">
-                      <td className="pl-2">TOTAL</td>
-                      <td className="text-center text-[#FF9F43]">{daySummary.totais.env}</td>
-                      <td className="text-center text-[#2EE59D]">{daySummary.totais.lib}</td>
-                      <td className="text-center text-[#5B9BFF]">{daySummary.totais.rod}</td>
-                      <td className="pr-2 text-right font-mono text-[1.7vh] text-[#2EE59D]">
-                        {daySummary.totais.taxaLib}%
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Fila Aguardando Liberação */}
-            <div className="glass-panel flex min-h-0 flex-col overflow-hidden rounded-[2vh] px-[1.4vw] py-[1.6vh]">
-              <h2 className="mb-[1vh] flex items-center justify-between font-display text-[2.3vh] font-bold text-white">
-                <span>Aguardando</span>
-                <div className="flex items-center gap-2">
-                  {totalQueuePages > 1 && (
-                    <span className="font-mono text-[1.4vh] text-[#8FA3CF]">
-                      {(queuePage % totalQueuePages) + 1}/{totalQueuePages}
+              {/* FAIXA DE 4 KPIs (Bento Hairline) */}
+              <section className="surface-card grid grid-cols-4 divide-x divide-white/[0.07] overflow-hidden rounded-2xl">
+                {/* Enviados */}
+                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" />
+                      Enviados
                     </span>
-                  )}
-                  <span className="rounded-full border border-[#5B9BFF]/50 bg-[#2B68E8]/35 px-2.5 py-0.5 font-mono text-[1.65vh] text-white">
-                    {fila.length}
-                  </span>
+                    <Sparkline values={sparkEnv} color="#0A66FF" className="h-[3.2vh] w-[5.5vw]" />
+                  </div>
+                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                    <AnimatedNumber value={daySummary.totais.env} />
+                  </div>
+                  <div className="mt-[1vh] text-[1.4vh] text-zinc-500">DT a enviar = hoje</div>
                 </div>
-              </h2>
 
-              <div className="flex min-h-0 flex-1 flex-col justify-start overflow-hidden">
-                {fila.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                    <Activity className="h-[5vh] w-[5vh] text-[#2EE59D]" />
-                    <div className="font-display text-[2.5vh] font-bold text-[#2EE59D]">
-                      Tudo liberado!
-                    </div>
-                    <div className="text-[1.6vh] text-[#8FA3CF]">
-                      Nenhum cadastro pendente na fila de hoje
+                {/* Liberados */}
+                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      Liberados
+                    </span>
+                    <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[1.5vh] font-medium text-emerald-400">
+                      {daySummary.totais.taxaLib}%
+                    </span>
+                  </div>
+                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                    <AnimatedNumber value={daySummary.totais.lib} />
+                  </div>
+                  <div className="mt-[1vh] space-y-1.5">
+                    <ConversionBar percent={daySummary.totais.taxaLib} color="#10B981" className="h-[0.55vh]" />
+                    <div className="text-[1.35vh] text-zinc-500">Taxa de liberação do dia</div>
+                  </div>
+                </div>
+
+                {/* Começou Ontem */}
+                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+                      Começou Ontem
+                    </span>
+                    <Sparkline values={sparkRod} color="#71717A" className="h-[3.2vh] w-[5.5vw]" />
+                  </div>
+                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                    <AnimatedNumber value={daySummary.totais.rod} />
+                  </div>
+                  <div className="mt-[1vh] text-[1.4vh] text-zinc-500">Rodou dia = ontem</div>
+                </div>
+
+                {/* Aguardando Fila */}
+                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          daySummary.totais.aguardando > 0 ? 'bg-amber-400' : 'bg-emerald-500'
+                        }`}
+                      />
+                      Aguardando Fila
+                    </span>
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-mono text-[1.3vh] ${
+                        daySummary.totais.aguardando > 0
+                          ? 'border border-amber-500/20 bg-amber-500/10 text-amber-300'
+                          : 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                      }`}
+                    >
+                      {daySummary.totais.aguardando > 0 ? 'Em fila' : 'Zerada'}
+                    </span>
+                  </div>
+                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                    <AnimatedNumber value={daySummary.totais.aguardando} />
+                  </div>
+                  <div className="mt-[1vh] text-[1.4vh] text-zinc-500">
+                    {daySummary.totais.aguardando === 0
+                      ? 'Todos os enviados liberados'
+                      : 'Pendentes nas etapas de fila'}
+                  </div>
+                </div>
+              </section>
+
+              {/* 3 PAINÉIS INFERIORES */}
+              <section className="grid min-h-0 grid-cols-[1.12fr_1.03fr_0.85fr] gap-[1.3vw]">
+                {/* Por Região */}
+                <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.5vw] py-[1.8vh]">
+                  <div className="mb-[1.2vh] flex items-center justify-between">
+                    <h2 className="text-[1.9vh] font-semibold tracking-tight text-white">
+                      Por Região
+                    </h2>
+                    <span className="font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
+                      Hoje
+                    </span>
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <table className="h-full w-full border-collapse">
+                      <thead>
+                        <tr className="border-b border-white/[0.07] font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
+                          <th className="pb-[0.8vh] text-left font-medium">Região</th>
+                          <th className="pb-[0.8vh] text-center font-medium">Env</th>
+                          <th className="pb-[0.8vh] text-center font-medium">Lib</th>
+                          <th className="pb-[0.8vh] text-center font-medium">Ontem</th>
+                          <th className="pb-[0.8vh] text-right font-medium">Conv.</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05] tabular-nums">
+                        {daySummary.porRegiao.map((r) => {
+                          const pct = r.env > 0 ? Math.round((r.lib / r.env) * 100) : 0;
+                          return (
+                            <tr key={r.rotulo} className="text-[1.85vh]">
+                              <td className="truncate py-[0.3vh] font-medium text-zinc-200">
+                                {r.rotulo}
+                              </td>
+                              <td
+                                className={`text-center font-mono ${
+                                  r.env ? 'font-semibold text-white' : 'text-zinc-700'
+                                }`}
+                              >
+                                {r.env}
+                              </td>
+                              <td
+                                className={`text-center font-mono ${
+                                  r.lib ? 'font-semibold text-emerald-400' : 'text-zinc-700'
+                                }`}
+                              >
+                                {r.lib}
+                              </td>
+                              <td
+                                className={`text-center font-mono ${
+                                  r.rod ? 'text-zinc-300' : 'text-zinc-700'
+                                }`}
+                              >
+                                {r.rod}
+                              </td>
+                              <td className="text-right font-mono text-[1.45vh] text-zinc-400">
+                                {r.env ? `${pct}%` : '—'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        <tr className="border-t border-white/[0.14] bg-white/[0.03] text-[1.95vh] font-semibold tabular-nums text-white">
+                          <td className="pl-2">Total</td>
+                          <td className="text-center font-mono">{daySummary.totais.env}</td>
+                          <td className="text-center font-mono text-emerald-400">
+                            {daySummary.totais.lib}
+                          </td>
+                          <td className="text-center font-mono text-zinc-300">
+                            {daySummary.totais.rod}
+                          </td>
+                          <td className="pr-2 text-right font-mono text-[1.5vh] text-emerald-400">
+                            {daySummary.totais.taxaLib}%
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Por Atendente */}
+                <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.5vw] py-[1.8vh]">
+                  <div className="mb-[1.2vh] flex items-center justify-between">
+                    <h2 className="text-[1.9vh] font-semibold tracking-tight text-white">
+                      Por Atendente
+                    </h2>
+                    <span className="font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
+                      Desempenho
+                    </span>
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <table className="h-full w-full border-collapse">
+                      <thead>
+                        <tr className="border-b border-white/[0.07] font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
+                          <th className="pb-[0.8vh] text-left font-medium">Atendente</th>
+                          <th className="pb-[0.8vh] text-center font-medium">Env</th>
+                          <th className="pb-[0.8vh] text-center font-medium">Lib</th>
+                          <th className="pb-[0.8vh] text-center font-medium">Ontem</th>
+                          <th className="w-[24%] pb-[0.8vh] text-right font-medium">Conv.</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05] tabular-nums">
+                        {daySummary.porAtendente.map((a) => {
+                          const pct = a.env > 0 ? Math.round((a.lib / a.env) * 100) : 0;
+                          return (
+                            <tr key={a.rotulo} className="text-[1.9vh]">
+                              <td className="py-[0.4vh] font-medium text-zinc-200">
+                                <span className="mr-2.5 inline-flex h-[2.8vh] w-[2.8vh] items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] font-mono text-[1.25vh] font-semibold text-zinc-300 align-middle">
+                                  {a.rotulo.slice(0, 1)}
+                                </span>
+                                {a.rotulo}
+                              </td>
+                              <td
+                                className={`text-center font-mono ${
+                                  a.env ? 'font-semibold text-white' : 'text-zinc-700'
+                                }`}
+                              >
+                                {a.env}
+                              </td>
+                              <td
+                                className={`text-center font-mono ${
+                                  a.lib ? 'font-semibold text-emerald-400' : 'text-zinc-700'
+                                }`}
+                              >
+                                {a.lib}
+                              </td>
+                              <td
+                                className={`text-center font-mono ${
+                                  a.rod ? 'text-zinc-300' : 'text-zinc-700'
+                                }`}
+                              >
+                                {a.rod}
+                              </td>
+                              <td className="pl-2 text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  <ConversionBar
+                                    percent={pct}
+                                    color={pct >= 70 ? '#10B981' : '#0A66FF'}
+                                    className="w-[3.6vw]"
+                                  />
+                                  <span className="w-[3.2ch] font-mono text-[1.4vh] text-zinc-400">
+                                    {a.env ? `${pct}%` : '—'}
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        <tr className="border-t border-white/[0.14] bg-white/[0.03] text-[1.95vh] font-semibold tabular-nums text-white">
+                          <td className="pl-2">Total</td>
+                          <td className="text-center font-mono">{daySummary.totais.env}</td>
+                          <td className="text-center font-mono text-emerald-400">
+                            {daySummary.totais.lib}
+                          </td>
+                          <td className="text-center font-mono text-zinc-300">
+                            {daySummary.totais.rod}
+                          </td>
+                          <td className="pr-2 text-right font-mono text-[1.5vh] text-emerald-400">
+                            {daySummary.totais.taxaLib}%
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Fila Aguardando Liberação */}
+                <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.5vw] py-[1.8vh]">
+                  <div className="mb-[1.2vh] flex items-center justify-between">
+                    <h2 className="text-[1.9vh] font-semibold tracking-tight text-white">
+                      Aguardando
+                    </h2>
+                    <div className="flex items-center gap-2">
+                      {totalQueuePages > 1 && (
+                        <span className="font-mono text-[1.25vh] text-zinc-500">
+                          {(queuePage % totalQueuePages) + 1}/{totalQueuePages}
+                        </span>
+                      )}
+                      <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.45vh] text-white">
+                        {fila.length}
+                      </span>
                     </div>
                   </div>
-                ) : (
-                  <div className="flex flex-col divide-y divide-white/[0.07]">
-                    {visibleQueue.map((item) => (
-                      <div key={item.lead_id} className="py-[0.9vh]">
-                        <div className="truncate text-[1.95vh] font-semibold text-white">
-                          {item.lead_name}
+
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    {fila.length === 0 ? (
+                      <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+                        <CheckCircle2 className="h-[4vh] w-[4vh] text-emerald-500/80" />
+                        <div className="text-[2vh] font-medium text-zinc-200">Fila zerada</div>
+                        <div className="text-[1.4vh] text-zinc-500">
+                          Nenhum cadastro aguardando liberação
                         </div>
-                        <div className="mt-[0.2vh] flex items-center justify-between gap-2 text-[1.45vh] text-[#8FA3CF]">
-                          <span className="truncate">
-                            {item.attendant} · {item.regiao}
-                          </span>
-                          <span className="shrink-0 rounded-md bg-white/[0.08] px-2 py-0.5 text-[1.25vh] font-medium text-[#9EC2FF]">
-                            {item.etapa}
-                          </span>
+                      </div>
+                    ) : (
+                      <AnimatePresence mode="wait">
+                        <motion.div
+                          key={`queue-${queuePage}`}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.25 }}
+                          className="flex flex-col divide-y divide-white/[0.06]"
+                        >
+                          {visibleQueue.map((item) => (
+                            <div key={item.lead_id} className="py-[1vh]">
+                              <div className="truncate text-[1.8vh] font-medium text-zinc-100">
+                                {item.lead_name}
+                              </div>
+                              <div className="mt-[0.3vh] flex items-center justify-between gap-2 text-[1.35vh] text-zinc-500">
+                                <span className="truncate">
+                                  {item.attendant} · {item.regiao}
+                                </span>
+                                <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[1.15vh] text-zinc-300">
+                                  {item.etapa}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </motion.div>
+                      </AnimatePresence>
+                    )}
+                  </div>
+                </div>
+              </section>
+            </motion.main>
+          ) : (
+            /* SLIDE 2 — CONSOLIDADO MENSAL, 7 DIAS & SITUAÇÃO IFOOD (SEM METAS) */
+            <motion.main
+              key="slide-consolidado"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="grid h-full grid-rows-[auto_1fr] gap-[1.8vh]"
+            >
+              {/* Consolidado Mensal (sem metas) */}
+              <section className="surface-card grid grid-cols-3 divide-x divide-white/[0.07] overflow-hidden rounded-2xl">
+                {[
+                  {
+                    label: 'Enviados no Mês',
+                    dot: 'bg-[#0A66FF]',
+                    atual: monthly.totais.env,
+                    sub: `Média ${monthly.mediaDiaria.env}/dia`,
+                    proj: monthly.projecao.env,
+                  },
+                  {
+                    label: 'Liberados no Mês',
+                    dot: 'bg-emerald-500',
+                    atual: monthly.totais.lib,
+                    sub: `${monthly.totais.taxaLib}% conversão`,
+                    proj: monthly.projecao.lib,
+                  },
+                  {
+                    label: 'Rodaram no Mês',
+                    dot: 'bg-zinc-400',
+                    atual: monthly.totais.rod,
+                    sub: `Dia ${monthly.diasDecorridos} de ${monthly.diasNoMes}`,
+                    proj: monthly.projecao.rod,
+                  },
+                ].map((item) => (
+                  <div key={item.label} className="flex flex-col justify-between px-[2vw] py-[2.2vh]">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                        <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} />
+                        {item.label}
+                      </span>
+                      <span className="font-mono text-[1.4vh] text-zinc-500">{item.sub}</span>
+                    </div>
+                    <div className="mt-[0.8vh] font-mono text-[8.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                      <AnimatedNumber value={item.atual} />
+                    </div>
+                    <div className="mt-[1.2vh] flex items-center justify-between border-t border-white/[0.06] pt-[1vh] text-[1.45vh] text-zinc-500">
+                      <span>Projeção de fechamento</span>
+                      <span className="font-mono font-semibold text-zinc-200 tabular-nums">
+                        {item.proj}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </section>
+
+              {/* Evolução 7 Dias + Situação iFood */}
+              <section className="grid min-h-0 grid-cols-[1.25fr_0.75fr] gap-[1.3vw]">
+                {/* Evolução 7 Dias */}
+                <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.8vw] py-[2vh]">
+                  <div className="mb-[1.6vh] flex items-center justify-between">
+                    <div>
+                      <h2 className="text-[2.1vh] font-semibold tracking-tight text-white">
+                        Últimos 7 Dias
+                      </h2>
+                      <p className="mt-0.5 font-mono text-[1.4vh] text-zinc-500">
+                        {sevenDays.totais.env} enviados · {sevenDays.totais.lib} liberados ({sevenDays.totais.taxaLib}%) · {sevenDays.totais.rod} rodou
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 text-[1.35vh] text-zinc-400">
+                      <span className="flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-sm bg-zinc-600" /> Rodou
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid min-h-0 flex-1 grid-cols-7 items-end gap-[1.2vw] pt-[1.5vh]">
+                    {sevenDays.serieDiaria.map((d) => (
+                      <div key={d.date} className="flex h-full flex-col items-center justify-end gap-[1vh]">
+                        <div className="flex h-full w-full items-end justify-center gap-[0.3vw]">
+                          {[
+                            { val: d.env, cor: '#0A66FF' },
+                            { val: d.lib, cor: '#10B981' },
+                            { val: d.rod, cor: '#52525B' },
+                          ].map((bar, idx) => (
+                            <div
+                              key={idx}
+                              className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                            >
+                              <span className="font-mono text-[1.35vh] tabular-nums text-zinc-400">
+                                {bar.val > 0 ? bar.val : ''}
+                              </span>
+                              <div
+                                className="w-full rounded-t-sm transition-all duration-700"
+                                style={{
+                                  height: `${Math.max(bar.val > 0 ? 5 : 1, (bar.val / maxSevenDayVal) * 84)}%`,
+                                  backgroundColor: bar.cor,
+                                  opacity: bar.val > 0 ? 1 : 0.18,
+                                }}
+                              />
+                            </div>
+                          ))}
                         </div>
+                        <span className="font-mono text-[1.45vh] text-zinc-500">{d.label}</span>
                       </div>
                     ))}
                   </div>
-                )}
-              </div>
-            </div>
-          </section>
-        </main>
-      ) : (
-        /* SLIDE 2 — RITMO 7 DIAS + META MENSAL + FUNIL IFOOD */
-        <main className="grid min-h-0 flex-1 grid-rows-[auto_1fr] gap-[1.8vh] px-[2.4vw] pb-[2vh]">
-          {/* Progresso da Meta do Mês */}
-          <section className="grid grid-cols-3 gap-[1.3vw]">
-            {[
-              {
-                label: 'Enviados no Mês',
-                atual: monthly.totais.env,
-                meta: monthly.meta.meta_env,
-                proj: monthly.projecao.env,
-                cor: '#FF9F43',
-              },
-              {
-                label: 'Liberados no Mês',
-                atual: monthly.totais.lib,
-                meta: monthly.meta.meta_lib,
-                proj: monthly.projecao.lib,
-                cor: '#2EE59D',
-              },
-              {
-                label: 'Rodaram no Mês',
-                atual: monthly.totais.rod,
-                meta: monthly.meta.meta_rod,
-                proj: monthly.projecao.rod,
-                cor: '#5B9BFF',
-              },
-            ].map((item) => {
-              const pct = item.meta > 0 ? Math.min(100, Math.round((item.atual / item.meta) * 100)) : 0;
-              return (
-                <div
-                  key={item.label}
-                  className="glass-panel relative overflow-hidden rounded-[2vh] px-[1.8vw] py-[2vh]"
-                >
-                  <div
-                    className="absolute inset-y-0 left-0 w-[0.65vh]"
-                    style={{ backgroundColor: item.cor, boxShadow: `0 0 24px ${item.cor}` }}
-                  />
-                  <div className="flex items-center justify-between">
-                    <span className="text-[1.6vh] font-semibold uppercase tracking-[0.15em] text-[#8FA3CF]">
-                      {item.label}
-                    </span>
-                    <span className="font-mono text-[1.7vh] font-bold" style={{ color: item.cor }}>
-                      {item.meta > 0 ? `${pct}% da meta` : `Dia ${monthly.diasDecorridos}/${monthly.diasNoMes}`}
-                    </span>
-                  </div>
-                  <div className="mt-[0.6vh] flex items-baseline gap-3">
-                    <span
-                      className="font-display text-[8vh] font-extrabold leading-none tabular-nums"
-                      style={{ color: item.cor }}
-                    >
-                      {item.atual}
-                    </span>
-                    {item.meta > 0 && (
-                      <span className="font-mono text-[2.2vh] text-[#8FA3CF]">/ {item.meta}</span>
-                    )}
-                  </div>
-                  <div className="mt-[1vh] h-[0.9vh] w-full overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${item.meta > 0 ? pct : Math.round((monthly.diasDecorridos / monthly.diasNoMes) * 100)}%`,
-                        backgroundColor: item.cor,
-                      }}
-                    />
-                  </div>
-                  <div className="mt-[0.8vh] text-[1.5vh] text-[#8FA3CF]">
-                    Projeção do mês: <strong className="text-white tabular-nums">{item.proj}</strong>
-                  </div>
                 </div>
-              );
-            })}
-          </section>
 
-          {/* 7 Dias (gráfico limpo) + Situação iFood (14 dias) */}
-          <section className="grid min-h-0 grid-cols-[1.25fr_0.75fr] gap-[1.3vw]">
-            {/* Gráfico 7 dias */}
-            <div className="glass-panel flex min-h-0 flex-col rounded-[2vh] px-[1.8vw] py-[2vh]">
-              <div className="mb-[1.6vh] flex items-center justify-between">
-                <div>
-                  <h2 className="font-display text-[2.5vh] font-bold text-white">
-                    Evolução · Últimos 7 Dias
-                  </h2>
-                  <p className="text-[1.5vh] text-[#8FA3CF]">
-                    Totais: <strong className="text-[#FF9F43]">{sevenDays.totais.env}</strong> enviados ·{' '}
-                    <strong className="text-[#2EE59D]">{sevenDays.totais.lib}</strong> liberados ·{' '}
-                    <strong className="text-[#5B9BFF]">{sevenDays.totais.rod}</strong> rodou
-                  </p>
-                </div>
-                <div className="flex items-center gap-4 text-[1.45vh] text-[#8FA3CF]">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#FF9F43]" /> Enviados
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#2EE59D]" /> Liberados
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#5B9BFF]" /> Rodou
-                  </span>
-                </div>
-              </div>
+                {/* Situação iFood 14d */}
+                <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.8vw] py-[2vh]">
+                  <div className="mb-[1.6vh] flex items-center justify-between">
+                    <div>
+                      <h2 className="text-[2.1vh] font-semibold tracking-tight text-white">
+                        Situação iFood
+                      </h2>
+                      <p className="mt-0.5 text-[1.4vh] text-zinc-500">Últimos {ifood.days} dias</p>
+                    </div>
+                    <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-mono text-[1.6vh] font-medium text-white">
+                      {ifood.total}
+                    </span>
+                  </div>
 
-              <div className="grid min-h-0 flex-1 grid-cols-7 items-end gap-[1.2vw] pt-[2vh]">
-                {sevenDays.serieDiaria.map((d) => (
-                  <div key={d.date} className="flex h-full flex-col items-center justify-end gap-[1vh]">
-                    <div className="flex h-full w-full items-end justify-center gap-[0.35vw]">
-                      {[
-                        { val: d.env, cor: '#FF9F43' },
-                        { val: d.lib, cor: '#2EE59D' },
-                        { val: d.rod, cor: '#5B9BFF' },
-                      ].map((bar, idx) => (
-                        <div
-                          key={idx}
-                          className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-                        >
-                          <span className="font-mono text-[1.45vh] font-bold tabular-nums text-slate-200">
-                            {bar.val > 0 ? bar.val : ''}
+                  <div className="flex min-h-0 flex-1 flex-col justify-between py-[0.5vh]">
+                    {ifood.porCategoria.map((c) => (
+                      <div key={c.categoria} className="space-y-[0.6vh]">
+                        <div className="flex items-center justify-between text-[1.65vh]">
+                          <span className="text-zinc-300">{c.categoria}</span>
+                          <span className="font-mono tabular-nums text-white">
+                            {c.count}{' '}
+                            <span className="text-[1.35vh] text-zinc-500">({c.pct}%)</span>
                           </span>
-                          <div
-                            className="w-full rounded-t-md transition-all duration-700"
-                            style={{
-                              height: `${Math.max(bar.val > 0 ? 6 : 1, (bar.val / maxSevenDayVal) * 84)}%`,
-                              backgroundColor: bar.cor,
-                              opacity: bar.val > 0 ? 0.92 : 0.14,
-                            }}
-                          />
                         </div>
-                      ))}
-                    </div>
-                    <span className="font-mono text-[1.6vh] font-semibold text-[#8FA3CF]">
-                      {d.label}
-                    </span>
+                        <ConversionBar
+                          percent={Math.max(c.count > 0 ? 2 : 0, c.pct)}
+                          color={c.cor}
+                          className="h-[0.7vh]"
+                        />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Funil Situação iFood 14 dias */}
-            <div className="glass-panel flex min-h-0 flex-col rounded-[2vh] px-[1.8vw] py-[2vh]">
-              <div className="mb-[1.6vh] flex items-center justify-between">
-                <div>
-                  <h2 className="font-display text-[2.5vh] font-bold text-white">
-                    Situação iFood
-                  </h2>
-                  <p className="text-[1.5vh] text-[#8FA3CF]">Últimos {ifood.days} dias</p>
                 </div>
-                <span className="rounded-full bg-white/10 px-3 py-1 font-mono text-[1.9vh] font-bold text-white">
-                  {ifood.total} leads
-                </span>
-              </div>
-
-              <div className="flex min-h-0 flex-1 flex-col justify-between py-[0.5vh]">
-                {ifood.porCategoria.map((c) => (
-                  <div key={c.categoria} className="space-y-[0.5vh]">
-                    <div className="flex items-center justify-between text-[1.8vh]">
-                      <span className="font-semibold text-slate-100">{c.categoria}</span>
-                      <span className="font-mono font-bold tabular-nums text-white">
-                        {c.count}{' '}
-                        <span className="text-[1.45vh] font-normal text-[#8FA3CF]">
-                          ({c.pct}%)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="h-[1.2vh] w-full overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full transition-all duration-700"
-                        style={{ width: `${Math.max(c.count > 0 ? 3 : 0, c.pct)}%`, backgroundColor: c.cor }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-        </main>
-      )}
+              </section>
+            </motion.main>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

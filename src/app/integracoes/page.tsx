@@ -13,7 +13,8 @@ import {
   Tv,
   Zap,
 } from 'lucide-react';
-import { BrandLogo } from '@/components/BrandLogo';
+import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
+import { EntregoLogo } from '@/components/ui/EntregoLogo';
 import type { SheetIngestLog, SheetMapping, SyncState, WebhookEventLog } from '@/lib/types';
 
 interface IntegrationsPayload {
@@ -124,15 +125,15 @@ export default function IntegracoesPage() {
   const appsScriptSnippet = useMemo(() => {
     const secret = data?.secrets.sheetsIngestSecret || 'SEU_SHEETS_INGEST_SECRET';
     return `/**
- * Micro-script Push: Google Sheets -> Sistema Marketing -> DataCrazy
- * Consome o mínimo de recursos: envia APENAS linhas novas (sem carimbo na coluna Status_DataCrazy).
+ * Micro-script Push: Google Sheets -> EntreGO Marketing -> DataCrazy
+ * Envia APENAS linhas novas (sem carimbo em Status_DataCrazy).
  * Configure um gatilho em Extensões > Apps Script > Acionadores:
  *   - Função: enviarNovasLinhasParaDataCrazy
  *   - Evento: Ao alterar (onChange) OU Ao enviar formulário (onFormSubmit) OU a cada 5 min.
  */
 const ENDPOINT_URL = '${sheetsEndpointUrl}';
 const WEBHOOK_SECRET = '${secret}';
-const ABA_NOME = ''; // deixe vazio para usar a aba ativa
+const ABA_NOME = '';
 const COLUNA_STATUS = 'Status_DataCrazy';
 
 function enviarNovasLinhasParaDataCrazy() {
@@ -154,11 +155,10 @@ function enviarNovasLinhasParaDataCrazy() {
     const pendentes = [];
     for (let i = 1; i < dados.length && pendentes.length < 25; i++) {
       const statusAtual = String(dados[i][colStatus] || '').trim();
-      if (statusAtual) continue; // já enviado ou duplicado
+      if (statusAtual) continue;
       const obj = {};
       cab.forEach((col, idx) => { if (col && col !== COLUNA_STATUS) obj[col] = dados[i][idx]; });
-      const temConteudo = Object.values(obj).some(v => String(v || '').trim() !== '');
-      if (!temConteudo) continue;
+      if (!Object.values(obj).some(v => String(v || '').trim() !== '')) continue;
       pendentes.push({ rowNumber: i + 1, data: obj });
     }
 
@@ -215,8 +215,8 @@ function enviarNovasLinhasParaDataCrazy() {
           create_business: createBusiness,
         }),
       });
-      if (res.ok) notify('Configuração do Google Sheets salva com sucesso!');
-      else notify('Erro ao salvar configuração.');
+      if (res.ok) notify('Mapeamento salvo.');
+      else notify('Erro ao salvar mapeamento.');
     } finally {
       setSavingMap(false);
     }
@@ -231,7 +231,7 @@ function enviarNovasLinhasParaDataCrazy() {
         body: JSON.stringify({ logId }),
       });
       const json = await res.json();
-      notify(json.ok ? 'Linha reenviada com sucesso!' : `Falha ao reenviar: ${json.result?.message || json.error}`);
+      notify(json.ok ? 'Linha reenviada com sucesso.' : `Falha: ${json.result?.message || json.error}`);
       await loadAll();
     } finally {
       setRetryingId(null);
@@ -241,26 +241,29 @@ function enviarNovasLinhasParaDataCrazy() {
   const sync = data?.syncState;
 
   return (
-    <div className="min-h-screen pb-16">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060B1A]/90 backdrop-blur-xl">
+    <div className="relative min-h-screen bg-[#09090B] pb-16">
+      <BrandAmbientBackground variant="admin" />
+
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <BrandLogo className="h-9 w-9" />
+          <div className="flex items-center gap-4">
+            <EntregoLogo variant="full" className="h-6" />
+            <div className="h-5 w-px bg-white/[0.1]" />
             <div>
-              <h1 className="font-display text-lg font-bold text-white">Central de Integrações</h1>
-              <p className="text-xs text-[#8FA3CF]">Tempo Real DataCrazy &amp; Google Sheets → DataCrazy</p>
+              <h1 className="text-sm font-semibold text-white">Central de Integrações</h1>
+              <p className="text-[11px] text-zinc-500">Tempo Real DataCrazy · Google Sheets → DataCrazy</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-slate-100 hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/[0.16]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Painel
+              <ArrowLeft className="h-3.5 w-3.5 text-zinc-400" /> Painel
             </Link>
             <Link
               href="/tv"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B68E8] px-3.5 py-2 text-xs font-bold text-white hover:brightness-110"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3.5 py-1.5 text-xs font-semibold text-white hover:brightness-110"
             >
               <Tv className="h-3.5 w-3.5" /> Modo TV
             </Link>
@@ -269,112 +272,108 @@ function enviarNovasLinhasParaDataCrazy() {
       </header>
 
       {toast && (
-        <div className="mx-auto mt-4 max-w-6xl px-5">
-          <div className="rounded-xl border border-[#2EE59D]/35 bg-[#0D2B24]/90 px-4 py-2.5 text-xs font-medium text-[#2EE59D]">
-            {toast}
+        <div className="relative z-10 mx-auto mt-4 max-w-6xl px-5">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-[#111114] px-3.5 py-2 text-xs text-emerald-400">
+            <Check className="h-3.5 w-3.5" /> {toast}
           </div>
         </div>
       )}
 
-      <main className="mx-auto mt-6 max-w-6xl space-y-6 px-5">
+      <main className="relative z-10 mx-auto mt-6 max-w-6xl space-y-6 px-5">
         {/* BLOCO 1: TEMPO REAL DATACRAZY */}
-        <section className="glass-panel rounded-2xl p-6">
+        <section className="surface-card rounded-xl p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2EE59D]/15 text-[#2EE59D]">
-                <Zap className="h-5 w-5" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#0A66FF]">
+                <Zap className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="font-display text-lg font-bold text-white">
+                <h2 className="text-base font-semibold text-white">
                   1. Atualização em Tempo Real (DataCrazy → TV)
                 </h2>
-                <p className="text-xs text-[#8FA3CF]">
-                  Qualquer alteração no DataCrazy dispara este webhook, atualiza o Supabase em ~300ms e reflete na TV instantaneamente.
+                <p className="text-xs text-zinc-500">
+                  Alterações no DataCrazy disparam o webhook, atualizam o banco em ~300ms e refletem na TV via Realtime.
                 </p>
               </div>
             </div>
             <button
               onClick={handleSyncNow}
               disabled={syncing}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2B68E8] px-4 py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#0A66FF] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-40"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              {syncing ? 'Sincronizando…' : 'Sincronizar Tudo Agora'}
+              {syncing ? 'Sincronizando…' : 'Sincronizar Agora'}
             </button>
           </div>
 
-          {/* Métricas de saúde */}
-          <div className="mt-5 grid gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-white/10 bg-[#060B1A]/70 p-3.5">
-              <div className="text-[11px] uppercase tracking-wider text-[#8FA3CF]">Último Sync Completo</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-white">
+          <div className="mt-5 grid divide-y divide-white/[0.07] overflow-hidden rounded-lg border border-white/[0.07] bg-[#0D0D10] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="p-3.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Último Sync Completo</div>
+              <div className="mt-1 font-mono text-sm font-medium text-white">
                 {formatDateTimeSP(sync?.last_full_sync_at)}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-400">
+              <div className="mt-0.5 text-[11px] text-zinc-500">
                 {sync?.total_leads ?? 0} leads · {sync?.last_duration_ms ? `${(sync.last_duration_ms / 1000).toFixed(1)}s` : '—'}
               </div>
             </div>
-            <div className="rounded-xl border border-white/10 bg-[#060B1A]/70 p-3.5">
-              <div className="text-[11px] uppercase tracking-wider text-[#8FA3CF]">Último Webhook</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-[#2EE59D]">
+            <div className="p-3.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Último Webhook</div>
+              <div className="mt-1 font-mono text-sm font-medium text-emerald-400">
                 {formatDateTimeSP(sync?.last_webhook_at)}
               </div>
-              <div className="mt-0.5 truncate text-[11px] text-slate-400">
+              <div className="mt-0.5 truncate text-[11px] text-zinc-500">
                 {sync?.last_event_summary || 'Aguardando eventos'}
               </div>
             </div>
-            <div className="rounded-xl border border-white/10 bg-[#060B1A]/70 p-3.5">
-              <div className="text-[11px] uppercase tracking-wider text-[#8FA3CF]">Rate Limit DataCrazy</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-[#5B9BFF]">
-                {sync?.rate_limit_remaining != null ? `${sync.rate_limit_remaining} / 60 req/min` : '60 req/min'}
+            <div className="p-3.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Rate Limit DataCrazy</div>
+              <div className="mt-1 font-mono text-sm font-medium text-white">
+                {sync?.rate_limit_remaining != null ? `${sync.rate_limit_remaining} / 60` : '60 req/min'}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-400">Sync otimizado (~13 reqs)</div>
+              <div className="mt-0.5 text-[11px] text-zinc-500">Sync otimizado (~13 reqs)</div>
             </div>
-            <div className="rounded-xl border border-white/10 bg-[#060B1A]/70 p-3.5">
-              <div className="text-[11px] uppercase tracking-wider text-[#8FA3CF]">Status</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-white">{sync?.status || 'idle'}</div>
+            <div className="p-3.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Status</div>
+              <div className="mt-1 font-mono text-sm font-medium text-white">{sync?.status || 'idle'}</div>
               {sync?.last_error && (
-                <div className="mt-0.5 truncate text-[11px] text-[#FF8585]" title={sync.last_error}>
+                <div className="mt-0.5 truncate text-[11px] text-red-400" title={sync.last_error}>
                   {sync.last_error}
                 </div>
               )}
             </div>
           </div>
 
-          {/* URL do Webhook DataCrazy */}
-          <div className="mt-5 rounded-xl border border-[#2EE59D]/25 bg-[#060B1A]/80 p-4">
+          <div className="mt-5 rounded-lg border border-white/[0.08] bg-[#0B0B0E] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#2EE59D]">
-                URL do Webhook de Saída (configure na Automação do DataCrazy):
+              <span className="text-xs font-medium text-zinc-300">
+                URL do Webhook de Saída (configure na Automação do DataCrazy)
               </span>
               <button
                 onClick={() => copyText('dc-webhook', datacrazyWebhookUrl)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1 text-xs font-semibold text-white hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-white hover:bg-white/[0.09]"
               >
-                {copiedKey === 'dc-webhook' ? <Check className="h-3.5 w-3.5 text-[#2EE59D]" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedKey === 'dc-webhook' ? 'Copiado!' : 'Copiar URL'}
+                {copiedKey === 'dc-webhook' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-zinc-400" />}
+                {copiedKey === 'dc-webhook' ? 'Copiado' : 'Copiar URL'}
               </button>
             </div>
-            <code className="mt-2 block break-all rounded-lg bg-black/40 p-2.5 font-mono text-xs text-slate-200">
+            <code className="mt-2 block break-all rounded-md border border-white/[0.06] bg-[#09090B] p-2.5 font-mono text-xs text-zinc-300">
               POST {datacrazyWebhookUrl}
             </code>
-            <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-[#8FA3CF]">
-              <li>No DataCrazy, abra <strong>Automações</strong> e crie uma automação para a pipeline <strong>Status</strong>.</li>
-              <li>Adicione gatilhos: <em>Negócio criado</em>, <em>Negócio movido de etapa</em> e <em>Campo adicional atualizado</em>.</li>
-              <li>Adicione a ação <strong>Requisição HTTP / Webhook (POST)</strong> apontando para a URL acima, enviando JSON com <code className="text-slate-200">{`{"leadId": "{{lead.id}}", "businessId": "{{business.id}}"}`}</code>.</li>
-              <li>Pronto! Cada alteração no CRM atualiza a TV em <strong>~1 segundo</strong> sem polling pesado.</li>
+            <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-zinc-500">
+              <li>No DataCrazy, abra <strong className="text-zinc-300">Automações</strong> e crie um fluxo para a pipeline <strong className="text-zinc-300">Status</strong>.</li>
+              <li>Gatilhos: <em>Negócio criado</em>, <em>Negócio movido de etapa</em> e <em>Campo adicional atualizado</em>.</li>
+              <li>Ação: <strong className="text-zinc-300">Requisição HTTP / Webhook (POST)</strong> para a URL acima com JSON <code className="text-zinc-300">{`{"leadId": "{{lead.id}}", "businessId": "{{business.id}}"}`}</code>.</li>
             </ol>
           </div>
 
-          {/* Últimos eventos de webhook */}
           {data?.webhookEvents && data.webhookEvents.length > 0 && (
             <div className="mt-4">
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">
-                Últimos eventos recebidos ({data.webhookEvents.length})
+              <h3 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                Últimos eventos ({data.webhookEvents.length})
               </h3>
-              <div className="max-h-48 overflow-y-auto rounded-xl border border-white/10">
+              <div className="max-h-44 overflow-y-auto rounded-lg border border-white/[0.07]">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-white/[0.04] text-[#8FA3CF]">
+                  <thead className="bg-white/[0.03] font-mono text-[11px] text-zinc-500">
                     <tr>
                       <th className="px-3 py-2">Hora</th>
                       <th className="px-3 py-2">Evento</th>
@@ -385,10 +384,10 @@ function enviarNovasLinhasParaDataCrazy() {
                   <tbody className="divide-y divide-white/[0.05]">
                     {data.webhookEvents.slice(0, 12).map((ev) => (
                       <tr key={ev.id}>
-                        <td className="px-3 py-1.5 font-mono text-slate-400">{formatDateTimeSP(ev.created_at)}</td>
-                        <td className="px-3 py-1.5 text-slate-200">{ev.event_type}</td>
-                        <td className="px-3 py-1.5 font-mono text-[#2EE59D]">{ev.status}</td>
-                        <td className="px-3 py-1.5 text-slate-300">{ev.message}</td>
+                        <td className="px-3 py-1.5 font-mono text-zinc-500">{formatDateTimeSP(ev.created_at)}</td>
+                        <td className="px-3 py-1.5 text-zinc-300">{ev.event_type}</td>
+                        <td className="px-3 py-1.5 font-mono text-emerald-400">{ev.status}</td>
+                        <td className="px-3 py-1.5 text-zinc-400">{ev.message}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -399,95 +398,85 @@ function enviarNovasLinhasParaDataCrazy() {
         </section>
 
         {/* BLOCO 2: GOOGLE SHEETS -> DATACRAZY */}
-        <section className="glass-panel rounded-2xl p-6">
+        <section className="surface-card rounded-xl p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#A78BFA]/15 text-[#A78BFA]">
-              <FileSpreadsheet className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-emerald-400">
+              <FileSpreadsheet className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-white">
-                2. Planilha Google Sheets → DataCrazy (Push Econômico)
+              <h2 className="text-base font-semibold text-white">
+                2. Google Sheets → DataCrazy (Push Econômico)
               </h2>
-              <p className="text-xs text-[#8FA3CF]">
-                Zero polling desperdiçado: um micro-script na planilha envia apenas linhas novas para nossa API, com deduplicação e logs.
+              <p className="text-xs text-zinc-500">
+                Envia apenas linhas novas da planilha para a API com deduplicação por telefone e histórico completo.
               </p>
             </div>
           </div>
 
           <form onSubmit={handleSaveMapping} className="mt-5 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="flex flex-col gap-1 text-xs text-[#8FA3CF]">
+              <label className="flex flex-col gap-1 text-xs text-zinc-400">
                 <span>Pipeline de Destino</span>
                 <select
                   value={pipelineId}
-                  onChange={(e) => {
-                    setPipelineId(e.target.value);
-                    setStageId('');
-                  }}
-                  className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 text-xs text-white"
+                  onChange={(e) => { setPipelineId(e.target.value); setStageId(''); }}
+                  className="rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-xs text-white"
                 >
                   {(meta?.pipelines || [{ id: pipelineId, name: 'Status' }]).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
+                    <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1 text-xs text-[#8FA3CF]">
-                <span>Etapa Inicial do Negócio</span>
+              <label className="flex flex-col gap-1 text-xs text-zinc-400">
+                <span>Etapa Inicial</span>
                 <select
                   value={stageId}
                   onChange={(e) => setStageId(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-xs text-white"
                 >
-                  <option value="">Não criar negócio / Selecionar etapa</option>
+                  <option value="">Selecionar etapa…</option>
                   {(meta?.stages || []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
+                    <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1 text-xs text-[#8FA3CF]">
-                <span>Evitar duplicidade por</span>
+              <label className="flex flex-col gap-1 text-xs text-zinc-400">
+                <span>Deduplicação</span>
                 <select
                   value={dedupeBy}
                   onChange={(e) => setDedupeBy(e.target.value as 'phone' | 'row')}
-                  className="rounded-xl border border-white/10 bg-[#060B1A] px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-xs text-white"
                 >
                   <option value="phone">Telefone normalizado (+55)</option>
                   <option value="row">Conteúdo da linha</option>
                 </select>
               </label>
 
-              <label className="flex items-center gap-2 pt-5 text-xs text-slate-200">
+              <label className="flex items-center gap-2 pt-5 text-xs text-zinc-300">
                 <input
                   type="checkbox"
                   checked={createBusiness}
                   onChange={(e) => setCreateBusiness(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#2B68E8]"
+                  className="h-4 w-4 rounded accent-[#0A66FF]"
                 />
-                <span>Criar negócio na pipeline selecionada</span>
+                <span>Criar negócio na pipeline</span>
               </label>
             </div>
 
-            {/* Mapeamento de colunas */}
-            <div className="rounded-xl border border-white/10 bg-[#060B1A]/60 p-4">
-              <div className="mb-3 text-xs font-semibold text-white">
-                Mapeamento: Campo no DataCrazy ← Nome exato da coluna na Planilha
+            <div className="rounded-lg border border-white/[0.07] bg-[#0D0D10] p-4">
+              <div className="mb-3 text-xs font-medium text-zinc-300">
+                Mapeamento: Campo no DataCrazy ← Coluna na Planilha
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {Object.entries(columnMap).map(([dcKey, sheetCol]) => (
-                  <label key={dcKey} className="flex flex-col gap-1 text-xs text-[#8FA3CF]">
-                    <span className="font-mono text-slate-300">{dcKey}</span>
+                  <label key={dcKey} className="flex flex-col gap-1 text-xs text-zinc-500">
+                    <span className="font-mono text-zinc-300">{dcKey}</span>
                     <input
                       value={sheetCol}
-                      onChange={(e) =>
-                        setColumnMap((prev) => ({ ...prev, [dcKey]: e.target.value }))
-                      }
-                      className="rounded-lg border border-white/10 bg-[#0D152C] px-2.5 py-1.5 text-xs text-white"
+                      onChange={(e) => setColumnMap((prev) => ({ ...prev, [dcKey]: e.target.value }))}
+                      className="rounded-md border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-white"
                     />
                   </label>
                 ))}
@@ -497,45 +486,43 @@ function enviarNovasLinhasParaDataCrazy() {
             <button
               type="submit"
               disabled={savingMap}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2EE59D]/20 px-4 py-2 text-xs font-bold text-[#2EE59D] ring-1 ring-[#2EE59D]/40 hover:bg-[#2EE59D]/30"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white hover:bg-white/[0.12]"
             >
-              <Save className="h-3.5 w-3.5" />
+              <Save className="h-3.5 w-3.5 text-zinc-300" />
               {savingMap ? 'Salvando…' : 'Salvar Mapeamento'}
             </button>
           </form>
 
-          {/* Snippet Apps Script */}
-          <div className="mt-6 rounded-xl border border-white/10 bg-[#060B1A]/85 p-4">
+          <div className="mt-6 rounded-lg border border-white/[0.08] bg-[#0B0B0E] p-4">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#A78BFA]">
-                Micro-script Google Apps Script (cole em Extensões → Apps Script na sua planilha):
+              <span className="text-xs font-medium text-zinc-300">
+                Micro-script Google Apps Script (cole em Extensões → Apps Script)
               </span>
               <button
                 onClick={() => copyText('apps-script', appsScriptSnippet)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1 text-xs font-semibold text-white hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-white hover:bg-white/[0.09]"
               >
-                {copiedKey === 'apps-script' ? <Check className="h-3.5 w-3.5 text-[#2EE59D]" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedKey === 'apps-script' ? 'Copiado!' : 'Copiar Script'}
+                {copiedKey === 'apps-script' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-zinc-400" />}
+                {copiedKey === 'apps-script' ? 'Copiado' : 'Copiar Script'}
               </button>
             </div>
-            <pre className="max-h-72 overflow-auto rounded-lg bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-slate-300">
+            <pre className="max-h-72 overflow-auto rounded-md border border-white/[0.06] bg-[#09090B] p-3 font-mono text-[11px] leading-relaxed text-zinc-400">
               {appsScriptSnippet}
             </pre>
           </div>
 
-          {/* Logs de ingestão */}
           <div className="mt-6">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8FA3CF]">
-              Histórico de Envios da Planilha ({data?.logs.length ?? 0})
+            <h3 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+              Histórico de Envios ({data?.logs.length ?? 0})
             </h3>
             {!data?.logs.length ? (
-              <p className="rounded-xl border border-white/10 bg-[#060B1A]/50 py-6 text-center text-xs text-slate-400">
-                Nenhuma linha recebida ainda. Assim que o micro-script disparar, os envios aparecerão aqui.
+              <p className="rounded-lg border border-white/[0.07] bg-[#0D0D10] py-6 text-center text-xs text-zinc-500">
+                Nenhuma linha recebida ainda.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-white/10">
+              <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-white/[0.04] text-[#8FA3CF]">
+                  <thead className="bg-white/[0.03] font-mono text-[11px] text-zinc-500">
                     <tr>
                       <th className="px-3 py-2">Hora</th>
                       <th className="px-3 py-2">Linha</th>
@@ -549,24 +536,24 @@ function enviarNovasLinhasParaDataCrazy() {
                   <tbody className="divide-y divide-white/[0.05]">
                     {data.logs.map((log) => (
                       <tr key={log.id}>
-                        <td className="px-3 py-2 font-mono text-slate-400">{formatDateTimeSP(log.created_at)}</td>
-                        <td className="px-3 py-2 font-mono text-slate-300">{log.row_number ?? '—'}</td>
-                        <td className="px-3 py-2 font-medium text-white">{log.lead_name || '—'}</td>
-                        <td className="px-3 py-2 font-mono text-slate-300">{log.phone || '—'}</td>
+                        <td className="px-3 py-2 font-mono text-zinc-500">{formatDateTimeSP(log.created_at)}</td>
+                        <td className="px-3 py-2 font-mono text-zinc-400">{log.row_number ?? '—'}</td>
+                        <td className="px-3 py-2 font-medium text-zinc-100">{log.lead_name || '—'}</td>
+                        <td className="px-3 py-2 font-mono text-zinc-400">{log.phone || '—'}</td>
                         <td className="px-3 py-2">
                           <span
-                            className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                            className={`rounded-md px-2 py-0.5 font-mono text-[11px] ${
                               log.status === 'success' || log.status === 'retried_ok'
-                                ? 'bg-[#2EE59D]/15 text-[#2EE59D]'
+                                ? 'bg-emerald-500/10 text-emerald-400'
                                 : log.status === 'duplicate'
-                                  ? 'bg-amber-400/15 text-amber-300'
-                                  : 'bg-[#FF6B6B]/15 text-[#FF8585]'
+                                  ? 'bg-amber-500/10 text-amber-300'
+                                  : 'bg-red-500/10 text-red-400'
                             }`}
                           >
                             {log.status}
                           </span>
                         </td>
-                        <td className="max-w-[260px] truncate px-3 py-2 text-slate-400" title={log.error_message || ''}>
+                        <td className="max-w-[260px] truncate px-3 py-2 text-zinc-500" title={log.error_message || ''}>
                           {log.error_message || (log.datacrazy_lead_id ? `Lead ID: ${log.datacrazy_lead_id}` : 'OK')}
                         </td>
                         <td className="px-3 py-2 text-right">
@@ -574,7 +561,7 @@ function enviarNovasLinhasParaDataCrazy() {
                             <button
                               onClick={() => handleRetry(log.id)}
                               disabled={retryingId === log.id}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#2B68E8]/25 px-2.5 py-1 text-[11px] font-semibold text-[#9EC2FF] hover:bg-[#2B68E8]/40"
+                              className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.05] px-2.5 py-1 text-[11px] text-white hover:bg-white/[0.1]"
                             >
                               <RotateCcw className="h-3 w-3" /> Reenviar
                             </button>
