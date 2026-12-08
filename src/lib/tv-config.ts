@@ -47,11 +47,43 @@ export type TvThemePreset =
   | 'midnight-cobalt'
   | 'graphite'
   | 'obsidian-emerald'
+  | 'deep-violet'
+  | 'warm-slate'
   | 'monochrome-swiss'
   | 'arctic-light';
 
-export type TvBgPattern = 'clean' | 'gradient' | 'grid' | 'dots';
+export type TvBgPattern =
+  | 'clean'
+  | 'gradient'
+  | 'grid'
+  | 'dots'
+  | 'aurora'
+  | 'grid-flow'
+  | 'mesh-pulse'
+  | 'beams';
+
+export type TvBgMotion = 'slow' | 'normal' | 'fast';
+export type TvCardRadius = 'sharp' | 'rounded' | 'pill';
+export type TvBorderStyle = 'subtle' | 'normal' | 'strong' | 'accent';
 export type TvFontScale = 'normal' | 'large' | 'xlarge';
+
+export interface TvBgPatternMeta {
+  id: TvBgPattern;
+  label: string;
+  animated: boolean;
+  description: string;
+}
+
+export const TV_BG_PATTERNS: TvBgPatternMeta[] = [
+  { id: 'clean', label: 'Liso', animated: false, description: 'Fundo sólido limpo sem distrações' },
+  { id: 'gradient', label: 'Degradê', animated: false, description: 'Luz radial suave no topo na cor principal' },
+  { id: 'grid', label: 'Linhas', animated: false, description: 'Grade fina arquitetônica fixa' },
+  { id: 'dots', label: 'Pontos', animated: false, description: 'Matriz sutil de pontos geométricos' },
+  { id: 'aurora', label: 'Aurora Suave', animated: true, description: 'Brilho atmosférico lento combinando as duas cores' },
+  { id: 'grid-flow', label: 'Grade Viva', animated: true, description: 'Grade arquitetônica deslizando em câmera lenta' },
+  { id: 'mesh-pulse', label: 'Ondas de Luz', animated: true, description: 'Ondas diagonais suaves na cor principal e secundária' },
+  { id: 'beams', label: 'Feixes Diagonais', animated: true, description: 'Faixas translúcidas inclinadas cruzando o fundo' },
+];
 
 export interface TvThemeMeta {
   id: TvThemePreset;
@@ -126,6 +158,34 @@ export const TV_THEME_CATALOG: TvThemeMeta[] = [
     muted: '#6B8F7E',
   },
   {
+    id: 'deep-violet',
+    name: 'Índigo Profundo',
+    description: 'Fundo roxo-índigo noturno com excelente contraste de leitura',
+    isLight: false,
+    bg: '#0A0814',
+    surface: '#110E22',
+    surfaceAlt: '#191430',
+    border: 'rgba(167,139,250,0.14)',
+    defaultPrimary: '#8B5CF6',
+    defaultSecondary: '#34D399',
+    text: '#F5F3FF',
+    muted: '#8B83A8',
+  },
+  {
+    id: 'warm-slate',
+    name: 'Bronze Carvão',
+    description: 'Escuro quente tom grafite-âmbar para ambientes acolhedores',
+    isLight: false,
+    bg: '#0E0C0A',
+    surface: '#171411',
+    surfaceAlt: '#211D18',
+    border: 'rgba(251,191,36,0.13)',
+    defaultPrimary: '#F59E0B',
+    defaultSecondary: '#10B981',
+    text: '#FAF8F5',
+    muted: '#9A9082',
+  },
+  {
     id: 'monochrome-swiss',
     name: 'Preto OLED',
     description: 'Preto puro absoluto com máximo contraste em TVs 4K',
@@ -189,6 +249,12 @@ export interface TvConfig {
   secondaryColor: string;
   cardTopAccent: boolean;
   bgPattern: TvBgPattern;
+  bgMotion: TvBgMotion;
+  cardRadius: TvCardRadius;
+  borderStyle: TvBorderStyle;
+  tvTitle: string;
+  tvSubtitle: string;
+  showClockSeconds: boolean;
   fontScale: TvFontScale;
   kpiLayout: TvKpiLayout;
   kpiPosition: TvKpiPosition;
@@ -435,6 +501,12 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   secondaryColor: '#10B981',
   cardTopAccent: true,
   bgPattern: 'clean',
+  bgMotion: 'normal',
+  cardRadius: 'rounded',
+  borderStyle: 'normal',
+  tvTitle: 'Controle de Liberação',
+  tvSubtitle: 'Operação Marketing · Entrego Itaim',
+  showClockSeconds: true,
   fontScale: 'normal',
   kpiLayout: 'bento',
   kpiPosition: 'top',
@@ -636,7 +708,10 @@ const VALID_INTERVALS = new Set([15, 25, 40, 60]);
 const VALID_SPANS = new Set<number>([3, 4, 6, 8, 9, 12]);
 const VALID_VARIANTS = new Set<string>(['default', 'compact', 'expanded']);
 const VALID_THEMES = new Set<string>(TV_THEME_CATALOG.map((t) => t.id));
-const VALID_PATTERNS = new Set<string>(['clean', 'gradient', 'grid', 'dots']);
+const VALID_PATTERNS = new Set<string>(TV_BG_PATTERNS.map((p) => p.id));
+const VALID_MOTIONS = new Set<string>(['slow', 'normal', 'fast']);
+const VALID_RADII = new Set<string>(['sharp', 'rounded', 'pill']);
+const VALID_BORDERS = new Set<string>(['subtle', 'normal', 'strong', 'accent']);
 const VALID_FONT_SCALES = new Set<string>(['normal', 'large', 'xlarge']);
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -707,6 +782,26 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
   const rawPattern = obj.bgPattern === 'glow' ? 'gradient' : String(obj.bgPattern || 'clean');
   const bgPattern = (VALID_PATTERNS.has(rawPattern) ? rawPattern : 'clean') as TvBgPattern;
 
+  const bgMotion = (
+    typeof obj.bgMotion === 'string' && VALID_MOTIONS.has(obj.bgMotion) ? obj.bgMotion : 'normal'
+  ) as TvBgMotion;
+
+  const cardRadius = (
+    typeof obj.cardRadius === 'string' && VALID_RADII.has(obj.cardRadius) ? obj.cardRadius : 'rounded'
+  ) as TvCardRadius;
+
+  const borderStyle = (
+    typeof obj.borderStyle === 'string' && VALID_BORDERS.has(obj.borderStyle) ? obj.borderStyle : 'normal'
+  ) as TvBorderStyle;
+
+  const rawTitle = typeof obj.tvTitle === 'string' ? obj.tvTitle.trim().slice(0, 48) : '';
+  const tvTitle = rawTitle || DEFAULT_TV_CONFIG.tvTitle;
+
+  const rawSubtitle = typeof obj.tvSubtitle === 'string' ? obj.tvSubtitle.trim().slice(0, 64) : '';
+  const tvSubtitle = rawSubtitle || DEFAULT_TV_CONFIG.tvSubtitle;
+
+  const showClockSeconds = obj.showClockSeconds !== false;
+
   const fontScale = (
     typeof obj.fontScale === 'string' && VALID_FONT_SCALES.has(obj.fontScale)
       ? obj.fontScale
@@ -761,6 +856,12 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
     secondaryColor,
     cardTopAccent: obj.cardTopAccent !== false,
     bgPattern,
+    bgMotion,
+    cardRadius,
+    borderStyle,
+    tvTitle,
+    tvSubtitle,
+    showClockSeconds,
     fontScale,
     kpiLayout,
     kpiPosition,

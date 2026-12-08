@@ -36,6 +36,35 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const clean = sanitizeTvConfig(body?.config ?? body);
     await rpcSaveTvConfig(clean);
+
+    // Broadcast instantâneo (<80ms) para todas as TVs conectadas (além do postgres_changes)
+    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (sbUrl && sbKey) {
+      try {
+        await fetch(`${sbUrl.replace(/\/+$/, '')}/realtime/v1/api/broadcast`, {
+          method: 'POST',
+          headers: {
+            apikey: sbKey,
+            Authorization: `Bearer ${sbKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messages: [
+              {
+                topic: 'tv-smart-es5',
+                event: 'tv_config',
+                payload: { config: clean, ts: Date.now() },
+              },
+            ],
+          }),
+          signal: AbortSignal.timeout(2500),
+        });
+      } catch {
+        // fallback silencioso: postgres_changes e PostgREST watcher cobrem automaticamente
+      }
+    }
+
     return NextResponse.json(
       { ok: true, config: clean },
       {

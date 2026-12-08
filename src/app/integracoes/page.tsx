@@ -20,7 +20,7 @@ import { CommandPalette, type CommandItem } from '@/components/ui/CommandPalette
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { SyncTelemetryControl } from '@/components/ui/SyncTelemetryControl';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
-import { sanitizeTvConfig, type TvBgPattern } from '@/lib/tv-config';
+import { sanitizeTvConfig, type TvBgMotion, type TvBgPattern } from '@/lib/tv-config';
 import type { SheetIngestLog, SheetMapping, SyncState, WebhookEventLog } from '@/lib/types';
 
 interface IntegrationsPayload {
@@ -69,6 +69,8 @@ export default function IntegracoesPage() {
   const [bgPattern, setBgPattern] = useState<TvBgPattern>('clean');
   const [bgIntensity, setBgIntensity] = useState<'highlight' | 'subtle' | 'off'>('subtle');
   const [bgAccent, setBgAccent] = useState<string>('#0A66FF');
+  const [bgSecondary, setBgSecondary] = useState<string>('#10B981');
+  const [bgMotion, setBgMotion] = useState<TvBgMotion>('normal');
 
   const [pipelineId, setPipelineId] = useState('7fee98d6-7ee1-4bf3-a974-9ba9c73a661f');
   const [stageId, setStageId] = useState('');
@@ -123,9 +125,12 @@ export default function IntegracoesPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (j?.config) {
-          if (j.config.bgPattern) setBgPattern(j.config.bgPattern);
-          if (j.config.ambientIntensity) setBgIntensity(j.config.ambientIntensity);
-          if (j.config.primaryColor) setBgAccent(j.config.primaryColor);
+          const cfg = sanitizeTvConfig(j.config);
+          setBgPattern(cfg.bgPattern);
+          setBgIntensity(cfg.ambientIntensity);
+          setBgAccent(cfg.primaryColor);
+          setBgSecondary(cfg.secondaryColor);
+          setBgMotion(cfg.bgMotion);
         }
       })
       .catch(() => {});
@@ -154,6 +159,8 @@ export default function IntegracoesPage() {
           setBgPattern(cfg.bgPattern);
           setBgIntensity(cfg.ambientIntensity);
           setBgAccent(cfg.primaryColor);
+          setBgSecondary(cfg.secondaryColor);
+          setBgMotion(cfg.bgMotion);
         }
       })
       .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
@@ -321,6 +328,8 @@ function enviarNovasLinhasParaDataCrazy() {
         pattern={bgPattern}
         intensity={bgIntensity}
         accentColor={bgAccent}
+        secondaryColor={bgSecondary}
+        motion={bgMotion}
       />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
 

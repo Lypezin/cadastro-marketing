@@ -724,6 +724,18 @@ export default function DashboardPage() {
     ];
   }, [data, handleSelectTab, handleSync, router]);
 
+  const handleTvConfigSaved = useCallback(
+    (nextCfg: TvConfig, silent = false) => {
+      setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
+      if (!silent) flash('Configuração aplicada na TV em tempo real!');
+    },
+    [flash]
+  );
+
+  const handleTvPreviewChange = useCallback((nextCfg: TvConfig) => {
+    setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
+  }, []);
+
   if (loading || !data || !rangeSummary || !sevenDays || !monthly || !ifood) {
     return (
       <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 bg-[#09090B]">
@@ -742,11 +754,6 @@ export default function DashboardPage() {
   const ontemIso = addDaysISO(data.hoje, -1);
   const maxStageCount = Math.max(1, ...stageFunnel.map((s) => s.count));
 
-  const handleTvConfigSaved = (nextCfg: TvConfig) => {
-    setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
-    flash('Layout da TV aplicado em tempo real!');
-  };
-
   return (
     <div className="relative flex min-h-screen overflow-x-clip bg-[#09090B]">
       <BrandAmbientBackground
@@ -755,6 +762,8 @@ export default function DashboardPage() {
         pattern={data.tvConfig.bgPattern}
         intensity={data.tvConfig.ambientIntensity}
         accentColor={data.tvConfig.primaryColor}
+        secondaryColor={data.tvConfig.secondaryColor}
+        motion={data.tvConfig.bgMotion}
       />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />
@@ -1813,7 +1822,11 @@ export default function DashboardPage() {
                 exit={{ opacity: 0, y: -5 }}
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
-                <TvBuilder initialConfig={data.tvConfig} onSaved={handleTvConfigSaved} />
+                <TvBuilder
+                  initialConfig={data.tvConfig}
+                  onSaved={handleTvConfigSaved}
+                  onPreviewChange={handleTvPreviewChange}
+                />
               </motion.div>
             )}
           </AnimatePresence>

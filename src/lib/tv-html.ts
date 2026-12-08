@@ -69,11 +69,26 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 #tv-root.theme-arctic-light .sla-box.crit{background:rgba(245,158,11,0.1);border-color:rgba(217,119,6,0.3);color:#B45309}
 #tv-root.theme-arctic-light .hdr-slide-tag{background:rgba(9,9,11,0.05);border-color:rgba(9,9,11,0.12);color:#475569}
 
-/* Fundo limpo sem granulado com 4 estilos (Liso padrão, Degradê, Linhas, Pontos) */
+/* Fundo limpo sem granulado com 8 estilos (4 estáticos + 4 animados GPU) */
 .ambient-layer{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:0;overflow:hidden}
 .ambient-gradient{position:absolute;top:0;right:0;bottom:0;left:0}
 .ambient-dots{position:absolute;top:0;right:0;bottom:0;left:0;background-image:radial-gradient(var(--tv-dot) 1px,transparent 1px);background-size:28px 28px;opacity:0.55}
 .ambient-grid{position:absolute;top:0;right:0;bottom:0;left:0;background-image:linear-gradient(var(--tv-dot) 1px,transparent 1px),linear-gradient(90deg,var(--tv-dot) 1px,transparent 1px);background-size:40px 40px;opacity:0.5}
+.ambient-aurora-a{position:absolute;top:-18%;left:-10%;width:74vw;height:78vh;will-change:transform,opacity}
+.ambient-aurora-b{position:absolute;right:-10%;bottom:-18%;width:70vw;height:74vh;will-change:transform,opacity}
+.ambient-grid-flow{position:absolute;top:0;right:0;bottom:0;left:0;background-size:40px 40px;opacity:0.6}
+.ambient-mesh{position:absolute;top:-18%;right:-18%;bottom:-18%;left:-18%;will-change:transform}
+.ambient-beams{position:absolute;top:-10%;bottom:-10%;left:-25%;right:-25%;will-change:transform}
+@-webkit-keyframes tvAuroraA{0%,100%{-webkit-transform:translate3d(-6%,-4%,0) scale(1);opacity:0.9}50%{-webkit-transform:translate3d(8%,6%,0) scale(1.12);opacity:1}}
+@keyframes tvAuroraA{0%,100%{transform:translate3d(-6%,-4%,0) scale(1);opacity:0.9}50%{transform:translate3d(8%,6%,0) scale(1.12);opacity:1}}
+@-webkit-keyframes tvAuroraB{0%,100%{-webkit-transform:translate3d(6%,5%,0) scale(1.06);opacity:0.85}50%{-webkit-transform:translate3d(-8%,-6%,0) scale(0.96);opacity:1}}
+@keyframes tvAuroraB{0%,100%{transform:translate3d(6%,5%,0) scale(1.06);opacity:0.85}50%{transform:translate3d(-8%,-6%,0) scale(0.96);opacity:1}}
+@-webkit-keyframes tvGridDrift{0%{background-position:0 0}100%{background-position:80px 80px}}
+@keyframes tvGridDrift{0%{background-position:0 0}100%{background-position:80px 80px}}
+@-webkit-keyframes tvMeshSweep{0%,100%{-webkit-transform:translate3d(-10%,-6%,0) rotate(-6deg) scale(1.1)}50%{-webkit-transform:translate3d(10%,6%,0) rotate(6deg) scale(1.18)}}
+@keyframes tvMeshSweep{0%,100%{transform:translate3d(-10%,-6%,0) rotate(-6deg) scale(1.1)}50%{transform:translate3d(10%,6%,0) rotate(6deg) scale(1.18)}}
+@-webkit-keyframes tvBeamsSlide{0%{-webkit-transform:translate3d(-22%,0,0) skewX(-24deg)}100%{-webkit-transform:translate3d(22%,0,0) skewX(-24deg)}}
+@keyframes tvBeamsSlide{0%{transform:translate3d(-22%,0,0) skewX(-24deg)}100%{transform:translate3d(22%,0,0) skewX(-24deg)}}
 .ambient-wm{position:absolute;top:50%;left:50%;width:58vw;max-width:960px;height:auto;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);opacity:0.065;will-change:opacity}
 .ambient-wm.subtle{opacity:0.032}
 .ambient-wm.off{display:none}
@@ -327,7 +342,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     ws: null,
     wsHeartbeat: null,
     wsReconnect: null,
+    wsWatchdog: null,
+    wsLastActivity: 0,
     wsRef: 1,
+    lastConfigUpdatedAt: null,
+    lastAppliedCss: '',
     carouselTimer: null
   };
 
@@ -363,6 +382,18 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       bezel: 'rgba(167,243,208,0.03)', border: 'rgba(167,243,208,0.11)', borderSoft: 'rgba(167,243,208,0.07)', borderStrong: 'rgba(167,243,208,0.18)',
       rowHover: 'rgba(167,243,208,0.04)', track: 'rgba(167,243,208,0.085)', text: '#F0FDF4', text2: '#DCFCE7', muted: '#6B8F7E', dim: '#365043',
       dot: 'rgba(167,243,208,0.085)', defaultPrimary: '#10B981', defaultSecondary: '#34D399', isLight: false
+    },
+    'deep-violet': {
+      bg: '#0A0814', surface: 'rgba(17,14,34,0.96)', surfaceGlass: 'rgba(17,14,34,0.78)', surfaceFlat: '#110E22',
+      bezel: 'rgba(167,139,250,0.035)', border: 'rgba(167,139,250,0.14)', borderSoft: 'rgba(167,139,250,0.08)', borderStrong: 'rgba(167,139,250,0.24)',
+      rowHover: 'rgba(167,139,250,0.045)', track: 'rgba(167,139,250,0.1)', text: '#F5F3FF', text2: '#EDE9FE', muted: '#8B83A8', dim: '#433A63',
+      dot: 'rgba(167,139,250,0.1)', defaultPrimary: '#8B5CF6', defaultSecondary: '#34D399', isLight: false
+    },
+    'warm-slate': {
+      bg: '#0E0C0A', surface: 'rgba(23,20,17,0.96)', surfaceGlass: 'rgba(23,20,17,0.78)', surfaceFlat: '#171411',
+      bezel: 'rgba(251,191,36,0.03)', border: 'rgba(251,191,36,0.13)', borderSoft: 'rgba(251,191,36,0.075)', borderStrong: 'rgba(251,191,36,0.22)',
+      rowHover: 'rgba(251,191,36,0.04)', track: 'rgba(251,191,36,0.09)', text: '#FAF8F5', text2: '#EAE4DB', muted: '#9A9082', dim: '#524B41',
+      dot: 'rgba(251,191,36,0.09)', defaultPrimary: '#F59E0B', defaultSecondary: '#10B981', isLight: false
     },
     'monochrome-swiss': {
       bg: '#000000', surface: 'rgba(11,11,13,0.98)', surfaceGlass: 'rgba(14,14,17,0.8)', surfaceFlat: '#0B0B0D',
@@ -495,7 +526,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       ? cfg.secondaryColor.toUpperCase()
       : (leg ? leg.secondary : base.defaultSecondary);
     var rawPat = cfg.bgPattern === 'glow' ? 'gradient' : (cfg.bgPattern || 'clean');
-    var bgPat = (rawPat === 'gradient' || rawPat === 'grid' || rawPat === 'dots') ? rawPat : 'clean';
+    var bgPat = (rawPat === 'gradient' || rawPat === 'grid' || rawPat === 'dots' || rawPat === 'aurora' || rawPat === 'grid-flow' || rawPat === 'mesh-pulse' || rawPat === 'beams') ? rawPat : 'clean';
+    var bgMotion = (cfg.bgMotion === 'slow' || cfg.bgMotion === 'fast') ? cfg.bgMotion : 'normal';
+    var cardRadius = (cfg.cardRadius === 'sharp' || cfg.cardRadius === 'pill') ? cfg.cardRadius : 'rounded';
+    var borderStyle = (cfg.borderStyle === 'subtle' || cfg.borderStyle === 'strong' || cfg.borderStyle === 'accent') ? cfg.borderStyle : 'normal';
+    var tvTitle = (typeof cfg.tvTitle === 'string' && cfg.tvTitle.trim()) ? cfg.tvTitle.trim().slice(0, 48) : 'Controle de Libera\\u00e7\\u00e3o';
+    var tvSubtitle = (typeof cfg.tvSubtitle === 'string' && cfg.tvSubtitle.trim()) ? cfg.tvSubtitle.trim().slice(0, 64) : 'Opera\\u00e7\\u00e3o Marketing \\u00b7 Entrego Itaim';
     return {
       mode: mode,
       carouselIntervalSec: cfg.carouselIntervalSec || 25,
@@ -508,6 +544,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       secondaryColor: secondary,
       cardTopAccent: cfg.cardTopAccent !== false,
       bgPattern: bgPat,
+      bgMotion: bgMotion,
+      cardRadius: cardRadius,
+      borderStyle: borderStyle,
+      tvTitle: tvTitle,
+      tvSubtitle: tvSubtitle,
+      showClockSeconds: cfg.showClockSeconds !== false,
       fontScale: cfg.fontScale || 'normal',
       kpiLayout: cfg.kpiLayout || 'bento',
       kpiPosition: cfg.kpiPosition || 'top',
@@ -531,20 +573,55 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
   }
 
   function applyThemeCss(cfg, theme) {
-    var styleEl = document.getElementById('tv-dynamic-theme');
-    if (!styleEl) return;
     var b = theme.base;
     var p = theme.primary;
     var s = theme.secondary;
-    var gradAlpha = b.isLight ? 0.1 : 0.14;
+    var gradAlpha = b.isLight ? 0.11 : 0.16;
+    var secAlpha = b.isLight ? 0.09 : 0.14;
+
+    var effBorder = b.border;
+    var effBorderSoft = b.borderSoft;
+    if (cfg.borderStyle === 'subtle') {
+      effBorder = b.isLight ? 'rgba(9,9,11,0.06)' : 'rgba(255,255,255,0.045)';
+      effBorderSoft = b.isLight ? 'rgba(9,9,11,0.04)' : 'rgba(255,255,255,0.03)';
+    } else if (cfg.borderStyle === 'strong') {
+      effBorder = b.isLight ? 'rgba(9,9,11,0.22)' : 'rgba(255,255,255,0.18)';
+      effBorderSoft = b.isLight ? 'rgba(9,9,11,0.12)' : 'rgba(255,255,255,0.1)';
+    } else if (cfg.borderStyle === 'accent') {
+      effBorder = hexToRgba(p, b.isLight ? 0.35 : 0.34);
+      effBorderSoft = hexToRgba(p, b.isLight ? 0.18 : 0.18);
+    }
+
+    var radOuter = cfg.cardRadius === 'sharp' ? '6px' : cfg.cardRadius === 'pill' ? '22px' : '16px';
+    var radInner = cfg.cardRadius === 'sharp' ? '4px' : cfg.cardRadius === 'pill' ? '18px' : '13px';
+    var durSec = cfg.bgMotion === 'slow' ? 34 : cfg.bgMotion === 'fast' ? 13 : 22;
+    var durSecB = Math.round(durSec * 1.22);
+
     var rules = '' +
       'html,body{background:' + b.bg + ' !important;color:' + b.text + ' !important}' +
       '#tv-root{' +
       '--tv-bg:' + b.bg + ';--tv-surface:' + b.surface + ';--tv-surface-glass:' + b.surfaceGlass + ';--tv-surface-flat:' + b.surfaceFlat + ';' +
-      '--tv-bezel:' + b.bezel + ';--tv-border:' + b.border + ';--tv-border-soft:' + b.borderSoft + ';--tv-border-strong:' + b.borderStrong + ';' +
+      '--tv-bezel:' + b.bezel + ';--tv-border:' + effBorder + ';--tv-border-soft:' + effBorderSoft + ';--tv-border-strong:' + b.borderStrong + ';' +
       '--tv-row-hover:' + b.rowHover + ';--tv-track:' + b.track + ';--tv-primary:' + p + ';--tv-secondary:' + s + ';' +
       '--tv-text:' + b.text + ';--tv-text-2:' + b.text2 + ';--tv-muted:' + b.muted + ';--tv-dim:' + b.dim + ';--tv-dot:' + b.dot + ';' +
       'background:' + b.bg + ' !important;color:' + b.text + ' !important}' +
+      '.tv-header{border-bottom-color:' + effBorder + ' !important}' +
+      '.hdr-title,.card-title,.kpi-num,.month-val,.wow-val,.clock-hm,.list-name{color:' + b.text + ' !important}' +
+      '.hdr-sub,.card-sub,.card-tag,.kpi-label,.kpi-foot,.tv-tbl th,.list-meta,.clock-sec,.clock-date,.tv-ticker,.tel-seg-right,.bar-val,.day-lbl,.hm-day,.wow-lbl,.conv-pct,.muted{color:' + b.muted + ' !important}' +
+      '.tv-tbl td,.metric-name{color:' + b.text2 + ' !important;border-bottom-color:' + effBorderSoft + ' !important}' +
+      '.tv-tbl th{border-bottom-color:' + effBorder + ' !important}' +
+      '.tv-tbl tr.tot-row td{border-top-color:' + b.borderStrong + ' !important;background:' + b.rowHover + ' !important;color:' + b.text + ' !important}' +
+      '.kpi-outer.surf-bezel,.card-bezel{background:' + b.bezel + ' !important;border-color:' + effBorder + ' !important;border-radius:' + radOuter + ' !important}' +
+      '.kpi-outer.surf-bezel:not(.layout-minimal) .kpi-grid,.card-bezel .card-inner{background:' + b.surface + ' !important;border-color:' + effBorderSoft + ' !important;border-radius:' + radInner + ' !important}' +
+      '.kpi-outer.surf-glass,.card-glass{background:' + b.surfaceGlass + ' !important;border-color:' + effBorder + ' !important;border-radius:' + radOuter + ' !important}' +
+      '.kpi-outer.surf-flat,.card-flat{background:' + b.surfaceFlat + ' !important;border-color:' + effBorder + ' !important;border-radius:' + radOuter + ' !important}' +
+      '.kpi-cell{border-left-color:' + effBorder + ' !important}' +
+      '.tel-box,.tv-ticker{background:' + b.surface + ' !important;border-color:' + effBorder + ' !important}' +
+      '.tel-seg-right{border-left-color:' + effBorder + ' !important}' +
+      '.bar-track,.conv-bar{background:' + b.track + ' !important}' +
+      '.list-row,.month-row{border-bottom-color:' + effBorderSoft + ' !important}' +
+      '.dim{color:' + b.dim + ' !important}' +
+      '.wh{color:' + b.text + ' !important}' +
       '.em{color:' + s + ' !important}' +
       '.bl{color:' + p + ' !important}' +
       '.pill-em{background:' + hexToRgba(s, 0.12) + ' !important;border-color:' + hexToRgba(s, 0.3) + ' !important;color:' + s + ' !important}' +
@@ -555,9 +632,35 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       '.tel-bar{background:' + s + '}' +
       '.tel-box.is-syncing .tel-bar,.tel-rail-fill,#carousel-bar-fill,.dock-btn.primary{background:' + p + ' !important}' +
       '.empty-ico{border-color:' + hexToRgba(s, 0.75) + ';color:' + s + '}' +
-      '.ambient-gradient{background:radial-gradient(ellipse 80% 52% at 50% 0%,' + hexToRgba(p, gradAlpha) + ' 0%,rgba(0,0,0,0) 72%)}';
-    if (styleEl.textContent !== rules) {
-      styleEl.textContent = rules;
+      '.ambient-dots{background-image:radial-gradient(' + b.dot + ' 1px,transparent 1px) !important}' +
+      '.ambient-grid{background-image:linear-gradient(' + b.dot + ' 1px,transparent 1px),linear-gradient(90deg,' + b.dot + ' 1px,transparent 1px) !important}' +
+      '.ambient-gradient{background:radial-gradient(ellipse 80% 52% at 50% 0%,' + hexToRgba(p, gradAlpha) + ' 0%,rgba(0,0,0,0) 72%) !important}' +
+      '.ambient-aurora-a{background:radial-gradient(circle at center,' + hexToRgba(p, gradAlpha) + ' 0%,' + hexToRgba(p, gradAlpha * 0.35) + ' 38%,rgba(0,0,0,0) 70%);-webkit-animation:tvAuroraA ' + durSec + 's ease-in-out infinite;animation:tvAuroraA ' + durSec + 's ease-in-out infinite}' +
+      '.ambient-aurora-b{background:radial-gradient(circle at center,' + hexToRgba(s, secAlpha) + ' 0%,' + hexToRgba(s, secAlpha * 0.35) + ' 38%,rgba(0,0,0,0) 70%);-webkit-animation:tvAuroraB ' + durSecB + 's ease-in-out infinite;animation:tvAuroraB ' + durSecB + 's ease-in-out infinite}' +
+      '.ambient-grid-flow{background-image:linear-gradient(' + hexToRgba(p, b.isLight ? 0.11 : 0.12) + ' 1px,transparent 1px),linear-gradient(90deg,' + hexToRgba(p, b.isLight ? 0.11 : 0.12) + ' 1px,transparent 1px);-webkit-animation:tvGridDrift ' + durSec + 's linear infinite;animation:tvGridDrift ' + durSec + 's linear infinite}' +
+      '.ambient-mesh{background:linear-gradient(125deg,rgba(0,0,0,0) 15%,' + hexToRgba(p, gradAlpha) + ' 38%,' + hexToRgba(s, secAlpha) + ' 58%,rgba(0,0,0,0) 82%);-webkit-animation:tvMeshSweep ' + durSec + 's ease-in-out infinite;animation:tvMeshSweep ' + durSec + 's ease-in-out infinite}' +
+      '.ambient-beams{background:linear-gradient(90deg,rgba(0,0,0,0) 0%,' + hexToRgba(p, gradAlpha * 0.65) + ' 16%,rgba(0,0,0,0) 32%,' + hexToRgba(s, secAlpha * 0.6) + ' 52%,rgba(0,0,0,0) 68%,' + hexToRgba(p, gradAlpha * 0.6) + ' 84%,rgba(0,0,0,0) 100%);-webkit-animation:tvBeamsSlide ' + durSec + 's ease-in-out infinite alternate;animation:tvBeamsSlide ' + durSec + 's ease-in-out infinite alternate}';
+
+    // Aplica diretamente no DOM + substitui nó <style> para forçar repaint imediato em qualquer Smart TV
+    try {
+      document.documentElement.style.backgroundColor = b.bg;
+      document.body.style.backgroundColor = b.bg;
+      var rootEl = document.getElementById('tv-root');
+      if (rootEl) {
+        rootEl.style.backgroundColor = b.bg;
+        rootEl.style.color = b.text;
+      }
+    } catch (e) {}
+
+    if (state.lastAppliedCss !== rules) {
+      state.lastAppliedCss = rules;
+      var oldEl = document.getElementById('tv-dynamic-theme');
+      if (oldEl && oldEl.parentNode) {
+        var nextEl = document.createElement('style');
+        nextEl.id = 'tv-dynamic-theme';
+        nextEl.appendChild(document.createTextNode(rules));
+        oldEl.parentNode.replaceChild(nextEl, oldEl);
+      }
     }
   }
 
@@ -1065,11 +1168,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     var dateStr = DAYS_PT[nowP.dow] + ', ' + nowP.dayNum + ' de ' + MONTHS_PT[nowP.month];
 
     var hdrCls = 'tv-header' + (cfg.headerStyle === 'compact' ? ' compact' : cfg.headerStyle === 'minimal' ? ' minimal' : '');
+    var secHtml = cfg.showClockSeconds ? '<span class="clock-sec" id="tv-clock-sec">:' + nowP.s + '</span>' : '';
     var headerHtml = '<header class="' + hdrCls + '">' +
       '<div class="hdr-left">' +
       '<img src="/brand/entrego-dark.png" alt="EntreGO" class="hdr-logo" />' +
       (cfg.headerStyle !== 'minimal'
-        ? '<div class="hdr-sep"></div><div><div class="hdr-title-row"><h1 class="hdr-title">Controle de Libera\\u00e7\\u00e3o</h1><span class="mono hdr-slide-tag">' + (hasSecond ? ('SLIDE 0' + (activeSlide + 1) + ' / 02') : 'TELA \\u00daNICA') + '</span></div>' + (cfg.headerStyle === 'editorial' ? '<div class="hdr-sub">Opera\\u00e7\\u00e3o Marketing \\u00b7 Entrego Itaim</div>' : '') + '</div>'
+        ? '<div class="hdr-sep"></div><div><div class="hdr-title-row"><h1 class="hdr-title">' + esc(cfg.tvTitle) + '</h1><span class="mono hdr-slide-tag">' + (hasSecond ? ('SLIDE 0' + (activeSlide + 1) + ' / 02') : 'TELA \\u00daNICA') + '</span></div>' + (cfg.headerStyle === 'editorial' ? '<div class="hdr-sub">' + esc(cfg.tvSubtitle) + '</div>' : '') + '</div>'
         : '') +
       '</div>' +
       '<div class="hdr-right">' +
@@ -1077,7 +1181,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       '<div class="tel-seg mono" style="color:' + telColor + '"><span class="tel-bars"><span class="tel-bar b1"></span><span class="tel-bar b2"></span><span class="tel-bar b3"></span></span>' + telLabel + '</div>' +
       '<div class="tel-seg-right mono"><span class="muted">SYNC </span><span class="wh" style="font-weight:500">' + formatTimeSP(lastIso) + '</span></div>' +
       '</div><div class="tel-rail"><div class="tel-rail-fill"></div></div></div>' +
-      '<div class="clock-wrap"><div class="mono clock-hm" id="tv-clock-hm">' + nowP.h + ':' + nowP.m + '<span class="clock-sec" id="tv-clock-sec">:' + nowP.s + '</span></div>' +
+      '<div class="clock-wrap"><div class="mono clock-hm" id="tv-clock-hm">' + nowP.h + ':' + nowP.m + secHtml + '</div>' +
       (cfg.headerStyle !== 'compact' ? '<div class="clock-date" id="tv-clock-date">' + dateStr + '</div>' : '') +
       '</div></div></header>';
 
@@ -1146,6 +1250,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     if (cfg.bgPattern === 'gradient') patHtml = '<div class="ambient-gradient"></div>';
     else if (cfg.bgPattern === 'grid') patHtml = '<div class="ambient-grid"></div>';
     else if (cfg.bgPattern === 'dots') patHtml = '<div class="ambient-dots"></div>';
+    else if (cfg.bgPattern === 'aurora') patHtml = '<div class="ambient-aurora-a"></div><div class="ambient-aurora-b"></div>';
+    else if (cfg.bgPattern === 'grid-flow') patHtml = '<div class="ambient-grid-flow"></div><div class="ambient-gradient"></div>';
+    else if (cfg.bgPattern === 'mesh-pulse') patHtml = '<div class="ambient-mesh"></div>';
+    else if (cfg.bgPattern === 'beams') patHtml = '<div class="ambient-beams"></div>';
 
     root.innerHTML =
       '<div class="ambient-layer">' + patHtml + '<img src="/brand/entrego-watermark.png" alt="" class="' + wmCls + '" /></div>' +
@@ -1164,8 +1272,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     var hmEl = document.getElementById('tv-clock-hm');
     var dtEl = document.getElementById('tv-clock-date');
     if (!hmEl) return;
+    var cfg = getConfig();
     var p = getSaoPauloParts(new Date());
-    hmEl.innerHTML = p.h + ':' + p.m + '<span class="clock-sec" id="tv-clock-sec">:' + p.s + '</span>';
+    var secPart = cfg.showClockSeconds ? '<span class="clock-sec" id="tv-clock-sec">:' + p.s + '</span>' : '';
+    hmEl.innerHTML = p.h + ':' + p.m + secPart;
     if (dtEl) {
       dtEl.textContent = DAYS_PT[p.dow] + ', ' + p.dayNum + ' de ' + MONTHS_PT[p.month];
     }
@@ -1252,7 +1362,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     restartCarousel();
   }
 
-  function fetchTvConfigOnly() {
+  function fetchTvConfigApiFallback() {
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/tv-config?_t=' + (new Date().getTime()), true);
     xhr.timeout = 8000;
@@ -1261,6 +1371,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           var res = JSON.parse(xhr.responseText);
+          if (res && res.updatedAt) state.lastConfigUpdatedAt = res.updatedAt;
           if (res && res.config) {
             applyIncomingConfig(res.config);
           }
@@ -1268,6 +1379,48 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       }
     };
     xhr.send();
+  }
+
+  // Consulta direta ao PostgREST do Supabase (zero consumo Vercel, zero cache CDN, ~600 bytes)
+  function fetchTvConfigOnly() {
+    if (!BOOT.supabaseUrl || !BOOT.supabaseAnonKey) {
+      fetchTvConfigApiFallback();
+      return;
+    }
+    try {
+      var xhr = new XMLHttpRequest();
+      var baseRest = String(BOOT.supabaseUrl);
+      while (baseRest.length > 0 && baseRest.charAt(baseRest.length - 1) === '/') {
+        baseRest = baseRest.slice(0, -1);
+      }
+      var restUrl = baseRest + '/rest/v1/tv_layout_config?id=eq.default&select=updated_at,config';
+      xhr.open('GET', restUrl, true);
+      xhr.setRequestHeader('apikey', BOOT.supabaseAnonKey);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + BOOT.supabaseAnonKey);
+      xhr.timeout = 7000;
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            var rows = JSON.parse(xhr.responseText);
+            var row = (rows && rows.length) ? rows[0] : null;
+            if (row && row.config) {
+              if (!state.lastConfigUpdatedAt || row.updated_at !== state.lastConfigUpdatedAt) {
+                state.lastConfigUpdatedAt = row.updated_at || null;
+              }
+              applyIncomingConfig(row.config);
+            }
+          } catch (e) {}
+        } else {
+          fetchTvConfigApiFallback();
+        }
+      };
+      xhr.onerror = function() { fetchTvConfigApiFallback(); };
+      xhr.ontimeout = function() { fetchTvConfigApiFallback(); };
+      xhr.send();
+    } catch (e) {
+      fetchTvConfigApiFallback();
+    }
   }
 
   function fetchDashboard() {
@@ -1365,6 +1518,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       state.ws = ws;
 
       ws.onopen = function() {
+        state.wsLastActivity = new Date().getTime();
         var joinMsg = {
           topic: 'realtime:tv-smart-es5',
           event: 'phx_join',
@@ -1385,17 +1539,28 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
         if (state.wsHeartbeat) clearInterval(state.wsHeartbeat);
         state.wsHeartbeat = setInterval(function() {
           if (ws.readyState === 1) {
+            var nowMs = new Date().getTime();
+            // Detecta socket zumbi/meio-aberto (sem resposta há >42s) e reconecta na hora
+            if (state.wsLastActivity && (nowMs - state.wsLastActivity > 42000)) {
+              try { ws.close(); } catch (e) {}
+              return;
+            }
             ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(state.wsRef++) }));
           }
-        }, 25000);
+        }, 18000);
       };
 
       ws.onmessage = function(ev) {
+        state.wsLastActivity = new Date().getTime();
         try {
           var msg = JSON.parse(ev.data);
           if (msg.event === 'phx_reply' && msg.payload && msg.payload.status === 'ok' && msg.topic === 'realtime:tv-smart-es5') {
             state.realtimeConnected = true;
             renderApp();
+          } else if (msg.event === 'broadcast' && msg.payload && msg.payload.event === 'tv_config') {
+            var bcCfg = msg.payload.payload ? (msg.payload.payload.config || msg.payload.payload) : null;
+            if (bcCfg) applyIncomingConfig(bcCfg);
+            else fetchTvConfigOnly();
           } else if (msg.event === 'postgres_changes' || msg.event === 'UPDATE' || msg.event === 'INSERT') {
             var pgData = (msg.payload && msg.payload.data) ? msg.payload.data : msg.payload;
             var pgTable = (pgData && pgData.table) ? pgData.table : '';
@@ -1535,14 +1700,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     if (state.data) renderApp();
   }, 8000);
 
-  // Watcher leve de configuração (10s quando sem WS, 30s como segurança com WS -> zero F5)
-  var cfgTicks = 0;
+  // Watcher ultra-rápido direto no Supabase PostgREST (a cada 3.5s, 0 custo Vercel -> garantia absoluta zero F5)
   setInterval(function() {
     if (document.hidden) return;
-    cfgTicks++;
-    if (state.realtimeConnected && (cfgTicks % 3 !== 0)) return;
     fetchTvConfigOnly();
-  }, 10000);
+  }, 3500);
 
   // Polling de segurança econômico dos leads (90s quando Realtime WS ativo, 30s quando em fallback)
   var pollTicks = 0;
