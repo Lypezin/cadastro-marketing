@@ -193,10 +193,14 @@ function enviarNovasLinhasParaDataCrazy() {
       const res = await fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ force: true }),
+        body: JSON.stringify({ force: true, mode: 'incremental' }),
       });
       const json = await res.json();
-      notify(json.ok ? `Sync concluído: ${json.totalLeads ?? ''} leads` : `Erro: ${json.error}`);
+      notify(
+        json.ok
+          ? `Sync concluído: ${json.updatedLeads ?? json.totalLeads ?? ''} leads em ${((json.durationMs || 0) / 1000).toFixed(1)}s`
+          : `Erro: ${json.error}`
+      );
       await loadAll();
     } finally {
       setSyncing(false);
@@ -244,7 +248,7 @@ function enviarNovasLinhasParaDataCrazy() {
   const sync = data?.syncState;
 
   return (
-    <div className="relative min-h-screen bg-[#09090B] pb-16">
+    <div className="relative min-h-screen overflow-x-clip bg-[#09090B] pb-16">
       <BrandAmbientBackground variant="admin" />
 
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/85 backdrop-blur-md">

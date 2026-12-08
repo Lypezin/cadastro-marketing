@@ -26,7 +26,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-lg border border-white/[0.07] bg-[#111114] p-1',
+        'inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.07] bg-[#111114] p-1',
         className
       )}
     >
@@ -38,7 +38,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+              'relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
               active ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
             )}
           >

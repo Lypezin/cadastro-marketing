@@ -118,7 +118,7 @@ export function PerformanceView({
   const maxSubLib = Math.max(1, ...subpracaModal.topSubpracas.map((s) => s.lib || s.env));
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-white">
@@ -168,7 +168,7 @@ export function PerformanceView({
       </SpotlightCard>
 
       {/* COMPARATIVO SEMANAL (WoW) + SUBPRAÇAS & MODAL */}
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <SpotlightCard className="p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -298,7 +298,7 @@ export function PerformanceView({
       </div>
 
       {/* VELOCIDADE DE LIBERAÇÃO + FUNIL DE CONVERSÃO 30D */}
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <SpotlightCard className="p-5">
           <div className="mb-5 flex items-center justify-between gap-3">
             <div>
@@ -372,7 +372,7 @@ export function PerformanceView({
       </div>
 
       {/* RADAR SLA GLOBAL + RITMO POR DIA DA SEMANA */}
-      <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[0.85fr_1.15fr]">
         <SpotlightCard className="flex flex-col justify-between p-5">
           <div>
             <div className="mb-4 flex items-center justify-between">
@@ -484,7 +484,7 @@ export function PerformanceView({
             </p>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto">
           <table className="w-full border-collapse text-xs tabular-nums">
             <thead>
               <tr className="border-b border-white/[0.08] font-mono text-[10px] uppercase tracking-wider text-zinc-500">

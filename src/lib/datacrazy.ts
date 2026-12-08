@@ -197,6 +197,80 @@ export async function fetchPipelineStatusFull() {
 }
 
 /**
+ * Sync incremental ultra-rápido (~2 segundos, apenas 3 reqs HTTP):
+ * Busca os 200 negócios e 200 leads atualizados mais recentemente na pipeline Status
+ * (cobre ~48h-96h de atividade em tempo real), evitando qualquer timeout na Vercel Hobby.
+ */
+export async function fetchPipelineStatusIncremental(take = 200) {
+  const stagesRes = await datacrazyRequest<{ data?: RawStage[] }>(
+    `/pipelines/${PIPELINE_STATUS_ID}/stages`,
+    { params: { take: 100 } }
+  );
+  const stages = (stagesRes.data || []).sort((a, b) => a.index - b.index);
+  const allStageIds = stages.map((s) => s.id).join(',');
+
+  const [bizRes, leadsRes] = await Promise.all([
+    datacrazyRequest<{ data?: RawBusiness[]; count?: number }>('/businesses', {
+      params: {
+        take,
+        skip: 0,
+        'filter[stages]': allStageIds,
+        sort: '-updatedAt',
+      },
+    }),
+    datacrazyRequest<{ data?: RawLead[] }>('/leads', {
+      params: {
+        take,
+        skip: 0,
+        'complete[additionalFields]': 'true',
+        'filter[stages]': `some ${allStageIds}`,
+        sort: '-updatedAt',
+      },
+    }),
+  ]);
+
+  const businesses = bizRes.data || [];
+  const leadsMap: Record<string, RawLead> = {};
+  for (const l of leadsRes.data || []) {
+    if (l.id) leadsMap[l.id] = l;
+  }
+
+  // Completa eventuais leads cujo negócio moveu sem alterar updatedAt do lead (máx 18 chamadas rápidas em lotes de 6)
+  const missingLeadIds: string[] = [];
+  const seenMissing = new Set<string>();
+  for (const b of businesses) {
+    if (b.leadId && !leadsMap[b.leadId] && !seenMissing.has(b.leadId)) {
+      seenMissing.add(b.leadId);
+      missingLeadIds.push(b.leadId);
+      if (missingLeadIds.length >= 18) break;
+    }
+  }
+
+  for (let i = 0; i < missingLeadIds.length; i += 6) {
+    const chunk = missingLeadIds.slice(i, i + 6);
+    const fetched = await Promise.all(
+      chunk.map((id) =>
+        datacrazyRequest<RawLead>(`/leads/${id}`, {
+          params: { 'complete[additionalFields]': 'true' },
+          maxRetries: 2,
+        }).catch(() => null)
+      )
+    );
+    for (const l of fetched) {
+      if (l?.id) leadsMap[l.id] = l;
+    }
+  }
+
+  return {
+    stages,
+    businesses,
+    totalBusinesses: typeof bizRes.count === 'number' ? bizRes.count : businesses.length,
+    leadsMap,
+    rateLimitRemaining: lastRateLimitRemaining,
+  };
+}
+
+/**
  * Busca unitária ultra-rápida (~300ms) para processamento de Webhooks em tempo real.
  */
 export async function fetchSingleLeadAndBusiness(params: {

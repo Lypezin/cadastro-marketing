@@ -24,11 +24,11 @@ export function SpotlightCard({
 
   if (bezel) {
     return (
-      <div className="bezel-shell">
+      <div className="bezel-shell min-w-0 max-w-full">
         <div
           ref={ref}
           onMouseMove={handleMove}
-          className={cn('spotlight-card bezel-core', className)}
+          className={cn('spotlight-card bezel-core min-w-0 max-w-full', className)}
         >
           {children}
         </div>
@@ -40,7 +40,7 @@ export function SpotlightCard({
     <div
       ref={ref}
       onMouseMove={handleMove}
-      className={cn('spotlight-card rounded-xl', className)}
+      className={cn('spotlight-card min-w-0 max-w-full rounded-xl', className)}
     >
       {children}
     </div>

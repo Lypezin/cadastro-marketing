@@ -74,11 +74,11 @@ export async function buildDashboardPayload(
     updated_at: new Date().toISOString(),
   };
 
-  // Proteção contra lock travado (>3 min sem finalizar)
+  // Proteção contra lock travado (>95s sem finalizar, alinhado ao RPC de 90s)
   const isStaleLock =
     rawSync.in_progress &&
     !!rawSync.started_at &&
-    Date.now() - new Date(rawSync.started_at).getTime() > 180_000;
+    Date.now() - new Date(rawSync.started_at).getTime() > 95_000;
 
   const syncState: SyncState = isStaleLock
     ? { ...rawSync, in_progress: false, status: 'ok' }

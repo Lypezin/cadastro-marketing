@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
@@ -10,22 +11,26 @@ import {
   ExternalLink,
   GripVertical,
   LayoutGrid,
+  Palette,
   Plus,
   RotateCcw,
   Save,
   Sliders,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { cn } from '@/lib/cn';
 import {
   DEFAULT_TV_CONFIG,
+  TV_ACCENT_CATALOG,
   TV_KPI_CATALOG,
   TV_PANEL_CATALOG,
   TV_PRESETS,
   TV_SPAN_OPTIONS,
+  TV_THEME_CATALOG,
   type TvConfig,
   type TvKpiId,
   type TvPanelAccent,
@@ -55,18 +60,26 @@ const ACCENT_LINE: Record<TvPanelAccent, string> = {
   brand: 'bg-[#0A66FF]',
   emerald: 'bg-emerald-500',
   amber: 'bg-amber-400',
+  cyan: 'bg-sky-400',
+  violet: 'bg-violet-500',
+  rose: 'bg-rose-500',
+  white: 'bg-white/80',
 };
 
 function syncMirrorPanels(cfg: TvConfig): TvConfig {
+  const nextMode = cfg.slide2Slots.length === 0 ? 'single' : cfg.mode;
   return {
     ...cfg,
+    mode: nextMode,
     slide1Panels: cfg.slide1Slots.map((s) => s.id),
     slide2Panels: cfg.slide2Slots.map((s) => s.id),
   };
 }
 
-/** Miniatura esquemática 16:9 para visualizar a geometria de cada preset antes de clicar */
+/** Miniatura esquemática 16:9 colorida com o tema real de cada padrão */
 function PresetWireframe({ config }: { config: TvConfig }) {
+  const theme =
+    TV_THEME_CATALOG.find((t) => t.id === config.themePreset) || TV_THEME_CATALOG[0];
   const slots = config.slide1Slots;
   const totalCols = slots.reduce((s, item) => s + item.colSpan, 0);
   const twoRows = totalCols > 12 || slots.some((s) => s.rowSpan === 2);
@@ -84,20 +97,28 @@ function PresetWireframe({ config }: { config: TvConfig }) {
       {config.kpis.map((k, idx) => (
         <div
           key={k}
-          className={cn(
-            'rounded-[2px]',
-            config.kpiLayout === 'strip' ? 'h-1.5' : 'h-2.5',
-            idx === 0 && config.kpiLayout === 'hero-first'
-              ? 'bg-[#0A66FF]/55'
-              : 'bg-white/[0.14]'
-          )}
+          className={cn('rounded-[2px]', config.kpiLayout === 'strip' ? 'h-1.5' : 'h-2.5')}
+          style={{
+            backgroundColor:
+              idx === 0 && config.kpiLayout === 'hero-first'
+                ? theme.primary
+                : theme.isLight
+                  ? 'rgba(9,9,11,0.14)'
+                  : 'rgba(255,255,255,0.14)',
+          }}
         />
       ))}
     </div>
   );
 
   return (
-    <div className="flex aspect-video w-full flex-col gap-1 rounded-lg border border-white/[0.08] bg-[#08080A] p-1.5">
+    <div
+      className="flex aspect-video w-full flex-col gap-1 rounded-lg border p-1.5"
+      style={{
+        backgroundColor: theme.bg,
+        borderColor: theme.border,
+      }}
+    >
       {config.kpiPosition === 'top' && kpiStrip}
       <div
         className={cn(
@@ -109,10 +130,14 @@ function PresetWireframe({ config }: { config: TvConfig }) {
           <div
             key={s.id}
             className={cn(
-              'rounded-[3px] border border-white/[0.1] bg-[#0A66FF]/[0.14]',
+              'rounded-[3px] border',
               SPAN_CLASS[s.colSpan],
               twoRows ? ROW_SPAN_CLASS[s.rowSpan] : 'row-span-1'
             )}
+            style={{
+              backgroundColor: theme.isLight ? theme.surface : `${theme.primary}22`,
+              borderColor: theme.isLight ? 'rgba(9,9,11,0.12)' : `${theme.primary}55`,
+            }}
           />
         ))}
       </div>
@@ -138,15 +163,27 @@ export function TvBuilder({
   const [catFilter, setCatFilter] = useState<'all' | 'ao-vivo' | 'sla' | 'pipeline' | 'tendencia'>('all');
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Proteção contra sobrescrita por eventos Realtime (sync_state) enquanto o usuário edita
+  const lastServerJsonRef = useRef<string>(JSON.stringify(initialConfig));
+  const isDirty = useMemo(
+    () => JSON.stringify(cfg) !== lastServerJsonRef.current,
+    [cfg]
+  );
+  const isDirtyRef = useRef<boolean>(false);
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
 
   useEffect(() => {
-    setCfg(initialConfig);
+    const incomingJson = JSON.stringify(initialConfig);
+    if (incomingJson === lastServerJsonRef.current) return;
+    if (!isDirtyRef.current) {
+      lastServerJsonRef.current = incomingJson;
+      setCfg(initialConfig);
+    }
   }, [initialConfig]);
-
-  const isDirty = useMemo(
-    () => JSON.stringify(cfg) !== JSON.stringify(initialConfig),
-    [cfg, initialConfig]
-  );
 
   const kpiMetaMap = useMemo(
     () => Object.fromEntries(TV_KPI_CATALOG.map((k) => [k.id, k])),
@@ -155,6 +192,10 @@ export function TvBuilder({
   const panelMetaMap = useMemo(
     () => Object.fromEntries(TV_PANEL_CATALOG.map((p) => [p.id, p])),
     []
+  );
+  const activeTheme = useMemo(
+    () => TV_THEME_CATALOG.find((t) => t.id === cfg.themePreset) || TV_THEME_CATALOG[0],
+    [cfg.themePreset]
   );
 
   const currentSlots = activeSlide === 1 ? cfg.slide1Slots : cfg.slide2Slots;
@@ -165,10 +206,17 @@ export function TvBuilder({
     : -1;
 
   const updateSlideSlots = (slide: 1 | 2, updater: (prev: TvPanelSlot[]) => TvPanelSlot[]) => {
+    setSaveError(null);
     setCfg((prev) => {
       const key = slide === 1 ? 'slide1Slots' : 'slide2Slots';
       const next = updater(prev[key]);
-      return syncMirrorPanels({ ...prev, [key]: next });
+      const nextMode =
+        slide === 2
+          ? next.length === 0
+            ? 'single'
+            : 'carousel'
+          : prev.mode;
+      return syncMirrorPanels({ ...prev, mode: nextMode, [key]: next });
     });
   };
 
@@ -205,6 +253,20 @@ export function TvBuilder({
     if (selectedId === id) setSelectedId(null);
   };
 
+  const clearSlide2 = () => {
+    setSaveError(null);
+    setCfg((prev) =>
+      syncMirrorPanels({
+        ...prev,
+        mode: 'single',
+        slide2Slots: [],
+        slide2Panels: [],
+      })
+    );
+    setActiveSlide(1);
+    setSelectedId(cfg.slide1Slots[0]?.id ?? null);
+  };
+
   const moveSlot = (slide: 1 | 2, idx: number, dir: -1 | 1) => {
     updateSlideSlots(slide, (slots) => {
       const target = idx + dir;
@@ -230,6 +292,7 @@ export function TvBuilder({
 
   const moveSlotToOtherSlide = (fromSlide: 1 | 2, id: TvPanelId) => {
     const toSlide = fromSlide === 1 ? 2 : 1;
+    setSaveError(null);
     setCfg((prev) => {
       const fromKey = fromSlide === 1 ? 'slide1Slots' : 'slide2Slots';
       const toKey = toSlide === 1 ? 'slide1Slots' : 'slide2Slots';
@@ -237,15 +300,20 @@ export function TvBuilder({
       if (prev[toKey].some((s) => s.id === id) || prev[toKey].length >= 6) return prev;
       const item = prev[fromKey].find((s) => s.id === id);
       if (!item) return prev;
+      const nextFrom = prev[fromKey].filter((s) => s.id !== id);
+      const nextTo = [...prev[toKey], item];
+      const nextSlide2 = toSlide === 2 ? nextTo : nextFrom;
       return syncMirrorPanels({
         ...prev,
-        [fromKey]: prev[fromKey].filter((s) => s.id !== id),
-        [toKey]: [...prev[toKey], item],
+        mode: nextSlide2.length > 0 ? 'carousel' : 'single',
+        [fromKey]: nextFrom,
+        [toKey]: nextTo,
       });
     });
   };
 
   const toggleKpi = (id: TvKpiId) => {
+    setSaveError(null);
     setCfg((prev) => {
       const exists = prev.kpis.includes(id);
       return {
@@ -256,6 +324,7 @@ export function TvBuilder({
   };
 
   const moveKpi = (idx: number, dir: -1 | 1) => {
+    setSaveError(null);
     setCfg((prev) => {
       const next = [...prev.kpis];
       const target = idx + dir;
@@ -267,6 +336,7 @@ export function TvBuilder({
 
   const handleSave = async (configToSave: TvConfig = cfg) => {
     setSaving(true);
+    setSaveError(null);
     try {
       const clean = syncMirrorPanels(configToSave);
       const res = await fetch('/api/tv-config', {
@@ -274,19 +344,35 @@ export function TvBuilder({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ config: clean }),
       });
-      if (res.ok) {
-        const json = await res.json();
-        onSaved(json.config);
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.config) {
+        const savedCfg = json.config as TvConfig;
+        lastServerJsonRef.current = JSON.stringify(savedCfg);
+        setCfg(savedCfg);
+        onSaved(savedCfg);
         setSavedFlag(true);
         setTimeout(() => setSavedFlag(false), 3000);
+      } else {
+        setSaveError(json.error || `Falha ao salvar configuração (HTTP ${res.status})`);
       }
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Erro de rede ao salvar layout');
     } finally {
       setSaving(false);
     }
   };
 
+  const handleDiscard = () => {
+    setSaveError(null);
+    const serverCfg = JSON.parse(lastServerJsonRef.current) as TvConfig;
+    setCfg(serverCfg);
+    setActiveSlide(1);
+    setSelectedId(serverCfg.slide1Slots[0]?.id ?? null);
+  };
+
   const handleReset = () => {
     setCfg(DEFAULT_TV_CONFIG);
+    setActiveSlide(1);
     setSelectedId(DEFAULT_TV_CONFIG.slide1Slots[0]?.id ?? null);
     handleSave(DEFAULT_TV_CONFIG);
   };
@@ -301,22 +387,22 @@ export function TvBuilder({
   });
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 pb-20">
       {/* CABEÇALHO DO ESTÚDIO */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-xl font-semibold tracking-tight text-white">
               Estúdio Visual do Modo TV
             </h2>
             {isDirty && (
               <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
-                ALTERAÇÕES NÃO SALVAS
+                ALTERAÇÕES PENDENTES
               </span>
             )}
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Arraste os cards na prévia 16:9, redimensione em 12 colunas, ajuste formato/altura ou aplique um padrão pronto — a TV sincroniza ao vivo.
+            Arraste cards no canvas 12-colunas, escolha temas de cores, textura, fonte e salve para atualizar a TV ao vivo.
           </p>
         </div>
 
@@ -345,10 +431,8 @@ export function TvBuilder({
             disabled={saving}
             onClick={() => handleSave()}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white transition disabled:opacity-50',
-              isDirty
-                ? 'bg-[#0A66FF] ring-2 ring-[#0A66FF]/35 hover:brightness-110'
-                : 'bg-[#0A66FF] hover:brightness-110'
+              'inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50',
+              isDirty && 'ring-2 ring-[#0A66FF]/40'
             )}
           >
             {savedFlag ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
@@ -357,38 +441,52 @@ export function TvBuilder({
         </div>
       </div>
 
-      {/* GALERIA DE 7 PADRÕES PRONTOS COM MINIATURA ESQUEMÁTICA */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
+      {/* ERRO EXPLÍCITO DE SALVAMENTO (NUNCA SILENCIOSO) */}
+      {saveError && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{saveError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSaveError(null)}
+            className="rounded p-1 hover:bg-red-500/20"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* GALERIA DE 9 PADRÕES PRONTOS COM MINIATURA COLORIDA */}
+      <div className="min-w-0 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
             <Sparkles className="h-3.5 w-3.5 text-[#0A66FF]" />
-            Padrões Prontos de Layout ({TV_PRESETS.length})
+            Padrões Prontos de Layout &amp; Cores ({TV_PRESETS.length})
           </span>
           <span className="text-[11px] text-zinc-500">
-            Clique em qualquer padrão para carregar no estúdio e personalize livremente
+            Clique em qualquer padrão para carregar no estúdio e personalize como quiser
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {TV_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => {
+                setSaveError(null);
                 setCfg(preset.config);
                 setActiveSlide(1);
                 setSelectedId(preset.config.slide1Slots[0]?.id ?? null);
               }}
-              className="spotlight-card group flex flex-col gap-2 rounded-xl p-2.5 text-left transition hover:border-[#0A66FF]/45"
+              className="spotlight-card group flex min-w-0 flex-col gap-2 rounded-xl p-2.5 text-left transition hover:border-[#0A66FF]/45"
             >
               <PresetWireframe config={preset.config} />
               <div className="min-w-0">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="truncate text-xs font-semibold text-white">
-                    {preset.name}
-                  </span>
-                </div>
-                <span className="font-mono text-[10px] text-[#60A5FA]">{preset.tag}</span>
+                <div className="truncate text-xs font-semibold text-white">{preset.name}</div>
+                <div className="truncate font-mono text-[10px] text-[#60A5FA]">{preset.tag}</div>
               </div>
             </button>
           ))}
@@ -398,12 +496,10 @@ export function TvBuilder({
       {/* CANVAS INTERATIVO 16:9 (DRAG & DROP + REDIMENSIONAMENTO 12 COLUNAS) */}
       <SpotlightCard bezel className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-[#0A66FF]" />
-              <h3 className="text-sm font-semibold text-white">
-                Canvas Interativo 12-Colunas
-              </h3>
+              <h3 className="text-sm font-semibold text-white">Canvas Interativo 12-Colunas</h3>
             </div>
             <SegmentedControl
               layoutId="studio-slide-switch"
@@ -419,185 +515,264 @@ export function TvBuilder({
                 {
                   value: '2',
                   label:
-                    cfg.mode === 'single'
-                      ? 'Slide 02 (Off)'
+                    cfg.mode === 'single' || cfg.slide2Slots.length === 0
+                      ? 'Slide 02 (Desativado)'
                       : `Slide 02 (${cfg.slide2Slots.length})`,
                 },
               ]}
             />
+            {activeSlide === 2 && cfg.slide2Slots.length > 0 && (
+              <button
+                type="button"
+                onClick={clearSlide2}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-medium text-red-300 transition hover:bg-red-500/20"
+              >
+                <Trash2 className="h-3 w-3" />
+                Remover Slide 02 (Tela Única)
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-400">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-400">
             <span className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1">
               {totalCols} col · {needsTwoRows ? '2 linhas' : '1 linha'}
             </span>
-            <span className="hidden text-zinc-500 sm:inline">
-              Arraste os cards para mudar a posição · clique para editar tamanho/formato
+            <span className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 text-zinc-300">
+              {activeTheme.name}
             </span>
           </div>
         </div>
 
-        {/* Mockup 16:9 fiel à TV */}
-        <div className="rounded-2xl border border-white/[0.09] bg-[#08080A] p-4 shadow-inner">
-          {/* Mini Header */}
-          <div className="mb-3 flex items-center justify-between border-b border-white/[0.06] pb-2 font-mono text-[10px] text-zinc-500">
-            <span className="flex items-center gap-2">
-              <span className="font-sans font-semibold text-white">EntreGO</span>
-              <span>·</span>
-              <span>Cabeçalho: {cfg.headerStyle}</span>
-              <span>·</span>
-              <span>Superfície: {cfg.surfaceStyle}</span>
-            </span>
-            <span>LIVE STREAM · 00:00</span>
-          </div>
-
-          {/* KPI Strip Top Preview */}
-          {cfg.kpiPosition === 'top' && cfg.kpis.length > 0 && (
+        {/* Mockup 16:9 fiel à TV com scroll horizontal seguro em telas menores */}
+        <div className="overflow-x-auto pb-1">
+          <div
+            className="min-w-[600px] rounded-2xl border p-4 shadow-inner transition-colors"
+            style={{
+              backgroundColor: activeTheme.bg,
+              borderColor: activeTheme.border,
+            }}
+          >
+            {/* Mini Header */}
             <div
-              className="mb-3 grid gap-1.5"
+              className="mb-3 flex items-center justify-between border-b pb-2 font-mono text-[10px]"
               style={{
-                gridTemplateColumns:
-                  cfg.kpiLayout === 'hero-first' && cfg.kpis.length >= 2
-                    ? `1.55fr repeat(${cfg.kpis.length - 1}, 1fr)`
-                    : `repeat(${cfg.kpis.length}, minmax(0, 1fr))`,
+                borderColor: activeTheme.border,
+                color: activeTheme.muted,
               }}
             >
-              {cfg.kpis.map((k, idx) => (
-                <div
-                  key={k}
-                  className={cn(
-                    'rounded-lg border px-2.5 text-center font-mono text-[10px] text-zinc-300',
-                    cfg.kpiLayout === 'strip' ? 'py-1.5' : 'py-2.5',
-                    idx === 0 && cfg.kpiLayout === 'hero-first'
-                      ? 'border-[#0A66FF]/40 bg-[#0A66FF]/10 text-white'
-                      : 'border-white/[0.08] bg-[#111114]'
-                  )}
-                >
-                  {kpiMetaMap[k]?.shortLabel || k}
-                </div>
-              ))}
+              <span className="flex items-center gap-2">
+                <span className="font-sans font-semibold" style={{ color: activeTheme.text }}>
+                  EntreGO
+                </span>
+                <span>·</span>
+                <span>Tema: {activeTheme.name}</span>
+                <span>·</span>
+                <span>Fonte: {cfg.fontScale}</span>
+              </span>
+              <span>LIVE STREAM · 00:00</span>
             </div>
-          )}
 
-          {/* 12-Column Interactive Drag & Drop Grid */}
-          {currentSlots.length === 0 ? (
-            <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-white/[0.1] text-xs text-zinc-500">
-              Slide 0{activeSlide} vazio — adicione módulos na biblioteca abaixo.
-            </div>
-          ) : (
-            <div
-              className={cn(
-                'grid grid-cols-12 grid-flow-dense gap-2.5',
-                needsTwoRows ? 'auto-rows-[116px]' : 'auto-rows-[196px]'
-              )}
-            >
-              {currentSlots.map((slot, idx) => {
-                const meta = panelMetaMap[slot.id];
-                const isSelected = selectedSlot?.id === slot.id;
-                const isDragOver = dragOverId === slot.id && draggedId !== slot.id;
-                return (
+            {/* KPI Strip Top Preview */}
+            {cfg.kpiPosition === 'top' && cfg.kpis.length > 0 && (
+              <div
+                className="mb-3 grid gap-1.5"
+                style={{
+                  gridTemplateColumns:
+                    cfg.kpiLayout === 'hero-first' && cfg.kpis.length >= 2
+                      ? `1.55fr repeat(${cfg.kpis.length - 1}, 1fr)`
+                      : `repeat(${cfg.kpis.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {cfg.kpis.map((k, idx) => (
                   <div
-                    key={slot.id}
-                    draggable
-                    onDragStart={() => {
-                      setDraggedId(slot.id);
-                      setSelectedId(slot.id);
-                    }}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      if (dragOverId !== slot.id) setDragOverId(slot.id);
-                    }}
-                    onDragLeave={() => {
-                      if (dragOverId === slot.id) setDragOverId(null);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (draggedId) reorderByDrop(draggedId, slot.id);
-                      setDraggedId(null);
-                      setDragOverId(null);
-                    }}
-                    onDragEnd={() => {
-                      setDraggedId(null);
-                      setDragOverId(null);
-                    }}
-                    onClick={() => setSelectedId(slot.id)}
+                    key={k}
                     className={cn(
-                      'group relative flex cursor-grab flex-col justify-between overflow-hidden rounded-xl border p-3 transition active:cursor-grabbing',
-                      SPAN_CLASS[slot.colSpan],
-                      needsTwoRows ? ROW_SPAN_CLASS[slot.rowSpan] : 'row-span-1',
-                      isSelected
-                        ? 'border-[#0A66FF] bg-[#0A66FF]/[0.11] ring-2 ring-[#0A66FF]/25'
-                        : 'border-white/[0.1] bg-[#111116] hover:border-white/[0.22]',
-                      isDragOver && 'border-emerald-400 bg-emerald-500/10'
+                      'truncate rounded-lg border px-2 text-center font-mono text-[10px]',
+                      cfg.kpiLayout === 'strip' ? 'py-1.5' : 'py-2.5'
                     )}
+                    style={{
+                      backgroundColor:
+                        idx === 0 && cfg.kpiLayout === 'hero-first'
+                          ? `${activeTheme.primary}22`
+                          : activeTheme.surface,
+                      borderColor:
+                        idx === 0 && cfg.kpiLayout === 'hero-first'
+                          ? activeTheme.primary
+                          : activeTheme.border,
+                      color: activeTheme.text,
+                    }}
                   >
-                    {/* Accent line */}
-                    {slot.accent !== 'none' && (
-                      <div className={cn('absolute inset-x-0 top-0 h-[2px]', ACCENT_LINE[slot.accent])} />
-                    )}
+                    {kpiMetaMap[k]?.shortLabel || k}
+                  </div>
+                ))}
+              </div>
+            )}
 
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <GripVertical className="h-3.5 w-3.5 shrink-0 text-zinc-600 group-hover:text-zinc-300" />
-                        <span className="truncate text-xs font-semibold text-white">
-                          {meta?.label}
+            {/* 12-Column Interactive Drag & Drop Grid */}
+            {currentSlots.length === 0 ? (
+              <div
+                className="flex h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center text-xs"
+                style={{ borderColor: activeTheme.border, color: activeTheme.muted }}
+              >
+                <span>Slide 0{activeSlide} desativado (Modo Tela Única ativo).</span>
+                <span className="text-[11px] opacity-75">
+                  Adicione um módulo da biblioteca abaixo apenas se quiser reativar o carrossel de 2 slides.
+                </span>
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  'grid grid-cols-12 grid-flow-dense gap-2.5',
+                  needsTwoRows ? 'auto-rows-[116px]' : 'auto-rows-[190px]'
+                )}
+              >
+                {currentSlots.map((slot, idx) => {
+                  const meta = panelMetaMap[slot.id];
+                  const isSelected = selectedSlot?.id === slot.id;
+                  const isDragOver = dragOverId === slot.id && draggedId !== slot.id;
+                  return (
+                    <div
+                      key={slot.id}
+                      draggable
+                      onDragStart={() => {
+                        setDraggedId(slot.id);
+                        setSelectedId(slot.id);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverId !== slot.id) setDragOverId(slot.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverId === slot.id) setDragOverId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedId) reorderByDrop(draggedId, slot.id);
+                        setDraggedId(null);
+                        setDragOverId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedId(null);
+                        setDragOverId(null);
+                      }}
+                      onClick={() => setSelectedId(slot.id)}
+                      style={{
+                        backgroundColor: isSelected
+                          ? `${activeTheme.primary}20`
+                          : activeTheme.surface,
+                        borderColor: isDragOver
+                          ? '#10B981'
+                          : isSelected
+                            ? activeTheme.primary
+                            : activeTheme.border,
+                      }}
+                      className={cn(
+                        'group relative flex min-w-0 cursor-grab flex-col justify-between overflow-hidden rounded-xl border p-3 transition active:cursor-grabbing',
+                        SPAN_CLASS[slot.colSpan],
+                        needsTwoRows ? ROW_SPAN_CLASS[slot.rowSpan] : 'row-span-1',
+                        isSelected && 'ring-2 ring-[#0A66FF]/25'
+                      )}
+                    >
+                      {slot.accent !== 'none' && (
+                        <div className={cn('absolute inset-x-0 top-0 h-[2px]', ACCENT_LINE[slot.accent])} />
+                      )}
+
+                      <div className="flex min-w-0 items-start justify-between gap-1.5">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <GripVertical
+                            className="h-3.5 w-3.5 shrink-0 opacity-50 group-hover:opacity-100"
+                            style={{ color: activeTheme.muted }}
+                          />
+                          <span
+                            className="truncate text-xs font-semibold"
+                            style={{ color: activeTheme.text }}
+                          >
+                            {meta?.label}
+                          </span>
+                        </div>
+                        <span
+                          className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px]"
+                          style={{
+                            backgroundColor: activeTheme.surfaceAlt,
+                            color: activeTheme.muted,
+                          }}
+                        >
+                          #{idx + 1}
                         </span>
                       </div>
-                      <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-                        #{idx + 1}
-                      </span>
-                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] text-zinc-400">
-                      <span>
-                        {slot.colSpan}/12 col · {slot.rowSpan}× alt
-                      </span>
-                      <span className="rounded border border-white/[0.08] bg-black/30 px-1.5 py-0.5 text-[9px] uppercase text-zinc-300">
-                        {slot.variant}
-                      </span>
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px]"
+                        style={{ color: activeTheme.muted }}
+                      >
+                        <span className="truncate">
+                          {slot.colSpan}/12 · {slot.rowSpan}×
+                        </span>
+                        <span
+                          className="shrink-0 rounded border px-1.5 py-0.5 text-[9px] uppercase"
+                          style={{
+                            borderColor: activeTheme.border,
+                            color: activeTheme.text,
+                          }}
+                        >
+                          {slot.variant}
+                        </span>
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* KPI Strip Bottom Preview */}
+            {cfg.kpiPosition === 'bottom' && cfg.kpis.length > 0 && (
+              <div
+                className="mt-3 grid gap-1.5"
+                style={{ gridTemplateColumns: `repeat(${cfg.kpis.length}, minmax(0, 1fr))` }}
+              >
+                {cfg.kpis.map((k) => (
+                  <div
+                    key={k}
+                    className="truncate rounded-lg border px-2 py-1.5 text-center font-mono text-[10px]"
+                    style={{
+                      backgroundColor: activeTheme.surface,
+                      borderColor: activeTheme.border,
+                      color: activeTheme.text,
+                    }}
+                  >
+                    {kpiMetaMap[k]?.shortLabel || k}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
 
-          {/* KPI Strip Bottom Preview */}
-          {cfg.kpiPosition === 'bottom' && cfg.kpis.length > 0 && (
-            <div
-              className="mt-3 grid gap-1.5"
-              style={{ gridTemplateColumns: `repeat(${cfg.kpis.length}, minmax(0, 1fr))` }}
-            >
-              {cfg.kpis.map((k) => (
-                <div
-                  key={k}
-                  className="rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-center font-mono text-[10px] text-zinc-300"
-                >
-                  {kpiMetaMap[k]?.shortLabel || k}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Mini Ticker */}
-          {cfg.showBottomTicker && (
-            <div className="mt-3 rounded-lg border border-white/[0.06] bg-[#101014] px-3 py-1 font-mono text-[10px] text-zinc-500">
-              Ticker ao vivo · Líder · Praça destaque · D+0% · SLA ativo
-            </div>
-          )}
+            {/* Mini Ticker */}
+            {cfg.showBottomTicker && (
+              <div
+                className="mt-3 truncate rounded-lg border px-3 py-1 font-mono text-[10px]"
+                style={{
+                  backgroundColor: activeTheme.surface,
+                  borderColor: activeTheme.border,
+                  color: activeTheme.muted,
+                }}
+              >
+                Ticker ao vivo · Líder · Praça destaque · D+0% · SLA ativo
+              </div>
+            )}
+          </div>
         </div>
 
         {/* INSPETOR DO CARD SELECIONADO */}
         {selectedSlot && (
-          <div className="mt-4 rounded-xl border border-[#0A66FF]/25 bg-[#0C0C10] p-4">
+          <div className="mt-4 min-w-0 rounded-xl border border-[#0A66FF]/25 bg-[#0C0C10] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
-              <div className="flex items-center gap-2">
-                <Sliders className="h-3.5 w-3.5 text-[#0A66FF]" />
-                <span className="text-xs font-semibold text-white">
+              <div className="flex min-w-0 items-center gap-2">
+                <Sliders className="h-3.5 w-3.5 shrink-0 text-[#0A66FF]" />
+                <span className="truncate text-xs font-semibold text-white">
                   Editando: {panelMetaMap[selectedSlot.id]?.label}
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500">
-                  (Slide 0{activeSlide} · Posição #{selectedIndex + 1})
+                <span className="shrink-0 font-mono text-[11px] text-zinc-500">
+                  (Slide 0{activeSlide} · #{selectedIndex + 1})
                 </span>
               </div>
 
@@ -607,7 +782,6 @@ export function TvBuilder({
                   disabled={selectedIndex <= 0}
                   onClick={() => moveSlot(activeSlide, selectedIndex, -1)}
                   className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/[0.09] disabled:opacity-30"
-                  title="Mover antes"
                 >
                   <ArrowLeft className="h-3 w-3" /> Antes
                 </button>
@@ -616,7 +790,6 @@ export function TvBuilder({
                   disabled={selectedIndex < 0 || selectedIndex >= currentSlots.length - 1}
                   onClick={() => moveSlot(activeSlide, selectedIndex, 1)}
                   className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/[0.09] disabled:opacity-30"
-                  title="Mover depois"
                 >
                   Depois <ArrowRight className="h-3 w-3" />
                 </button>
@@ -638,13 +811,13 @@ export function TvBuilder({
               </div>
             </div>
 
-            <div className="mt-3.5 grid gap-4 lg:grid-cols-2">
+            <div className="mt-3.5 grid grid-cols-1 gap-4 lg:grid-cols-2">
               {/* Largura (colSpan) */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                   <Columns3 className="h-3 w-3" /> Largura na Grade (12 col)
                 </div>
-                <div className="grid grid-cols-6 gap-1">
+                <div className="grid grid-cols-3 gap-1 sm:grid-cols-6">
                   {TV_SPAN_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
@@ -664,7 +837,7 @@ export function TvBuilder({
               </div>
 
               {/* Altura (rowSpan) */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                   Altura do Card
                 </div>
@@ -682,7 +855,7 @@ export function TvBuilder({
               </div>
 
               {/* Formato / Densidade Interna */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                   Formato do Conteúdo
                 </div>
@@ -700,33 +873,29 @@ export function TvBuilder({
                 />
               </div>
 
-              {/* Linha de Ênfase Superior */}
-              <div className="space-y-1.5">
+              {/* 8 Cores de Linha Superior de Ênfase */}
+              <div className="min-w-0 space-y-1.5">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Linha Superior de Ênfase
+                  Linha Superior de Ênfase (8 cores)
                 </div>
                 <div className="grid grid-cols-4 gap-1">
-                  {(
-                    [
-                      { v: 'none', label: 'Neutra', dot: 'bg-zinc-600' },
-                      { v: 'brand', label: 'Azul', dot: 'bg-[#0A66FF]' },
-                      { v: 'emerald', label: 'Verde', dot: 'bg-emerald-500' },
-                      { v: 'amber', label: 'Âmbar', dot: 'bg-amber-400' },
-                    ] as const
-                  ).map((a) => (
+                  {TV_ACCENT_CATALOG.map((a) => (
                     <button
-                      key={a.v}
+                      key={a.id}
                       type="button"
-                      onClick={() => updateSlotProps(selectedSlot.id, { accent: a.v })}
+                      onClick={() => updateSlotProps(selectedSlot.id, { accent: a.id })}
                       className={cn(
-                        'inline-flex items-center justify-center gap-1 rounded-md border py-1.5 text-[11px] transition',
-                        selectedSlot.accent === a.v
+                        'inline-flex items-center justify-center gap-1.5 rounded-md border px-1.5 py-1.5 text-[11px] transition',
+                        selectedSlot.accent === a.id
                           ? 'border-white/30 bg-white/[0.1] font-medium text-white'
                           : 'border-white/[0.08] bg-[#121216] text-zinc-400 hover:text-white'
                       )}
                     >
-                      <span className={cn('h-1.5 w-1.5 rounded-full', a.dot)} />
-                      {a.label}
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: a.dotColor }}
+                      />
+                      <span className="truncate">{a.label}</span>
                     </button>
                   ))}
                 </div>
@@ -736,7 +905,7 @@ export function TvBuilder({
         )}
 
         {/* BIBLIOTECA PARA ADICIONAR AO SLIDE ATUAL */}
-        <div className="mt-5 border-t border-white/[0.07] pt-4">
+        <div className="mt-5 min-w-0 border-t border-white/[0.07] pt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
               Biblioteca de Módulos · Adicionar ao Slide 0{activeSlide} ({currentSlots.length}/6)
@@ -770,7 +939,7 @@ export function TvBuilder({
                   key={m.id}
                   type="button"
                   onClick={() => addPanelToSlide(activeSlide, m.id)}
-                  className="flex items-start justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0D0D11] p-3 text-left transition hover:border-[#0A66FF]/45 hover:bg-[#0A66FF]/[0.06]"
+                  className="flex min-w-0 items-start justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0D0D11] p-3 text-left transition hover:border-[#0A66FF]/45 hover:bg-[#0A66FF]/[0.06]"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
@@ -789,13 +958,70 @@ export function TvBuilder({
         </div>
       </SpotlightCard>
 
-      {/* APARÊNCIA GLOBAL, FORMATO DOS KPIs & ATMOSFERA */}
+      {/* PALETAS DE CORES & TEMAS DA TV (8 TEMAS EXECUTIVOS) */}
+      <SpotlightCard className="p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Palette className="h-4 w-4 text-[#0A66FF]" />
+            <div>
+              <h3 className="text-sm font-semibold text-white">Paletas de Cores &amp; Temas da TV</h3>
+              <p className="text-xs text-zinc-500">
+                Escolha entre 7 temas escuros de telemetria + 1 tema claro executivo para ambientes com muita luz.
+              </p>
+            </div>
+          </div>
+          <span className="font-mono text-xs text-zinc-400">{activeTheme.name}</span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {TV_THEME_CATALOG.map((t) => {
+            const active = cfg.themePreset === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setCfg((p) => ({ ...p, themePreset: t.id }))}
+                className={cn(
+                  'flex min-w-0 flex-col justify-between rounded-xl border p-3.5 text-left transition',
+                  active
+                    ? 'border-[#0A66FF] bg-[#0A66FF]/[0.08] ring-1 ring-[#0A66FF]/40'
+                    : 'border-white/[0.08] bg-[#0D0D11] hover:border-white/[0.18]'
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-semibold text-white">{t.name}</span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white/20"
+                      style={{ backgroundColor: t.bg }}
+                      title="Fundo"
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white/20"
+                      style={{ backgroundColor: t.primary }}
+                      title="Primária"
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white/20"
+                      style={{ backgroundColor: t.secondary }}
+                      title="Secundária"
+                    />
+                  </div>
+                </div>
+                <p className="mt-1.5 line-clamp-2 text-[11px] text-zinc-500">{t.description}</p>
+              </button>
+            );
+          })}
+        </div>
+      </SpotlightCard>
+
+      {/* APARÊNCIA GLOBAL, FORMATO DOS KPIs & ATMOSFERA (GRADE 3 COLUNAS SEM OVERFLOW) */}
       <SpotlightCard className="p-5">
         <h3 className="mb-4 text-sm font-semibold text-white">
-          Aparência Global, Estilo dos Cards &amp; Comportamento
+          Aparência Global, Tipografia &amp; Comportamento
         </h3>
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="min-w-0 space-y-2">
             <div className="text-xs text-zinc-400">Formato dos KPIs</div>
             <SegmentedControl
               layoutId="tv-kpi-layout"
@@ -810,7 +1036,7 @@ export function TvBuilder({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <div className="text-xs text-zinc-400">Posição dos KPIs</div>
             <SegmentedControl
               layoutId="tv-kpi-pos"
@@ -824,21 +1050,50 @@ export function TvBuilder({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <div className="text-xs text-zinc-400">Superfície dos Cards</div>
             <SegmentedControl
               layoutId="tv-surface"
               value={cfg.surfaceStyle}
               onChange={(surfaceStyle) => setCfg((p) => ({ ...p, surfaceStyle }))}
               options={[
-                { value: 'bezel', label: 'Double-Bezel' },
-                { value: 'glass', label: 'Translúcido' },
+                { value: 'bezel', label: 'Bezel' },
+                { value: 'glass', label: 'Vidro' },
                 { value: 'flat', label: 'Hairline' },
               ]}
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
+            <div className="text-xs text-zinc-400">Textura do Fundo</div>
+            <SegmentedControl
+              layoutId="tv-bg-pattern"
+              value={cfg.bgPattern}
+              onChange={(bgPattern) => setCfg((p) => ({ ...p, bgPattern }))}
+              options={[
+                { value: 'dots', label: 'Pontos' },
+                { value: 'grid', label: 'Grade' },
+                { value: 'glow', label: 'Brilho' },
+                { value: 'clean', label: 'Liso' },
+              ]}
+            />
+          </div>
+
+          <div className="min-w-0 space-y-2">
+            <div className="text-xs text-zinc-400">Tamanho da Fonte na TV</div>
+            <SegmentedControl
+              layoutId="tv-font-scale"
+              value={cfg.fontScale}
+              onChange={(fontScale) => setCfg((p) => ({ ...p, fontScale }))}
+              options={[
+                { value: 'normal', label: 'Padrão' },
+                { value: 'large', label: 'Grande' },
+                { value: 'xlarge', label: 'Extra (4K)' },
+              ]}
+            />
+          </div>
+
+          <div className="min-w-0 space-y-2">
             <div className="text-xs text-zinc-400">Cabeçalho da TV</div>
             <SegmentedControl
               layoutId="tv-header-style"
@@ -852,7 +1107,7 @@ export function TvBuilder({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <div className="text-xs text-zinc-400">Espaçamento / Densidade</div>
             <SegmentedControl
               layoutId="tv-density"
@@ -860,25 +1115,32 @@ export function TvBuilder({
               onChange={(density) => setCfg((p) => ({ ...p, density }))}
               options={[
                 { value: 'compact', label: 'Compacta' },
-                { value: 'balanced', label: 'Equilibrada' },
-                { value: 'spacious', label: 'Espaçosa' },
+                { value: 'balanced', label: 'Normal' },
+                { value: 'spacious', label: 'Ampla' },
               ]}
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <div className="text-xs text-zinc-400">Rotação de Slides</div>
             <div className="flex flex-wrap gap-2">
               <SegmentedControl
                 layoutId="tv-mode"
                 value={cfg.mode}
-                onChange={(mode) => setCfg((p) => ({ ...p, mode }))}
+                onChange={(mode) => {
+                  if (mode === 'single') {
+                    setCfg((p) => ({ ...p, mode: 'single' }));
+                  } else {
+                    setCfg((p) => ({ ...p, mode: 'carousel' }));
+                    if (cfg.slide2Slots.length === 0) setActiveSlide(2);
+                  }
+                }}
                 options={[
-                  { value: 'carousel', label: '2 Slides' },
                   { value: 'single', label: 'Tela Única' },
+                  { value: 'carousel', label: '2 Slides' },
                 ]}
               />
-              {cfg.mode === 'carousel' && (
+              {cfg.mode === 'carousel' && cfg.slide2Slots.length > 0 && (
                 <SegmentedControl
                   layoutId="tv-interval"
                   value={String(cfg.carouselIntervalSec) as '15' | '25' | '40' | '60'}
@@ -899,7 +1161,7 @@ export function TvBuilder({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <div className="text-xs text-zinc-400">Marca EntreGO no Fundo</div>
             <SegmentedControl
               layoutId="tv-ambient"
@@ -913,9 +1175,9 @@ export function TvBuilder({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 md:col-span-2 xl:col-span-3">
             <div className="text-xs text-zinc-400">Notificações &amp; Rodapé</div>
-            <div className="flex flex-col gap-1.5 pt-0.5 text-xs text-zinc-300">
+            <div className="flex flex-wrap gap-5 pt-0.5 text-xs text-zinc-300">
               <label className="inline-flex cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
@@ -923,7 +1185,7 @@ export function TvBuilder({
                   onChange={(e) => setCfg((p) => ({ ...p, celebrationVisual: e.target.checked }))}
                   className="h-3.5 w-3.5 accent-[#0A66FF]"
                 />
-                <span>Banner ao liberar</span>
+                <span>Banner discreto ao liberar</span>
               </label>
               <label className="inline-flex cursor-pointer items-center gap-2">
                 <input
@@ -941,7 +1203,7 @@ export function TvBuilder({
                   onChange={(e) => setCfg((p) => ({ ...p, showBottomTicker: e.target.checked }))}
                   className="h-3.5 w-3.5 accent-[#0A66FF]"
                 />
-                <span>Ticker ao vivo no rodapé</span>
+                <span>Ticker de telemetria no rodapé</span>
               </label>
             </div>
           </div>
@@ -950,7 +1212,7 @@ export function TvBuilder({
 
       {/* FAIXA DE KPIs (8 OPÇÕES, ATÉ 6 ATIVOS) */}
       <SpotlightCard className="p-5">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-white">Indicadores da Faixa de KPIs</h3>
             <p className="text-xs text-zinc-500">
@@ -960,7 +1222,7 @@ export function TvBuilder({
           <span className="font-mono text-xs text-zinc-400">{cfg.kpis.length} / 6 ativos</span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {TV_KPI_CATALOG.map((k) => {
             const idx = cfg.kpis.indexOf(k.id);
             const active = idx >= 0;
@@ -968,17 +1230,20 @@ export function TvBuilder({
               <div
                 key={k.id}
                 className={cn(
-                  'flex flex-col justify-between rounded-xl border p-3.5 transition',
+                  'flex min-w-0 flex-col justify-between rounded-xl border p-3.5 transition',
                   active
                     ? 'border-[#0A66FF]/40 bg-[#0A66FF]/[0.06]'
                     : 'border-white/[0.07] bg-[#0D0D10]'
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: k.accent }} />
-                      {k.label}
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: k.accent }}
+                      />
+                      <span className="truncate">{k.label}</span>
                     </div>
                     <p className="mt-1 text-[11px] text-zinc-500">{k.description}</p>
                   </div>
@@ -999,7 +1264,7 @@ export function TvBuilder({
                 {active && (
                   <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-2 text-[11px] text-zinc-400">
                     <span className="font-mono">
-                      Posição #{idx + 1}
+                      #{idx + 1}
                       {idx === 0 && cfg.kpiLayout === 'hero-first' ? ' · HERO' : ''}
                     </span>
                     <div className="flex items-center gap-1">
@@ -1029,6 +1294,38 @@ export function TvBuilder({
           })}
         </div>
       </SpotlightCard>
+
+      {/* BARRA FLUTUANTE DE SALVAMENTO SEMPRE VISÍVEL QUANDO HÁ ALTERAÇÕES */}
+      {isDirty && (
+        <div className="fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-[#0A66FF]/40 bg-[#111116]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
+          <div className="min-w-0">
+            <div className="truncate text-xs font-semibold text-white">
+              Alterações pendentes no layout da TV
+            </div>
+            <div className="truncate text-[11px] text-zinc-400">
+              Salve para enviar em tempo real para todas as TVs abertas
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDiscard}
+              className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+            >
+              Descartar
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSave()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3.5 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saving ? 'Salvando…' : 'Aplicar na TV'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

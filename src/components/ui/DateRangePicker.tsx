@@ -55,9 +55,9 @@ export function DateRangePicker({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex max-w-full flex-wrap items-center gap-2">
       {/* Seletor De -> Até com setas de navegação */}
-      <div className="inline-flex flex-wrap items-center rounded-lg border border-white/[0.08] bg-[#111114] p-0.5">
+      <div className="inline-flex max-w-full flex-wrap items-center rounded-lg border border-white/[0.08] bg-[#111114] p-0.5">
         <button
           type="button"
           onClick={() => shiftWindow(-1)}
@@ -67,15 +67,15 @@ export function DateRangePicker({
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
 
-        <div className="flex items-center gap-1.5 px-2 py-0.5">
-          <Calendar className="h-3.5 w-3.5 text-zinc-500" />
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-2 py-0.5">
+          <Calendar className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
           <input
             type="date"
             value={startDate}
             max={todayIso}
             onChange={(e) => handleStartChange(e.target.value)}
             aria-label="Data inicial"
-            className="bg-transparent font-mono text-xs text-white focus:outline-none"
+            className="min-w-0 bg-transparent font-mono text-xs text-white focus:outline-none"
           />
           <span className="font-mono text-[11px] text-zinc-600">→</span>
           <input
@@ -84,7 +84,7 @@ export function DateRangePicker({
             max={todayIso}
             onChange={(e) => handleEndChange(e.target.value)}
             aria-label="Data final"
-            className="bg-transparent font-mono text-xs text-white focus:outline-none"
+            className="min-w-0 bg-transparent font-mono text-xs text-white focus:outline-none"
           />
         </div>
 
@@ -105,7 +105,7 @@ export function DateRangePicker({
       </span>
 
       {/* Presets de 1 clique */}
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#111114]/80 p-0.5">
+      <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#111114]/80 p-0.5">
         {presets.map((p) => {
           const active = startDate === p.start && endDate === p.end;
           return (

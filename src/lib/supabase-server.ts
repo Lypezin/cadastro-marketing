@@ -58,18 +58,28 @@ export async function rpcTryAcquireSyncLock(minCooldownSec = 120, force = false)
   return data as { acquired: boolean; reason?: string };
 }
 
-export async function rpcUpsertLeadsInBatches(leads: PipelineLead[], batchSize = 500) {
+export async function rpcUpsertLeadsInBatches(leads: PipelineLead[], batchSize = 800) {
   const sb = getServerSupabase();
   const secret = getInternalSecret();
-  let total = 0;
+  const batches: PipelineLead[][] = [];
   for (let i = 0; i < leads.length; i += batchSize) {
-    const batch = leads.slice(i, i + batchSize);
-    const { data, error } = await sb.rpc('rpc_upsert_leads_batch', {
-      p_secret: secret,
-      p_leads: batch,
-    });
-    if (error) throw new Error(`rpc_upsert_leads_batch (lote ${i}): ${error.message}`);
-    total += Number(data || 0);
+    batches.push(leads.slice(i, i + batchSize));
+  }
+  let total = 0;
+  // Executa 2 lotes em paralelo para reduzir pela metade o tempo de gravação no Supabase
+  for (let i = 0; i < batches.length; i += 2) {
+    const pair = batches.slice(i, i + 2);
+    const results = await Promise.all(
+      pair.map(async (batch, idx) => {
+        const { data, error } = await sb.rpc('rpc_upsert_leads_batch', {
+          p_secret: secret,
+          p_leads: batch,
+        });
+        if (error) throw new Error(`rpc_upsert_leads_batch (lote ${i + idx}): ${error.message}`);
+        return Number(data || 0);
+      })
+    );
+    for (const n of results) total += n;
   }
   return total;
 }
@@ -94,6 +104,25 @@ export async function rpcFinalizeSync(
   });
   if (error) throw new Error(`rpc_finalize_sync: ${error.message}`);
   return data as { ok: boolean; deleted: number; version: number };
+}
+
+export async function rpcFinalizeIncrementalSync(
+  stages: PipelineStage[],
+  stats: {
+    summary: string;
+    total_businesses: number;
+    duration_ms: number;
+    rate_limit_remaining: number | null;
+  }
+) {
+  const sb = getServerSupabase();
+  const { data, error } = await sb.rpc('rpc_finalize_incremental_sync', {
+    p_secret: getInternalSecret(),
+    p_stages: stages,
+    p_stats: stats,
+  });
+  if (error) throw new Error(`rpc_finalize_incremental_sync: ${error.message}`);
+  return data as { ok: boolean; total_leads: number; version: number };
 }
 
 export async function rpcFailSync(errorMsg: string) {

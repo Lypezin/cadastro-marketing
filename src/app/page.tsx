@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -111,14 +111,14 @@ function PrecisionTable({
 }) {
   return (
     <SpotlightCard className="p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-sm font-semibold tracking-tight text-white">{title}</h3>
-        <span className="font-mono text-[11px] text-zinc-500">
+      <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h3 className="truncate text-sm font-semibold tracking-tight text-white">{title}</h3>
+        <span className="shrink-0 font-mono text-[11px] text-zinc-500">
           {onRowClick ? 'clique p/ inspecionar · ' : ''}
           {totais.taxaLib}% conv.
         </span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="max-w-full overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-white/[0.07] font-mono text-[11px] uppercase tracking-wider text-zinc-500">
@@ -360,6 +360,43 @@ export default function DashboardPage() {
     };
   }, [loadData]);
 
+  // Auto-sync incremental silencioso (~2s) ao abrir o painel e a cada 3 min se a base estiver >3 min
+  const autoSyncingRef = useRef(false);
+  const lastSyncAtIso = data?.syncState?.last_full_sync_at || null;
+  const syncInProgress = Boolean(data?.syncState?.in_progress);
+
+  useEffect(() => {
+    if (!data) return;
+    const maybeAutoSync = async () => {
+      if (document.hidden || autoSyncingRef.current || syncing || syncInProgress) return;
+      const ageMs = lastSyncAtIso ? Date.now() - new Date(lastSyncAtIso).getTime() : Infinity;
+      if (ageMs <= 180_000) return;
+      autoSyncingRef.current = true;
+      try {
+        const res = await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ force: false, cooldownSec: 120, mode: 'incremental' }),
+        });
+        const json = await res.json().catch(() => null);
+        if (json?.ok && !json?.skipped) {
+          await loadData();
+        }
+      } catch {
+        // silencioso em background
+      } finally {
+        autoSyncingRef.current = false;
+      }
+    };
+
+    const bootTimer = setTimeout(maybeAutoSync, 1500);
+    const intervalId = setInterval(maybeAutoSync, 180_000);
+    return () => {
+      clearTimeout(bootTimer);
+      clearInterval(intervalId);
+    };
+  }, [data, lastSyncAtIso, loadData, syncInProgress, syncing]);
+
   const activeStart = rangeStart || data?.hoje || '';
   const activeEnd = rangeEnd || data?.hoje || '';
   const activeMonth = selectedMonth || (data?.hoje ? data.hoje.slice(0, 7) : '');
@@ -543,14 +580,16 @@ export default function DashboardPage() {
       const res = await fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ force: true }),
+        body: JSON.stringify({ force: true, mode: 'incremental' }),
       });
       const json = await res.json();
       if (json.ok) {
         flash(
           json.skipped
             ? `Sincronização já em andamento (${json.reason}).`
-            : `Atualizado: ${json.totalLeads} leads em ${(json.durationMs / 1000).toFixed(1)}s`
+            : json.mode === 'incremental'
+              ? `Atualizado: ${json.updatedLeads ?? 0} recentes em ${(json.durationMs / 1000).toFixed(1)}s · ${json.totalLeads} leads`
+              : `Atualizado: ${json.totalLeads} leads em ${(json.durationMs / 1000).toFixed(1)}s`
         );
         await loadData();
       } else {
@@ -710,7 +749,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#09090B]">
+    <div className="relative flex min-h-screen overflow-x-clip bg-[#09090B]">
       <BrandAmbientBackground variant="admin" />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />
@@ -831,13 +870,13 @@ export default function DashboardPage() {
       </aside>
 
       {/* ================= CONTEÚDO PRINCIPAL ================= */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Barra Superior Executiva (Desktop) */}
-        <div className="sticky top-0 z-20 hidden items-center justify-between border-b border-white/[0.06] bg-[#09090B]/82 px-8 py-2.5 backdrop-blur-md lg:flex">
-          <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-500">
-            <span className="text-zinc-400">EntreGO</span>
-            <span>/</span>
-            <span className="text-white">
+        <div className="sticky top-0 z-20 hidden min-w-0 items-center justify-between gap-3 border-b border-white/[0.06] bg-[#09090B]/82 px-6 py-2.5 backdrop-blur-md lg:flex xl:px-8">
+          <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-zinc-500">
+            <span className="shrink-0 text-zinc-400">EntreGO</span>
+            <span className="shrink-0">/</span>
+            <span className="truncate text-white">
               {tab === 'geral'
                 ? 'Visão Geral'
                 : tab === 'performance'
@@ -854,7 +893,7 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             {slaRadar && slaRadar.critico > 0 && (
               <button
                 type="button"
@@ -944,7 +983,7 @@ export default function DashboardPage() {
           )}
         </AnimatePresence>
 
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 lg:px-8">
+        <main className="mx-auto w-full min-w-0 max-w-[1360px] flex-1 overflow-x-clip px-4 py-6 sm:px-5 lg:px-6 xl:px-8">
           <AnimatePresence mode="wait">
             {/* ================= ABA VISÃO GERAL ================= */}
             {tab === 'geral' && (
@@ -1722,21 +1761,21 @@ export default function DashboardPage() {
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
                 <SpotlightCard className="p-5">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="relative">
+                  <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <div className="relative w-full sm:w-60">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
                         <input
                           value={search}
                           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                           placeholder="Buscar nome, telefone, código…"
-                          className="w-60 rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-zinc-600 focus:border-[#0A66FF] focus:outline-none"
+                          className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-zinc-600 focus:border-[#0A66FF] focus:outline-none"
                         />
                       </div>
                       <select
                         value={filterEtapa}
                         onChange={(e) => { setFilterEtapa(e.target.value); setPage(1); }}
-                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                        className="max-w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                       >
                         <option value="">Todas etapas</option>
                         {data.stages.map((s) => (
@@ -1746,7 +1785,7 @@ export default function DashboardPage() {
                       <select
                         value={filterRegiao}
                         onChange={(e) => { setFilterRegiao(e.target.value); setPage(1); }}
-                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                        className="max-w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                       >
                         <option value="">Todas regiões</option>
                         {uniqueRegioes.map((r) => (
@@ -1756,7 +1795,7 @@ export default function DashboardPage() {
                       <select
                         value={filterAtendente}
                         onChange={(e) => { setFilterAtendente(e.target.value); setPage(1); }}
-                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                        className="max-w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                       >
                         <option value="">Todos atendentes</option>
                         {uniqueAtendentes.map((a) => (
@@ -1766,7 +1805,7 @@ export default function DashboardPage() {
                       <select
                         value={filterIfood}
                         onChange={(e) => { setFilterIfood(e.target.value); setPage(1); }}
-                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                        className="max-w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
                       >
                         <option value="">Situação iFood</option>
                         {CATEGORIAS_IFOOD.map((c) => (
