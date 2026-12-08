@@ -34,13 +34,18 @@ import {
   TV_SECONDARY_SWATCHES,
   TV_SPAN_OPTIONS,
   TV_THEME_CATALOG,
+  defaultKpiSlot,
   type TvBgIntensity,
   type TvBgMotion,
   type TvBgPattern,
   type TvBorderStyle,
   type TvCardRadius,
   type TvConfig,
+  type TvKpiColorMode,
   type TvKpiId,
+  type TvKpiSize,
+  type TvKpiSlot,
+  type TvKpiStyle,
   type TvLayoutPreset,
   type TvPanelAccent,
   type TvPanelId,
@@ -79,12 +84,44 @@ function hexToRgba(hex: string, alpha: number): string {
 
 function syncMirrorPanels(cfg: TvConfig): TvConfig {
   const nextMode = cfg.slide2Slots.length === 0 ? 'single' : cfg.mode;
+  const kpiSlots =
+    Array.isArray(cfg.kpiSlots) && cfg.kpiSlots.length === cfg.kpis.length
+      ? cfg.kpiSlots
+      : cfg.kpis.map((id) => cfg.kpiSlots?.find((s) => s.id === id) || defaultKpiSlot(id));
   return {
     ...cfg,
     mode: nextMode,
+    kpiSlots,
+    kpis: kpiSlots.map((s) => s.id),
     slide1Panels: cfg.slide1Slots.map((s) => s.id),
     slide2Panels: cfg.slide2Slots.map((s) => s.id),
   };
+}
+
+function kpiGridColumns(kpiSlots: TvKpiSlot[], kpiLayout: TvConfig['kpiLayout']): string {
+  const hasCustomSize = kpiSlots.some((s) => s.size !== 'sm');
+  if (hasCustomSize) {
+    return kpiSlots
+      .map((s) => (s.size === 'lg' ? '1.8fr' : s.size === 'md' ? '1.35fr' : '1fr'))
+      .join(' ');
+  }
+  if (kpiLayout === 'hero-first' && kpiSlots.length >= 2) {
+    return `1.55fr repeat(${kpiSlots.length - 1}, 1fr)`;
+  }
+  return `repeat(${kpiSlots.length}, minmax(0, 1fr))`;
+}
+
+function resolveKpiPreviewColor(
+  slot: TvKpiSlot,
+  defaultAccent: string,
+  primaryColor: string,
+  secondaryColor: string
+): string {
+  if (slot.colorMode === 'primary') return primaryColor;
+  if (slot.colorMode === 'secondary') return secondaryColor;
+  if (slot.colorMode === 'amber') return '#F59E0B';
+  if (slot.colorMode === 'neutral') return '#94A3B8';
+  return defaultAccent;
 }
 
 function broadcastTvConfig(savedCfg: TvConfig) {
@@ -468,8 +505,11 @@ export function TvBuilder({
   const [selectedId, setSelectedId] = useState<TvPanelId | null>(
     initialConfig.slide1Slots[0]?.id ?? null
   );
+  const [selectedKpiId, setSelectedKpiId] = useState<TvKpiId | null>(null);
   const [draggedId, setDraggedId] = useState<TvPanelId | null>(null);
   const [dragOverId, setDragOverId] = useState<TvPanelId | null>(null);
+  const [draggedKpiId, setDraggedKpiId] = useState<TvKpiId | null>(null);
+  const [dragOverKpiId, setDragOverKpiId] = useState<TvKpiId | null>(null);
   const [catFilter, setCatFilter] = useState<'all' | 'ao-vivo' | 'sla' | 'pipeline' | 'tendencia'>('all');
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
@@ -526,10 +566,24 @@ export function TvBuilder({
   );
 
   const currentSlots = activeSlide === 1 ? cfg.slide1Slots : cfg.slide2Slots;
-  const selectedSlot =
-    currentSlots.find((s) => s.id === selectedId) || currentSlots[0] || null;
+  const selectedSlot = selectedKpiId
+    ? null
+    : currentSlots.find((s) => s.id === selectedId) || currentSlots[0] || null;
   const selectedIndex = selectedSlot
     ? currentSlots.findIndex((s) => s.id === selectedSlot.id)
+    : -1;
+  const kpiSlots = useMemo(
+    () =>
+      cfg.kpiSlots && cfg.kpiSlots.length === cfg.kpis.length
+        ? cfg.kpiSlots
+        : cfg.kpis.map((id) => cfg.kpiSlots?.find((s) => s.id === id) || defaultKpiSlot(id)),
+    [cfg.kpiSlots, cfg.kpis]
+  );
+  const selectedKpiSlot = selectedKpiId
+    ? kpiSlots.find((k) => k.id === selectedKpiId) || null
+    : null;
+  const selectedKpiIndex = selectedKpiSlot
+    ? kpiSlots.findIndex((k) => k.id === selectedKpiSlot.id)
     : -1;
 
   const handleSave = useCallback(
@@ -711,22 +765,63 @@ export function TvBuilder({
   const toggleKpi = (id: TvKpiId) => {
     setSaveError(null);
     setCfg((prev) => {
-      const exists = prev.kpis.includes(id);
-      return {
+      const current = prev.kpiSlots?.length ? prev.kpiSlots : prev.kpis.map(defaultKpiSlot);
+      const exists = current.some((k) => k.id === id);
+      const nextSlots = exists
+        ? current.filter((k) => k.id !== id)
+        : [...current, defaultKpiSlot(id)].slice(0, 6);
+      return syncMirrorPanels({
         ...prev,
-        kpis: exists ? prev.kpis.filter((k) => k !== id) : [...prev.kpis, id].slice(0, 6),
-      };
+        kpiSlots: nextSlots,
+        kpis: nextSlots.map((k) => k.id),
+      });
     });
+    if (selectedKpiId === id) setSelectedKpiId(null);
   };
 
   const moveKpi = (idx: number, dir: -1 | 1) => {
     setSaveError(null);
     setCfg((prev) => {
-      const next = [...prev.kpis];
+      const current = prev.kpiSlots?.length ? [...prev.kpiSlots] : prev.kpis.map(defaultKpiSlot);
       const target = idx + dir;
-      if (target < 0 || target >= next.length) return prev;
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return { ...prev, kpis: next };
+      if (target < 0 || target >= current.length) return prev;
+      [current[idx], current[target]] = [current[target], current[idx]];
+      return syncMirrorPanels({
+        ...prev,
+        kpiSlots: current,
+        kpis: current.map((k) => k.id),
+      });
+    });
+  };
+
+  const reorderKpiByDrop = (fromId: TvKpiId, toId: TvKpiId) => {
+    if (fromId === toId) return;
+    setSaveError(null);
+    setCfg((prev) => {
+      const current = prev.kpiSlots?.length ? [...prev.kpiSlots] : prev.kpis.map(defaultKpiSlot);
+      const fromIdx = current.findIndex((k) => k.id === fromId);
+      const toIdx = current.findIndex((k) => k.id === toId);
+      if (fromIdx < 0 || toIdx < 0) return prev;
+      const [moved] = current.splice(fromIdx, 1);
+      current.splice(toIdx, 0, moved);
+      return syncMirrorPanels({
+        ...prev,
+        kpiSlots: current,
+        kpis: current.map((k) => k.id),
+      });
+    });
+  };
+
+  const updateKpiSlotProps = (id: TvKpiId, patch: Partial<TvKpiSlot>) => {
+    setSaveError(null);
+    setCfg((prev) => {
+      const current = prev.kpiSlots?.length ? prev.kpiSlots : prev.kpis.map(defaultKpiSlot);
+      const nextSlots = current.map((k) => (k.id === id ? { ...k, ...patch } : k));
+      return syncMirrorPanels({
+        ...prev,
+        kpiSlots: nextSlots,
+        kpis: nextSlots.map((k) => k.id),
+      });
     });
   };
 
@@ -1283,7 +1378,8 @@ export function TvBuilder({
                   options={[
                     { value: 'normal', label: 'Padrão' },
                     { value: 'large', label: 'Grande' },
-                    { value: 'xlarge', label: 'Extra (4K)' },
+                    { value: 'xlarge', label: 'Extra' },
+                    { value: 'tv40', label: 'TV ≤40″' },
                   ]}
                 />
               </div>
@@ -1486,31 +1582,46 @@ export function TvBuilder({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {TV_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => {
-                setSaveError(null);
-                setCfg((prev) => syncMirrorPanels({ ...prev, ...preset.layout }));
-                setActiveSlide(1);
-                setSelectedId(preset.layout.slide1Slots[0]?.id ?? null);
-              }}
-              className="spotlight-card group flex min-w-0 flex-col gap-2 rounded-xl p-2.5 text-left transition hover:border-white/[0.2]"
-              title={preset.description}
-            >
-              <PresetWireframe
-                layout={preset.layout}
-                theme={activeTheme}
-                primaryColor={cfg.primaryColor}
-              />
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-white">{preset.name}</div>
-                <div className="truncate font-mono text-[10px] text-zinc-400">{preset.tag}</div>
-              </div>
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+          {TV_PRESETS.map((preset) => {
+            const isRoom40 = preset.id === 'tv-40-sala';
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setSaveError(null);
+                  setCfg((prev) =>
+                    syncMirrorPanels({
+                      ...prev,
+                      ...preset.layout,
+                      fontScale: preset.layout.fontScale ?? prev.fontScale,
+                      kpiSlots:
+                        preset.layout.kpiSlots ?? preset.layout.kpis.map((id) => defaultKpiSlot(id)),
+                    })
+                  );
+                  setActiveSlide(1);
+                  setSelectedKpiId(null);
+                  setSelectedId(preset.layout.slide1Slots[0]?.id ?? null);
+                }}
+                className={cn(
+                  'spotlight-card group flex min-w-0 flex-col gap-2 rounded-xl p-2.5 text-left transition hover:border-white/[0.2]',
+                  isRoom40 && 'border-[#0A66FF]/45 bg-[#0A66FF]/[0.06]'
+                )}
+                title={preset.description}
+              >
+                <PresetWireframe
+                  layout={preset.layout}
+                  theme={activeTheme}
+                  primaryColor={cfg.primaryColor}
+                />
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold text-white">{preset.name}</div>
+                  <div className="truncate font-mono text-[10px] text-zinc-400">{preset.tag}</div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -1609,40 +1720,100 @@ export function TvBuilder({
               </span>
             </div>
 
-            {/* KPI Strip Top Preview */}
-            {cfg.kpiPosition === 'top' && cfg.kpis.length > 0 && (
+            {/* KPI Strip Top Preview (Clicável + Drag & Drop para personalizar cada card!) */}
+            {cfg.kpiPosition === 'top' && kpiSlots.length > 0 && (
               <div
                 className="mb-3 grid gap-1.5"
-                style={{
-                  gridTemplateColumns:
-                    cfg.kpiLayout === 'hero-first' && cfg.kpis.length >= 2
-                      ? `1.55fr repeat(${cfg.kpis.length - 1}, 1fr)`
-                      : `repeat(${cfg.kpis.length}, minmax(0, 1fr))`,
-                }}
+                style={{ gridTemplateColumns: kpiGridColumns(kpiSlots, cfg.kpiLayout) }}
               >
-                {cfg.kpis.map((k, idx) => (
-                  <div
-                    key={k}
-                    className={cn(
-                      'truncate border px-2 text-center font-mono text-[10px]',
-                      cfg.kpiLayout === 'strip' ? 'py-1.5' : 'py-2.5'
-                    )}
-                    style={{
-                      borderRadius: `${Math.max(4, canvasRadius - 2)}px`,
-                      backgroundColor:
-                        idx === 0 && cfg.kpiLayout === 'hero-first'
-                          ? hexToRgba(cfg.primaryColor, 0.16)
-                          : activeTheme.surface,
-                      borderColor:
-                        idx === 0 && cfg.kpiLayout === 'hero-first'
-                          ? cfg.primaryColor
-                          : canvasBorder,
-                      color: activeTheme.text,
-                    }}
-                  >
-                    {kpiMetaMap[k]?.shortLabel || k}
-                  </div>
-                ))}
+                {kpiSlots.map((ks, idx) => {
+                  const meta = kpiMetaMap[ks.id];
+                  const isSel = selectedKpiId === ks.id;
+                  const isDragOver = dragOverKpiId === ks.id && draggedKpiId !== ks.id;
+                  const kCol = resolveKpiPreviewColor(
+                    ks,
+                    meta?.accent || cfg.primaryColor,
+                    cfg.primaryColor,
+                    cfg.secondaryColor
+                  );
+                  const isHighlight =
+                    ks.style === 'highlight' || (idx === 0 && cfg.kpiLayout === 'hero-first');
+                  const showTopBar = cfg.cardTopAccent && ks.accent !== 'none';
+                  return (
+                    <div
+                      key={ks.id}
+                      draggable
+                      onDragStart={() => {
+                        setDraggedKpiId(ks.id);
+                        setSelectedKpiId(ks.id);
+                        setSelectedId(null);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverKpiId !== ks.id) setDragOverKpiId(ks.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverKpiId === ks.id) setDragOverKpiId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedKpiId) reorderKpiByDrop(draggedKpiId, ks.id);
+                        setDraggedKpiId(null);
+                        setDragOverKpiId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedKpiId(null);
+                        setDragOverKpiId(null);
+                      }}
+                      onClick={() => {
+                        setSelectedKpiId(ks.id);
+                        setSelectedId(null);
+                      }}
+                      title="Clique para personalizar este card de KPI ou arraste para reordenar"
+                      className={cn(
+                        'relative cursor-grab overflow-hidden border px-2 text-center font-mono text-[10px] transition active:cursor-grabbing',
+                        cfg.kpiLayout === 'strip' || ks.style === 'compact' ? 'py-1.5' : 'py-2.5'
+                      )}
+                      style={{
+                        borderRadius: `${Math.max(4, canvasRadius - 2)}px`,
+                        backgroundColor: isSel
+                          ? hexToRgba(kCol, activeTheme.isLight ? 0.14 : 0.2)
+                          : isHighlight
+                            ? hexToRgba(kCol, activeTheme.isLight ? 0.09 : 0.13)
+                            : activeTheme.surface,
+                        borderColor: isDragOver
+                          ? cfg.secondaryColor
+                          : isSel
+                            ? kCol
+                            : isHighlight
+                              ? hexToRgba(kCol, 0.55)
+                              : canvasBorder,
+                        color: activeTheme.text,
+                      }}
+                    >
+                      {showTopBar && (
+                        <div
+                          className="absolute inset-x-0 top-0 h-[2px]"
+                          style={{ backgroundColor: kCol }}
+                        />
+                      )}
+                      <div className="flex items-center justify-center gap-1 truncate">
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: kCol }}
+                        />
+                        <span className="truncate font-semibold">
+                          {ks.customLabel || meta?.shortLabel || ks.id}
+                        </span>
+                      </div>
+                      {ks.size !== 'sm' && (
+                        <div className="mt-0.5 text-[8.5px] opacity-65">
+                          {ks.size === 'lg' ? '1.8×' : '1.4×'}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1694,7 +1865,10 @@ export function TvBuilder({
                         setDraggedId(null);
                         setDragOverId(null);
                       }}
-                      onClick={() => setSelectedId(slot.id)}
+                      onClick={() => {
+                        setSelectedKpiId(null);
+                        setSelectedId(slot.id);
+                      }}
                       style={{
                         borderRadius: `${canvasRadius}px`,
                         backgroundColor: isSelected
@@ -1766,40 +1940,95 @@ export function TvBuilder({
               </div>
             )}
 
-            {/* KPI Strip Bottom Preview */}
-            {cfg.kpiPosition === 'bottom' && cfg.kpis.length > 0 && (
+            {/* KPI Strip Bottom Preview (Clicável + Drag & Drop) */}
+            {cfg.kpiPosition === 'bottom' && kpiSlots.length > 0 && (
               <div
                 className="mt-3 grid gap-1.5"
-                style={{
-                  gridTemplateColumns:
-                    cfg.kpiLayout === 'hero-first' && cfg.kpis.length >= 2
-                      ? `1.55fr repeat(${cfg.kpis.length - 1}, 1fr)`
-                      : `repeat(${cfg.kpis.length}, minmax(0, 1fr))`,
-                }}
+                style={{ gridTemplateColumns: kpiGridColumns(kpiSlots, cfg.kpiLayout) }}
               >
-                {cfg.kpis.map((k, idx) => (
-                  <div
-                    key={k}
-                    className={cn(
-                      'truncate border px-2 text-center font-mono text-[10px]',
-                      cfg.kpiLayout === 'strip' ? 'py-1.5' : 'py-2.5'
-                    )}
-                    style={{
-                      borderRadius: `${Math.max(4, canvasRadius - 2)}px`,
-                      backgroundColor:
-                        idx === 0 && cfg.kpiLayout === 'hero-first'
-                          ? hexToRgba(cfg.primaryColor, 0.16)
-                          : activeTheme.surface,
-                      borderColor:
-                        idx === 0 && cfg.kpiLayout === 'hero-first'
-                          ? cfg.primaryColor
-                          : canvasBorder,
-                      color: activeTheme.text,
-                    }}
-                  >
-                    {kpiMetaMap[k]?.shortLabel || k}
-                  </div>
-                ))}
+                {kpiSlots.map((ks, idx) => {
+                  const meta = kpiMetaMap[ks.id];
+                  const isSel = selectedKpiId === ks.id;
+                  const isDragOver = dragOverKpiId === ks.id && draggedKpiId !== ks.id;
+                  const kCol = resolveKpiPreviewColor(
+                    ks,
+                    meta?.accent || cfg.primaryColor,
+                    cfg.primaryColor,
+                    cfg.secondaryColor
+                  );
+                  const isHighlight =
+                    ks.style === 'highlight' || (idx === 0 && cfg.kpiLayout === 'hero-first');
+                  const showTopBar = cfg.cardTopAccent && ks.accent !== 'none';
+                  return (
+                    <div
+                      key={ks.id}
+                      draggable
+                      onDragStart={() => {
+                        setDraggedKpiId(ks.id);
+                        setSelectedKpiId(ks.id);
+                        setSelectedId(null);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverKpiId !== ks.id) setDragOverKpiId(ks.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverKpiId === ks.id) setDragOverKpiId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedKpiId) reorderKpiByDrop(draggedKpiId, ks.id);
+                        setDraggedKpiId(null);
+                        setDragOverKpiId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedKpiId(null);
+                        setDragOverKpiId(null);
+                      }}
+                      onClick={() => {
+                        setSelectedKpiId(ks.id);
+                        setSelectedId(null);
+                      }}
+                      title="Clique para personalizar este card de KPI ou arraste para reordenar"
+                      className={cn(
+                        'relative cursor-grab overflow-hidden border px-2 text-center font-mono text-[10px] transition active:cursor-grabbing',
+                        cfg.kpiLayout === 'strip' || ks.style === 'compact' ? 'py-1.5' : 'py-2.5'
+                      )}
+                      style={{
+                        borderRadius: `${Math.max(4, canvasRadius - 2)}px`,
+                        backgroundColor: isSel
+                          ? hexToRgba(kCol, activeTheme.isLight ? 0.14 : 0.2)
+                          : isHighlight
+                            ? hexToRgba(kCol, activeTheme.isLight ? 0.09 : 0.13)
+                            : activeTheme.surface,
+                        borderColor: isDragOver
+                          ? cfg.secondaryColor
+                          : isSel
+                            ? kCol
+                            : isHighlight
+                              ? hexToRgba(kCol, 0.55)
+                              : canvasBorder,
+                        color: activeTheme.text,
+                      }}
+                    >
+                      {showTopBar && (
+                        <div
+                          className="absolute inset-x-0 top-0 h-[2px]"
+                          style={{ backgroundColor: kCol }}
+                        />
+                      )}
+                      <div className="flex items-center justify-center gap-1 truncate">
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: kCol }}
+                        />
+                        <span className="truncate font-semibold">
+                          {ks.customLabel || meta?.shortLabel || ks.id}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1819,6 +2048,154 @@ export function TvBuilder({
             )}
           </div>
         </div>
+
+        {/* INSPETOR DO KPI SUPERIOR SELECIONADO */}
+        {selectedKpiSlot && (
+          <div className="mt-4 min-w-0 rounded-xl border border-[#0A66FF]/35 bg-[#0C0C10] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Sliders className="h-3.5 w-3.5 shrink-0 text-[#0A66FF]" />
+                <span className="truncate text-xs font-semibold text-white">
+                  Editando Card Superior (KPI): {kpiMetaMap[selectedKpiSlot.id]?.label}
+                </span>
+                <span className="shrink-0 font-mono text-[11px] text-zinc-500">
+                  (#{selectedKpiIndex + 1} de {kpiSlots.length})
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={selectedKpiIndex <= 0}
+                  onClick={() => moveKpi(selectedKpiIndex, -1)}
+                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/[0.09] disabled:opacity-30"
+                >
+                  <ArrowLeft className="h-3 w-3" /> Antes
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedKpiIndex < 0 || selectedKpiIndex >= kpiSlots.length - 1}
+                  onClick={() => moveKpi(selectedKpiIndex, 1)}
+                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/[0.09] disabled:opacity-30"
+                >
+                  Depois <ArrowRight className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleKpi(selectedKpiSlot.id)}
+                  className="inline-flex items-center gap-1 rounded-md border border-red-500/20 bg-red-500/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-500/20"
+                >
+                  <Trash2 className="h-3 w-3" /> Remover
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3.5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="min-w-0 space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Largura / Peso na Faixa
+                </div>
+                <SegmentedControl
+                  layoutId="kpi-slot-size"
+                  value={selectedKpiSlot.size}
+                  onChange={(size: TvKpiSize) => updateKpiSlotProps(selectedKpiSlot.id, { size })}
+                  options={[
+                    { value: 'sm', label: '1× Normal' },
+                    { value: 'md', label: '1.4× Médio' },
+                    { value: 'lg', label: '1.8× Destaque' },
+                  ]}
+                />
+              </div>
+
+              <div className="min-w-0 space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Estilo do Card
+                </div>
+                <SegmentedControl
+                  layoutId="kpi-slot-style"
+                  value={selectedKpiSlot.style}
+                  onChange={(style: TvKpiStyle) => updateKpiSlotProps(selectedKpiSlot.id, { style })}
+                  options={[
+                    { value: 'compact', label: 'Compacto' },
+                    { value: 'default', label: 'Padrão' },
+                    { value: 'highlight', label: 'Destaque' },
+                  ]}
+                />
+              </div>
+
+              <div className="min-w-0 space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Cor do Indicador
+                </div>
+                <SegmentedControl
+                  layoutId="kpi-slot-color"
+                  value={selectedKpiSlot.colorMode}
+                  onChange={(colorMode: TvKpiColorMode) =>
+                    updateKpiSlotProps(selectedKpiSlot.id, { colorMode })
+                  }
+                  options={[
+                    { value: 'auto', label: 'Auto' },
+                    { value: 'primary', label: '1ª' },
+                    { value: 'secondary', label: '2ª' },
+                    { value: 'amber', label: 'Âmbar' },
+                    { value: 'neutral', label: 'Neutro' },
+                  ]}
+                />
+              </div>
+
+              <div className="min-w-0 space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Linha Superior no Card
+                </div>
+                <SegmentedControl
+                  layoutId="kpi-slot-accent"
+                  value={selectedKpiSlot.accent}
+                  onChange={(accent: 'brand' | 'none') =>
+                    updateKpiSlotProps(selectedKpiSlot.id, { accent })
+                  }
+                  options={[
+                    { value: 'brand', label: 'Ativa' },
+                    { value: 'none', label: 'Oculta' },
+                  ]}
+                />
+              </div>
+
+              <div className="min-w-0 space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Gráfico / Barra Auxiliar
+                </div>
+                <SegmentedControl
+                  layoutId="kpi-slot-meta"
+                  value={selectedKpiSlot.showMeta ? 'show' : 'hide'}
+                  onChange={(v) =>
+                    updateKpiSlotProps(selectedKpiSlot.id, { showMeta: v === 'show' })
+                  }
+                  options={[
+                    { value: 'show', label: 'Mostrar' },
+                    { value: 'hide', label: 'Ocultar' },
+                  ]}
+                />
+              </div>
+
+              <label className="min-w-0 space-y-1.5">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Título Personalizado (Opcional)
+                </span>
+                <input
+                  type="text"
+                  data-tv-text-input="true"
+                  maxLength={28}
+                  value={selectedKpiSlot.customLabel || ''}
+                  onChange={(e) =>
+                    updateKpiSlotProps(selectedKpiSlot.id, { customLabel: e.target.value })
+                  }
+                  placeholder={kpiMetaMap[selectedKpiSlot.id]?.shortLabel || 'Padrão'}
+                  className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-[#0A66FF] focus:outline-none"
+                />
+              </label>
+            </div>
+          </div>
+        )}
 
         {/* INSPETOR DO CARD SELECIONADO */}
         {selectedSlot && (
@@ -2005,13 +2382,13 @@ export function TvBuilder({
         </div>
       </SpotlightCard>
 
-      {/* FAIXA DE KPIs (8 OPÇÕES, ATÉ 6 ATIVOS) */}
+      {/* FAIXA DE KPIs (9 OPÇÕES, ATÉ 6 ATIVOS — CLIQUE EM QUALQUER CARD ACIMA PARA PERSONALIZAR) */}
       <SpotlightCard className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-white">Indicadores da Faixa de KPIs</h3>
+            <h3 className="text-sm font-semibold text-white">Indicadores da Faixa de KPIs (Cards de Cima)</h3>
             <p className="text-xs text-zinc-500">
-              Escolha até 6 indicadores entre os 8 disponíveis e ajuste a ordem (o #1 vira destaque no modo &ldquo;1º Hero&rdquo;).
+              Escolha até 6 indicadores entre os {TV_KPI_CATALOG.length} disponíveis e clique em qualquer KPI no preview acima (ou no botão Editar) para ajustar largura, estilo, cor e título.
             </p>
           </div>
           <span className="font-mono text-xs text-zinc-400">{cfg.kpis.length} / 6 ativos</span>
@@ -2063,6 +2440,16 @@ export function TvBuilder({
                       {idx === 0 && cfg.kpiLayout === 'hero-first' ? ' · HERO' : ''}
                     </span>
                     <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedKpiId(k.id);
+                          setSelectedId(null);
+                        }}
+                        className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-zinc-200 hover:border-[#0A66FF]/60 hover:text-white"
+                      >
+                        Editar
+                      </button>
                       <button
                         type="button"
                         disabled={idx === 0}

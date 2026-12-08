@@ -282,6 +282,27 @@ export interface WeekOverWeekSummary {
   }>;
 }
 
+export interface AttendantTimeMetric {
+  nome: string;
+  cor: string;
+  chats: number;
+  activeChats: number;
+  pendingChats: number;
+  avgWaitMin: number | null;
+  waitSamples: number;
+  avgRespMin: number | null;
+  respSamples: number;
+}
+
+export interface AttendantTimeSummary {
+  updatedAt: string;
+  totalConversations: number;
+  teamAvgWaitMin: number | null;
+  teamAvgRespMin: number | null;
+  fastestAttendant: { nome: string; avgWaitMin: number } | null;
+  attendants: AttendantTimeMetric[];
+}
+
 export interface DashboardTVPayload {
   hoje: string;
   serverTime: string;
@@ -297,6 +318,7 @@ export interface DashboardTVPayload {
   slaRadar: SlaRadarSummary;
   subpracaModal: SubpracaModalSummary;
   weekOverWeek: WeekOverWeekSummary;
+  attendantTime: AttendantTimeSummary;
   tvConfig: TvConfig;
   custoDia: number;
   custoSemana: number;

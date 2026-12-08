@@ -227,6 +227,28 @@ export function mapSingleBusinessToLead(
   };
 }
 
+export function mergeLeadAdditionalFields(
+  existing: PipelineLead,
+  lead: RawLead
+): PipelineLead {
+  const ifoodRaw = String(getAdditionalField(lead, CAMPOS_DATACRAZY.ifood) || '').trim();
+  return {
+    ...existing,
+    lead_name: String(lead.name || existing.lead_name || '').trim(),
+    phone: String(lead.phone || existing.phone || '').trim(),
+    regiao: resolveRegiao(lead),
+    subpraca: String(getAdditionalField(lead, CAMPOS_DATACRAZY.subpraca) || '').trim(),
+    rodando: String(getAdditionalField(lead, CAMPOS_DATACRAZY.rodando) || '').trim(),
+    ifood: ifoodRaw,
+    categoria_ifood: categorizeIfood(ifoodRaw),
+    modal: String(getAdditionalField(lead, CAMPOS_DATACRAZY.modal) || '').trim(),
+    dt_enviar: extractDateISO(getAdditionalField(lead, CAMPOS_DATACRAZY.dtEnviar)),
+    dt_1: extractDateISO(getAdditionalField(lead, CAMPOS_DATACRAZY.dt1)),
+    liberado_dia: extractDateISO(getAdditionalField(lead, CAMPOS_DATACRAZY.liberadoDia)),
+    rodou_dia: extractDateISO(getAdditionalField(lead, CAMPOS_DATACRAZY.rodouDia)),
+  };
+}
+
 export function mapRawToPipelineLeads(
   stages: RawStage[],
   businesses: RawBusiness[],
@@ -303,21 +325,15 @@ export function computeDaySummary(leads: PipelineLead[], dateRef: string): DaySu
   const filaAguardando: PipelineLead[] = [];
 
   for (const r of leads) {
-    // Comparativo do dia anterior (ontem)
-    let yEnv = r.dt_enviar === ontem;
-    if (yEnv && !r.liberado_dia && !etapaNaFila(r.etapa)) yEnv = false;
+    // Comparativo do dia anterior (ontem) — alinhado 100% ao Apps Script (DT A ENVIAR = data)
+    const yEnv = r.dt_enviar === ontem;
     if (yEnv) envOntem++;
     if (r.liberado_dia === ontem) libOntem++;
     if (r.rodou_dia === anteontem) rodOntem++;
 
-    let mEnv = r.dt_enviar === dateRef;
+    const mEnv = r.dt_enviar === dateRef;
     const mLib = r.liberado_dia === dateRef;
     const mRod = r.rodou_dia === ontem;
-
-    // Regra oficial da TV: enviado só conta se já foi liberado ou está numa etapa da fila
-    if (mEnv && !r.liberado_dia && !etapaNaFila(r.etapa)) {
-      mEnv = false;
-    }
 
     if (!mEnv && !mLib && !mRod) continue;
 

@@ -199,6 +199,47 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
 #tv-root.scale-xlarge .list-name{font-size:1.85vh}
 #tv-root.scale-xlarge .metric-row{font-size:1.72vh}
 
+/* Modo Sala — TV <= 40 polegadas (leitura de 3 a 5 metros de distância) */
+#tv-root.scale-tv40 .tv-header{padding:0.9vh 1.6vw}
+#tv-root.scale-tv40 .hdr-logo{height:3.6vh}
+#tv-root.scale-tv40 .hdr-title{font-size:2.55vh}
+#tv-root.scale-tv40 .hdr-sub,#tv-root.scale-tv40 .card-sub,#tv-root.scale-tv40 .conv-bar{display:none}
+#tv-root.scale-tv40 .hdr-slide-tag{font-size:1.35vh;padding:0.3vh 0.65vw}
+#tv-root.scale-tv40 .tel-seg,#tv-root.scale-tv40 .tel-seg-right{font-size:1.4vh;padding:0.65vh 0.8vw}
+#tv-root.scale-tv40 .clock-hm{font-size:4.5vh}
+#tv-root.scale-tv40 .clock-sec{font-size:2.3vh}
+#tv-root.scale-tv40 .clock-date{font-size:1.4vh}
+#tv-root.scale-tv40 .tv-body{padding:1.1vh 1.5vw}
+#tv-root.scale-tv40 .kpi-outer{margin-bottom:1.1vh}
+#tv-root.scale-tv40 .kpi-card-inner{padding:1.25vh 1.25vw}
+#tv-root.scale-tv40 .kpi-label{font-size:1.68vh;letter-spacing:0.08em}
+#tv-root.scale-tv40 .kpi-num{font-size:9vh;margin-top:0.45vh}
+#tv-root.scale-tv40 .kpi-num.compact{font-size:7.6vh}
+#tv-root.scale-tv40 .kpi-num.hero{font-size:10.2vh}
+#tv-root.scale-tv40 .kpi-num.strip{font-size:5.4vh}
+#tv-root.scale-tv40 .kpi-foot{font-size:1.5vh;margin-top:0.5vh}
+#tv-root.scale-tv40 .delta-pos,#tv-root.scale-tv40 .delta-neu,#tv-root.scale-tv40 .pill-em,#tv-root.scale-tv40 .pill-am,#tv-root.scale-tv40 .pill-bl,#tv-root.scale-tv40 .pill-nt,#tv-root.scale-tv40 .hdr-pill{font-size:1.42vh;padding:0.28vh 0.6vw}
+#tv-root.scale-tv40 .card-inner{padding:1.25vh 1.25vw}
+#tv-root.scale-tv40 .card-hdr{padding-bottom:0.7vh;margin-bottom:0.8vh}
+#tv-root.scale-tv40 .card-title{font-size:2.6vh}
+#tv-root.scale-tv40 .tv-tbl th{font-size:1.42vh;padding-bottom:0.6vh}
+#tv-root.scale-tv40 .tv-tbl td{font-size:2.42vh;padding:0.25vh 0.4vw}
+#tv-root.scale-tv40 .tv-tbl td.tl{max-width:22vw}
+#tv-root.scale-tv40 .tv-tbl tr.tot-row td{font-size:2.45vh}
+#tv-root.scale-tv40 .conv-pct{font-size:2.05vh;font-weight:700}
+#tv-root.scale-tv40 .rank-badge{width:3vh;height:3vh;line-height:2.85vh;font-size:1.45vh}
+#tv-root.scale-tv40 .leader-tag{font-size:1.2vh;padding:0.15vh 0.45vw}
+#tv-root.scale-tv40 .list-name{font-size:2.2vh}
+#tv-root.scale-tv40 .list-meta{font-size:1.55vh}
+#tv-root.scale-tv40 .metric-row{font-size:2.1vh}
+#tv-root.scale-tv40 .metric-pct-pill{font-size:1.55vh}
+#tv-root.scale-tv40 .sla-box-lbl,#tv-root.scale-tv40 .wow-lbl{font-size:1.3vh}
+#tv-root.scale-tv40 .sla-box-val,#tv-root.scale-tv40 .wow-val{font-size:2.8vh}
+#tv-root.scale-tv40 .month-val{font-size:4.5vh}
+#tv-root.scale-tv40 .day-lbl{font-size:1.55vh}
+#tv-root.scale-tv40 .bar-val{font-size:1.45vh}
+#tv-root.scale-tv40 .tv-ticker{font-size:1.55vh;padding:0.7vh 1.2vw;margin-top:1vh}
+
 /* Grid 12 Colunas dos Painéis */
 .panels-wrap{-webkit-box-flex:1;-webkit-flex:1 1 auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense;grid-gap:1.1vw;gap:1.1vw}
 .tv-body.density-compact .panels-wrap{grid-gap:0.75vw;gap:0.75vw}
@@ -576,9 +617,38 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     }, 5500);
   }
 
+  function formatMinDur(min) {
+    if (min === null || min === undefined || isNaN(min)) return '\\u2014';
+    if (min < 1) return '<1m';
+    if (min < 60) return Math.round(min) + 'm';
+    var h = Math.floor(min / 60);
+    var m = Math.round(min % 60);
+    return m > 0 ? (h + 'h ' + m + 'm') : (h + 'h');
+  }
+
   function getConfig() {
     var cfg = (state.data && state.data.tvConfig) ? state.data.tvConfig : {};
     var kpis = (cfg.kpis && cfg.kpis.length !== undefined) ? cfg.kpis : ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando'];
+    var kpiSlots = [];
+    if (cfg.kpiSlots && cfg.kpiSlots.length) {
+      for (var ksi = 0; ksi < cfg.kpiSlots.length; ksi++) {
+        var rawK = cfg.kpiSlots[ksi];
+        if (!rawK || !rawK.id) continue;
+        kpiSlots.push({
+          id: rawK.id,
+          size: (rawK.size === 'md' || rawK.size === 'lg') ? rawK.size : 'sm',
+          style: (rawK.style === 'compact' || rawK.style === 'highlight') ? rawK.style : 'default',
+          accent: rawK.accent === 'none' ? 'none' : 'brand',
+          colorMode: (rawK.colorMode === 'primary' || rawK.colorMode === 'secondary' || rawK.colorMode === 'amber' || rawK.colorMode === 'neutral') ? rawK.colorMode : 'auto',
+          showMeta: rawK.showMeta !== false,
+          customLabel: (typeof rawK.customLabel === 'string' && rawK.customLabel.trim()) ? rawK.customLabel.trim().slice(0, 28) : ''
+        });
+      }
+    } else {
+      for (var kfi = 0; kfi < kpis.length; kfi++) {
+        kpiSlots.push({ id: kpis[kfi], size: 'sm', style: 'default', accent: 'brand', colorMode: 'auto', showMeta: true, customLabel: '' });
+      }
+    }
     var s1 = (cfg.slide1Slots && cfg.slide1Slots.length) ? cfg.slide1Slots : [
       { id: 'panel_regioes', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' },
       { id: 'panel_atendentes', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' },
@@ -634,13 +704,14 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
       tvTitle: tvTitle,
       tvSubtitle: tvSubtitle,
       showClockSeconds: cfg.showClockSeconds !== false,
-      fontScale: cfg.fontScale || 'normal',
+      fontScale: (cfg.fontScale === 'large' || cfg.fontScale === 'xlarge' || cfg.fontScale === 'tv40') ? cfg.fontScale : 'normal',
       kpiLayout: cfg.kpiLayout || 'bento',
       kpiPosition: cfg.kpiPosition || 'top',
       surfaceStyle: cfg.surfaceStyle || 'bezel',
       density: cfg.density || 'balanced',
       headerStyle: cfg.headerStyle || 'editorial',
       kpis: kpis,
+      kpiSlots: kpiSlots,
       slide1Slots: s1,
       slide2Slots: s2
     };
@@ -1289,28 +1360,50 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     return '<span class="mono delta-neu">ontem: ' + o + '</span>';
   }
 
-  function wrapKpiCard(surface, layout, isHero, isRow, accentColor, showAccent, isLight, innerHtml) {
+  function wrapKpiCard(surface, layout, isHero, isRow, accentColor, showAccent, isLight, kStyle, innerHtml) {
+    var isHighlight = (kStyle === 'highlight') || isHero;
     if (layout === 'strip' || layout === 'minimal') {
       var cellCls = 'kpi-cell' + (layout === 'strip' ? ' is-strip' : '');
-      return '<div class="' + cellCls + '"' + (isRow && layout !== 'strip' ? ' style="-webkit-box-orient:horizontal;-webkit-flex-direction:row;flex-direction:row;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between"' : '') + '>' + innerHtml + '</div>';
+      var extraBg = (kStyle === 'highlight') ? ('background:' + hexToRgba(accentColor, isLight ? 0.08 : 0.12) + ';') : '';
+      var rowStyle = (isRow && layout !== 'strip') ? '-webkit-box-orient:horizontal;-webkit-flex-direction:row;flex-direction:row;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;' : '';
+      var stAttr = (extraBg || rowStyle) ? (' style="' + extraBg + rowStyle + '"') : '';
+      return '<div class="' + cellCls + '"' + stAttr + '>' + innerHtml + '</div>';
     }
-    var washAlpha = isHero ? (isLight ? 0.09 : 0.14) : (isLight ? 0.05 : 0.075);
+    var washAlpha = isHighlight ? (isLight ? 0.11 : 0.18) : (isLight ? 0.05 : 0.075);
     var washHtml = '<div class="kpi-wash" style="background:linear-gradient(180deg,' + hexToRgba(accentColor, washAlpha) + ' 0%,rgba(0,0,0,0) 100%)"></div>';
     var accHtml = showAccent ? '<div class="kpi-accent" style="background:linear-gradient(90deg,transparent,' + accentColor + ',transparent)"></div>' : '';
+    var padStyle = kStyle === 'compact' ? ' style="padding:0.95vh 1.05vw"' : '';
+    var hlBorder = (kStyle === 'highlight') ? (' style="border-color:' + hexToRgba(accentColor, isLight ? 0.45 : 0.48) + '"') : '';
     var innerCls = 'kpi-card-inner' + (isHero ? ' is-hero' : '') + (isRow ? ' is-row' : '');
     if (surface === 'bezel') {
-      return '<div class="kpi-card-bezel"><div class="' + innerCls + '">' + accHtml + washHtml + innerHtml + '</div></div>';
+      return '<div class="kpi-card-bezel"' + hlBorder + '><div class="' + innerCls + '"' + padStyle + '>' + accHtml + washHtml + innerHtml + '</div></div>';
     }
     var shellCls = surface === 'glass' ? 'kpi-card-glass' : 'kpi-card-flat';
-    return '<div class="' + shellCls + '"><div class="' + innerCls + '">' + accHtml + washHtml + innerHtml + '</div></div>';
+    return '<div class="' + shellCls + '"' + hlBorder + '><div class="' + innerCls + '"' + padStyle + '>' + accHtml + washHtml + innerHtml + '</div></div>';
   }
 
-  function renderKpiCard(id, data, compact, layout, isHero, theme, surface, showAccent) {
+  function resolveKpiColor(colorMode, autoColor, theme) {
+    if (colorMode === 'primary') return theme.primary;
+    if (colorMode === 'secondary') return theme.secondary;
+    if (colorMode === 'amber') return '#F59E0B';
+    if (colorMode === 'neutral') return '#94A3B8';
+    return autoColor;
+  }
+
+  function renderKpiCard(kSlot, data, compact, layout, isHero, theme, surface, showGlobalAccent) {
+    var id = (typeof kSlot === 'string') ? kSlot : kSlot.id;
+    var kStyle = (typeof kSlot === 'object' && kSlot.style) ? kSlot.style : 'default';
+    var colorMode = (typeof kSlot === 'object' && kSlot.colorMode) ? kSlot.colorMode : 'auto';
+    var showMeta = (typeof kSlot === 'object') ? (kSlot.showMeta !== false) : true;
+    var customLbl = (typeof kSlot === 'object' && kSlot.customLabel) ? esc(kSlot.customLabel) : '';
+    var showAccent = (showGlobalAccent !== false) && ((typeof kSlot !== 'object') || kSlot.accent !== 'none');
+
     var ds = data.daySummary;
     var sd = data.sevenDays;
     var mo = data.monthly;
     var lt = data.leadTime || { sameDayPct: 0, avgDays: 0, sampleSize: 0 };
     var sla = data.slaRadar || { total: 0, critico: 0, atencao: 0, avgAgeDays: 0 };
+    var attTime = data.attendantTime || { teamAvgWaitMin: null, teamAvgRespMin: null, fastestAttendant: null, totalConversations: 0 };
     var sparkEnv = [];
     var sparkRod = [];
     for (var i = 0; i < sd.serieDiaria.length; i++) {
@@ -1319,93 +1412,126 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     }
 
     var isStrip = layout === 'strip';
-    var numCls = 'mono kpi-num' + (isStrip ? ' strip' : isHero ? ' hero' : compact ? ' compact' : '');
+    var isComp = compact || kStyle === 'compact';
+    var numCls = 'mono kpi-num' + (isStrip ? ' strip' : isHero ? ' hero' : isComp ? ' compact' : '');
 
     if (id === 'kpi_enviados') {
+      var cEnv = resolveKpiColor(colorMode, theme.primary, theme);
+      var lEnv = customLbl || 'Enviados';
       if (isStrip) {
-        return wrapKpiCard(surface, layout, isHero, true, theme.primary, showAccent, theme.isLight,
-          '<div><div class="kpi-label"><span class="dot" style="background:' + theme.primary + '"></span>Enviados</div><div class="' + numCls + '">' + ds.totais.env + '</div></div>' + renderSparkline(sparkEnv, theme.primary)
+        return wrapKpiCard(surface, layout, isHero, true, cEnv, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + cEnv + '"></span>' + lEnv + '</div><div class="' + numCls + '">' + ds.totais.env + '</div></div>' + (showMeta ? renderSparkline(sparkEnv, cEnv) : '')
         );
       }
-      return wrapKpiCard(surface, layout, isHero, false, theme.primary, showAccent, theme.isLight,
-        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + theme.primary + '"></span>Enviados</span>' + renderSparkline(sparkEnv, theme.primary) + '</div><div class="' + numCls + '">' + ds.totais.env + '</div><div class="kpi-foot"><span>Hoje · DT a enviar</span>' + renderDelta(ds.totais.env, ds.comparativoOntem ? ds.comparativoOntem.env : 0) + '</div>'
+      return wrapKpiCard(surface, layout, isHero, false, cEnv, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + cEnv + '"></span>' + lEnv + '</span>' + (showMeta ? renderSparkline(sparkEnv, cEnv) : '') + '</div><div class="' + numCls + '">' + ds.totais.env + '</div><div class="kpi-foot"><span>Hoje \\u00b7 DT a enviar</span>' + renderDelta(ds.totais.env, ds.comparativoOntem ? ds.comparativoOntem.env : 0) + '</div>'
       );
     }
 
     if (id === 'kpi_liberados') {
+      var cLib = resolveKpiColor(colorMode, theme.secondary, theme);
+      var lLib = customLbl || 'Liberados';
       if (isStrip) {
-        return wrapKpiCard(surface, layout, isHero, true, theme.secondary, showAccent, theme.isLight,
-          '<div><div class="kpi-label"><span class="dot" style="background:' + theme.secondary + '"></span>Liberados</div><div class="' + numCls + '">' + ds.totais.lib + '</div></div><span class="mono pill-em">' + ds.totais.taxaLib + '%</span>'
+        return wrapKpiCard(surface, layout, isHero, true, cLib, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + cLib + '"></span>' + lLib + '</div><div class="' + numCls + '">' + ds.totais.lib + '</div></div><span class="mono pill-em">' + ds.totais.taxaLib + '%</span>'
         );
       }
-      return wrapKpiCard(surface, layout, isHero, false, theme.secondary, showAccent, theme.isLight,
-        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + theme.secondary + '"></span>Liberados</span><span class="mono pill-em">' + ds.totais.taxaLib + '% conv.</span></div><div class="' + numCls + '">' + ds.totais.lib + '</div><div style="position:relative;z-index:2;margin-top:0.65vh"><div class="bar-track" style="height:6px;margin-bottom:0.55vh"><div class="bar-fill" style="width:' + Math.min(100, ds.totais.taxaLib) + '%;background:linear-gradient(90deg,' + hexToRgba(theme.secondary, 0.7) + ',' + theme.secondary + ')"></div></div><div class="kpi-foot" style="margin-top:0"><span>Taxa do dia</span>' + renderDelta(ds.totais.lib, ds.comparativoOntem ? ds.comparativoOntem.lib : 0) + '</div></div>'
+      var barLib = showMeta ? '<div class="bar-track" style="height:6px;margin-bottom:0.55vh"><div class="bar-fill" style="width:' + Math.min(100, ds.totais.taxaLib) + '%;background:linear-gradient(90deg,' + hexToRgba(cLib, 0.7) + ',' + cLib + ')"></div></div>' : '';
+      return wrapKpiCard(surface, layout, isHero, false, cLib, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + cLib + '"></span>' + lLib + '</span><span class="mono pill-em">' + ds.totais.taxaLib + '% conv.</span></div><div class="' + numCls + '">' + ds.totais.lib + '</div><div style="position:relative;z-index:2;margin-top:0.65vh">' + barLib + '<div class="kpi-foot" style="margin-top:0"><span>Taxa do dia</span>' + renderDelta(ds.totais.lib, ds.comparativoOntem ? ds.comparativoOntem.lib : 0) + '</div></div>'
       );
     }
 
     if (id === 'kpi_comecou_ontem') {
+      var cRod = resolveKpiColor(colorMode, '#94A3B8', theme);
+      var lRod = customLbl || (isStrip ? 'Ontem' : 'Come\\u00e7ou Ontem');
       if (isStrip) {
-        return wrapKpiCard(surface, layout, isHero, true, '#A1A1AA', showAccent, theme.isLight,
-          '<div><div class="kpi-label"><span class="dot" style="background:#A1A1AA"></span>Ontem</div><div class="' + numCls + '">' + ds.totais.rod + '</div></div>' + renderSparkline(sparkRod, '#94A3B8')
+        return wrapKpiCard(surface, layout, isHero, true, cRod, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + cRod + '"></span>' + lRod + '</div><div class="' + numCls + '">' + ds.totais.rod + '</div></div>' + (showMeta ? renderSparkline(sparkRod, cRod) : '')
         );
       }
-      return wrapKpiCard(surface, layout, isHero, false, '#94A3B8', showAccent, theme.isLight,
-        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:#94A3B8"></span>Come\\u00e7ou Ontem</span>' + renderSparkline(sparkRod, '#94A3B8') + '</div><div class="' + numCls + '">' + ds.totais.rod + '</div><div class="kpi-foot"><span>Rodaram ontem</span>' + renderDelta(ds.totais.rod, ds.comparativoOntem ? ds.comparativoOntem.rod : 0) + '</div>'
+      return wrapKpiCard(surface, layout, isHero, false, cRod, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + cRod + '"></span>' + lRod + '</span>' + (showMeta ? renderSparkline(sparkRod, cRod) : '') + '</div><div class="' + numCls + '">' + ds.totais.rod + '</div><div class="kpi-foot"><span>Rodaram ontem</span>' + renderDelta(ds.totais.rod, ds.comparativoOntem ? ds.comparativoOntem.rod : 0) + '</div>'
       );
     }
 
     if (id === 'kpi_aguardando') {
       var hasQ = ds.totais.aguardando > 0;
-      var qCol = hasQ ? '#F59E0B' : theme.secondary;
+      var qCol = resolveKpiColor(colorMode, hasQ ? '#F59E0B' : theme.secondary, theme);
+      var lFila = customLbl || 'Fila Hoje';
       var badge = hasQ ? '<span class="mono pill-am">Em fila</span>' : '<span class="mono pill-em">Zerada</span>';
       if (isStrip) {
-        return wrapKpiCard(surface, layout, isHero, true, qCol, showAccent, theme.isLight,
-          '<div><div class="kpi-label"><span class="dot" style="background:' + qCol + '"></span>Fila Hoje</div><div class="' + numCls + '">' + ds.totais.aguardando + '</div></div>' + badge
+        return wrapKpiCard(surface, layout, isHero, true, qCol, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + qCol + '"></span>' + lFila + '</div><div class="' + numCls + '">' + ds.totais.aguardando + '</div></div>' + badge
         );
       }
-      return wrapKpiCard(surface, layout, isHero, false, qCol, showAccent, theme.isLight,
-        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + qCol + '"></span>Fila Hoje</span>' + badge + '</div><div class="' + numCls + '">' + ds.totais.aguardando + '</div><div class="kpi-foot"><span>' + (hasQ ? 'Pendentes hoje' : 'Todos liberados') + '</span><span class="mono delta-neu">' + ds.totais.env + ' env</span></div>'
+      return wrapKpiCard(surface, layout, isHero, false, qCol, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + qCol + '"></span>' + lFila + '</span>' + badge + '</div><div class="' + numCls + '">' + ds.totais.aguardando + '</div><div class="kpi-foot"><span>' + (hasQ ? 'Pendentes hoje' : 'Todos liberados') + '</span><span class="mono delta-neu">' + ds.totais.env + ' env</span></div>'
       );
     }
 
     if (id === 'kpi_eficiencia_7d') {
-      return wrapKpiCard(surface, layout, isHero, true, theme.secondary, showAccent, theme.isLight,
-        '<div style="position:relative;z-index:2;min-width:0"><div class="kpi-label"><span class="dot" style="background:' + theme.secondary + '"></span>Efici\\u00eancia 7d</div><div class="mono wh" style="font-size:' + (isStrip ? '3.2vh' : '4.6vh') + ';font-weight:700;line-height:1;letter-spacing:-0.03em;margin-top:0.65vh">' + sd.totais.lib + '<span class="muted" style="font-size:1.9vh;font-weight:500">/' + sd.totais.env + '</span></div>' + (isStrip ? '' : '<div class="muted" style="margin-top:0.7vh;font-size:1.15vh">Rodou 7d: <strong class="mono wh">' + sd.totais.rod + '</strong></div>') + '</div>' + renderRadialGauge(sd.totais.taxaLib, isStrip ? 48 : 70, theme.secondary, theme.isLight)
+      var cEf = resolveKpiColor(colorMode, theme.secondary, theme);
+      var lEf = customLbl || 'Efici\\u00eancia 7d';
+      return wrapKpiCard(surface, layout, isHero, true, cEf, showAccent, theme.isLight, kStyle,
+        '<div style="position:relative;z-index:2;min-width:0"><div class="kpi-label"><span class="dot" style="background:' + cEf + '"></span>' + lEf + '</div><div class="mono wh" style="font-size:' + (isStrip ? '3.2vh' : '4.6vh') + ';font-weight:700;line-height:1;letter-spacing:-0.03em;margin-top:0.65vh">' + sd.totais.lib + '<span class="muted" style="font-size:1.9vh;font-weight:500">/' + sd.totais.env + '</span></div>' + (isStrip ? '' : '<div class="muted" style="margin-top:0.7vh;font-size:1.15vh">Rodou 7d: <strong class="mono wh">' + sd.totais.rod + '</strong></div>') + '</div>' + (showMeta ? renderRadialGauge(sd.totais.taxaLib, isStrip ? 48 : 70, cEf, theme.isLight) : '<span class="mono pill-em">' + sd.totais.taxaLib + '%</span>')
       );
     }
 
     if (id === 'kpi_ritmo_mes') {
+      var cMes = resolveKpiColor(colorMode, theme.primary, theme);
+      var lMes = customLbl || (isStrip ? 'M\\u00eas' : 'Ritmo do M\\u00eas');
       if (isStrip) {
-        return wrapKpiCard(surface, layout, isHero, true, theme.primary, showAccent, theme.isLight,
-          '<div><div class="kpi-label"><span class="dot" style="background:' + theme.primary + '"></span>M\\u00eas</div><div class="' + numCls + '">' + mo.totais.lib + '</div></div><span class="mono pill-bl">proj. ' + mo.projecao.lib + '</span>'
+        return wrapKpiCard(surface, layout, isHero, true, cMes, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + cMes + '"></span>' + lMes + '</div><div class="' + numCls + '">' + mo.totais.lib + '</div></div><span class="mono pill-bl">proj. ' + mo.projecao.lib + '</span>'
         );
       }
-      return wrapKpiCard(surface, layout, isHero, false, theme.primary, showAccent, theme.isLight,
-        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + theme.primary + '"></span>Ritmo do M\\u00eas</span><span class="mono hdr-pill">D' + mo.diasDecorridos + '/' + mo.diasNoMes + '</span></div><div class="' + numCls + '">' + mo.totais.lib + '</div><div class="kpi-foot"><span>' + mo.totais.env + ' env</span><span class="mono pill-bl">proj. ' + mo.projecao.lib + '</span></div>'
+      return wrapKpiCard(surface, layout, isHero, false, cMes, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + cMes + '"></span>' + lMes + '</span><span class="mono hdr-pill">D' + mo.diasDecorridos + '/' + mo.diasNoMes + '</span></div><div class="' + numCls + '">' + mo.totais.lib + '</div><div class="kpi-foot"><span>' + mo.totais.env + ' env</span><span class="mono pill-bl">proj. ' + mo.projecao.lib + '</span></div>'
       );
     }
 
     if (id === 'kpi_velocidade_d0') {
+      var cD0 = resolveKpiColor(colorMode, theme.secondary, theme);
+      var lD0 = customLbl || 'Velocidade D+0';
       if (isStrip) {
-        return wrapKpiCard(surface, layout, isHero, true, theme.secondary, showAccent, theme.isLight,
-          '<div><div class="kpi-label"><span class="dot" style="background:' + theme.secondary + '"></span>Velocidade D+0</div><div class="' + numCls + '">' + lt.sameDayPct + '<span class="muted" style="font-size:1.8vh">%</span></div></div><span class="mono pill-em">' + lt.avgDays + 'd m\\u00e9dia</span>'
+        return wrapKpiCard(surface, layout, isHero, true, cD0, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + cD0 + '"></span>' + lD0 + '</div><div class="' + numCls + '">' + lt.sameDayPct + '<span class="muted" style="font-size:1.8vh">%</span></div></div><span class="mono pill-em">' + lt.avgDays + 'd m\\u00e9dia</span>'
         );
       }
-      return wrapKpiCard(surface, layout, isHero, false, theme.secondary, showAccent, theme.isLight,
-        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + theme.secondary + '"></span>Velocidade D+0</span><span class="mono pill-em">m\\u00e9dia ' + lt.avgDays + 'd</span></div><div class="' + numCls + '">' + lt.sameDayPct + '<span class="muted" style="font-size:2.6vh;font-weight:500">%</span></div><div style="position:relative;z-index:2;margin-top:0.65vh"><div class="bar-track" style="height:6px;margin-bottom:0.55vh"><div class="bar-fill" style="width:' + Math.min(100, lt.sameDayPct) + '%;background:linear-gradient(90deg,' + hexToRgba(theme.secondary, 0.7) + ',' + theme.secondary + ')"></div></div><div class="kpi-foot" style="margin-top:0"><span>Liberados no mesmo dia</span><span class="mono delta-neu">30d · ' + (lt.sampleSize || 0) + ' lib</span></div></div>'
+      var barD0 = showMeta ? '<div class="bar-track" style="height:6px;margin-bottom:0.55vh"><div class="bar-fill" style="width:' + Math.min(100, lt.sameDayPct) + '%;background:linear-gradient(90deg,' + hexToRgba(cD0, 0.7) + ',' + cD0 + ')"></div></div>' : '';
+      return wrapKpiCard(surface, layout, isHero, false, cD0, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + cD0 + '"></span>' + lD0 + '</span><span class="mono pill-em">m\\u00e9dia ' + lt.avgDays + 'd</span></div><div class="' + numCls + '">' + lt.sameDayPct + '<span class="muted" style="font-size:2.6vh;font-weight:500">%</span></div><div style="position:relative;z-index:2;margin-top:0.65vh">' + barD0 + '<div class="kpi-foot" style="margin-top:0"><span>Liberados no mesmo dia</span><span class="mono delta-neu">30d \\u00b7 ' + (lt.sampleSize || 0) + ' lib</span></div></div>'
       );
     }
 
     if (id === 'kpi_sla_aberto') {
-      var sCol = sla.critico > 0 ? '#F59E0B' : theme.secondary;
+      var sCol = resolveKpiColor(colorMode, sla.critico > 0 ? '#F59E0B' : theme.secondary, theme);
+      var lSla = customLbl || 'SLA Global';
       var critTag = sla.critico > 0 ? '<span class="mono pill-am">' + sla.critico + ' &gt;72h</span>' : '<span class="mono pill-em">Em dia</span>';
       if (isStrip) {
-        return wrapKpiCard(surface, layout, isHero, true, sCol, showAccent, theme.isLight,
-          '<div><div class="kpi-label"><span class="dot" style="background:' + sCol + '"></span>SLA Global</div><div class="' + numCls + '">' + sla.total + '</div></div>' + critTag
+        return wrapKpiCard(surface, layout, isHero, true, sCol, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + sCol + '"></span>' + lSla + '</div><div class="' + numCls + '">' + sla.total + '</div></div>' + critTag
         );
       }
-      return wrapKpiCard(surface, layout, isHero, false, sCol, showAccent, theme.isLight,
-        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + sCol + '"></span>SLA Global</span>' + critTag + '</div><div class="' + numCls + '">' + sla.total + '</div><div class="kpi-foot"><span>m\\u00e9dia ' + sla.avgAgeDays + 'd espera</span><span class="mono delta-neu">' + sla.atencao + ' em 1-2d</span></div>'
+      return wrapKpiCard(surface, layout, isHero, false, sCol, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + sCol + '"></span>' + lSla + '</span>' + critTag + '</div><div class="' + numCls + '">' + sla.total + '</div><div class="kpi-foot"><span>m\\u00e9dia ' + sla.avgAgeDays + 'd espera</span><span class="mono delta-neu">' + sla.atencao + ' em 1-2d</span></div>'
+      );
+    }
+
+    if (id === 'kpi_tempo_medio') {
+      var wMin = attTime.teamAvgWaitMin;
+      var autoTm = (wMin !== null && wMin <= 12) ? theme.secondary : (wMin !== null && wMin > 30) ? '#F59E0B' : theme.primary;
+      var cTm = resolveKpiColor(colorMode, autoTm, theme);
+      var lTm = customLbl || 'Tempo M\\u00e9dio';
+      var fastTag = attTime.fastestAttendant ? ('<span class="mono pill-em">' + esc(attTime.fastestAttendant.nome) + ' ' + formatMinDur(attTime.fastestAttendant.avgWaitMin) + '</span>') : '<span class="mono hdr-pill">DataCrazy</span>';
+      if (isStrip) {
+        return wrapKpiCard(surface, layout, isHero, true, cTm, showAccent, theme.isLight, kStyle,
+          '<div><div class="kpi-label"><span class="dot" style="background:' + cTm + '"></span>' + lTm + '</div><div class="' + numCls + '">' + formatMinDur(wMin) + '</div></div>' + fastTag
+        );
+      }
+      return wrapKpiCard(surface, layout, isHero, false, cTm, showAccent, theme.isLight, kStyle,
+        '<div class="kpi-top"><span class="kpi-label"><span class="dot" style="background:' + cTm + '"></span>' + lTm + '</span>' + fastTag + '</div><div class="' + numCls + '">' + formatMinDur(wMin) + '</div><div class="kpi-foot"><span>1\\u00ba atendimento equipe</span><span class="mono delta-neu">resp. ' + formatMinDur(attTime.teamAvgRespMin) + '</span></div>'
       );
     }
 
@@ -1444,7 +1570,44 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     var sla = data.slaRadar || { total: 0, hoje: 0, atencao: 0, critico: 0, avgAgeDays: 0, items: [] };
     var sub = data.subpracaModal || { topSubpracas: [], modais: [] };
     var wow = data.weekOverWeek || { current: { env: 0, lib: 0, rod: 0 }, previous: { env: 0, lib: 0, rod: 0 }, deltaPct: { env: null, lib: null, rod: null }, dailyPaired: [] };
+    var attTime = data.attendantTime || { teamAvgWaitMin: null, teamAvgRespMin: null, totalConversations: 0, attendants: [] };
     var i, rows, maxV, pct, barColor;
+
+    if (id === 'panel_tempo_atendentes') {
+      var atList = (attTime.attendants || []).slice(0, isCompact ? 5 : 6);
+      maxV = 15;
+      for (i = 0; i < atList.length; i++) {
+        if (atList[i].avgWaitMin !== null && atList[i].avgWaitMin > maxV) maxV = atList[i].avgWaitMin;
+      }
+      var tHtml = '';
+      if (!atList.length) {
+        tHtml = '<div class="empty-state"><div class="wh" style="font-size:1.6vh">Sem conversas recentes</div><div class="muted" style="font-size:1.2vh;margin-top:0.3vh">Aguardando atendimentos no DataCrazy</div></div>';
+      } else {
+        tHtml = '<div class="metric-stack">';
+        for (i = 0; i < atList.length; i++) {
+          var atItem = atList[i];
+          var wv = atItem.avgWaitMin;
+          var wBarPct = wv !== null ? Math.max(8, Math.min(100, Math.round((wv / maxV) * 100))) : 0;
+          var tCol = (wv === null) ? '#71717A' : (wv <= 12) ? theme.secondary : (wv <= 30) ? theme.primary : '#F59E0B';
+          var tPill = (wv === null) ? 'metric-pct-pill' : (wv <= 12) ? 'pill-em' : (wv <= 30) ? 'pill-bl' : 'pill-am';
+          var isFast = (i === 0 && wv !== null);
+          var subMeta = 'Resp. ' + formatMinDur(atItem.avgRespMin) + ' \\u00b7 ' + atItem.activeChats + ' chats' + (atItem.pendingChats > 0 ? (' (' + atItem.pendingChats + ' pend.)') : '');
+          tHtml += '<div class="metric-tile">' +
+            '<div class="metric-row" style="margin-bottom:0.4vh">' +
+            '<span class="metric-name"><span class="mono rank-badge' + (isFast ? ' leader' : '') + '">' + (i + 1) + '</span><span class="wh">' + esc(atItem.nome) + '</span>' + (isFast ? '<span class="mono leader-tag">R\\u00c1PIDO</span>' : '') + '</span>' +
+            '<span class="metric-right"><span class="mono muted" style="font-size:1.15vh;margin-right:0.5vw">' + subMeta + '</span><span class="mono ' + tPill + '">' + formatMinDur(wv) + '</span></span>' +
+            '</div>' +
+            '<div class="bar-track" style="height:7px"><div class="bar-fill" style="width:' + wBarPct + '%;background:' + tCol + '"></div></div>' +
+            '</div>';
+        }
+        tHtml += '</div>';
+      }
+      var tHdrRight = '<span class="mono pill-bl">M\\u00e9dia ' + formatMinDur(attTime.teamAvgWaitMin) + '</span>';
+      return wrapPanel(surface, accent, variant,
+        renderPanelHdr('Tempo M\\u00e9dio \\u00b7 Atendentes', '1\\u00ba atendimento e resposta (DataCrazy)', tHdrRight) +
+        '<div class="card-body">' + tHtml + '</div>'
+      );
+    }
 
     if (id === 'panel_regioes') {
       var topRegIdx = -1;
@@ -1869,20 +2032,31 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
       (cfg.headerStyle !== 'compact' ? '<div class="clock-date" id="tv-clock-date">' + dateStr + '</div>' : '') +
       '</div></div></header>';
 
-    // KPI Block
+    // KPI Block (com suporte completo a largura, cor, estilo e título individual por kpiSlot)
     var kpiHtml = '';
-    if (cfg.kpis.length > 0 && cfg.kpiPosition !== 'hidden') {
+    var kSlots = (cfg.kpiSlots && cfg.kpiSlots.length) ? cfg.kpiSlots : [];
+    if (kSlots.length > 0 && cfg.kpiPosition !== 'hidden') {
+      var hasCustomSize = false;
+      for (var kci = 0; kci < kSlots.length; kci++) {
+        if (kSlots[kci].size && kSlots[kci].size !== 'sm') hasCustomSize = true;
+      }
       var kCols = '';
-      if (cfg.kpiLayout === 'hero-first' && cfg.kpis.length >= 2) {
+      if (hasCustomSize) {
+        var colArr = [];
+        for (var ksz = 0; ksz < kSlots.length; ksz++) {
+          colArr.push(kSlots[ksz].size === 'lg' ? '1.8fr' : kSlots[ksz].size === 'md' ? '1.35fr' : '1fr');
+        }
+        kCols = colArr.join(' ');
+      } else if (cfg.kpiLayout === 'hero-first' && kSlots.length >= 2) {
         var rest = [];
-        for (var kr = 1; kr < cfg.kpis.length; kr++) rest.push('1fr');
+        for (var kr = 1; kr < kSlots.length; kr++) rest.push('1fr');
         kCols = '1.5fr ' + rest.join(' ');
       } else {
-        kCols = 'repeat(' + cfg.kpis.length + ',minmax(0,1fr))';
+        kCols = 'repeat(' + kSlots.length + ',minmax(0,1fr))';
       }
       var kCards = '';
-      for (var ki = 0; ki < cfg.kpis.length; ki++) {
-        kCards += renderKpiCard(cfg.kpis[ki], data, cfg.kpis.length >= 5, cfg.kpiLayout, cfg.kpiLayout === 'hero-first' && ki === 0, theme, cfg.surfaceStyle, cfg.cardTopAccent);
+      for (var ki = 0; ki < kSlots.length; ki++) {
+        kCards += renderKpiCard(kSlots[ki], data, kSlots.length >= 5, cfg.kpiLayout, cfg.kpiLayout === 'hero-first' && ki === 0, theme, cfg.surfaceStyle, cfg.cardTopAccent);
       }
       var kModeCls = (cfg.kpiLayout === 'strip') ? 'layout-ribbon' : (cfg.kpiLayout === 'minimal') ? 'layout-minimal' : 'layout-cards';
       var kOuterCls = 'kpi-outer ' + kModeCls + ' surf-' + cfg.surfaceStyle + (cfg.kpiPosition === 'bottom' ? ' pos-bottom' : '');

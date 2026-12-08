@@ -1,7 +1,21 @@
 import { NextResponse } from 'next/server';
 import { PIPELINE_STATUS_ID } from '@/lib/constants';
-import { fetchPipelineStatusFull, fetchPipelineStatusIncremental } from '@/lib/datacrazy';
-import { mapRawToPipelineLeads } from '@/lib/domain';
+import {
+  fetchPipelineStatusFull,
+  fetchPipelineStatusIncremental,
+  fetchSingleLeadAndBusiness,
+} from '@/lib/datacrazy';
+import {
+  addDaysISO,
+  extractDateISO,
+  getAdditionalField,
+  mapRawToPipelineLeads,
+  mapSingleBusinessToLead,
+  mergeLeadAdditionalFields,
+  todaySP,
+} from '@/lib/domain';
+import { CAMPOS_DATACRAZY } from '@/lib/constants';
+import type { PipelineLead } from '@/lib/types';
 import {
   createServerReadClient,
   rpcFailSync,
@@ -44,8 +58,90 @@ async function runSync(options: {
     }
 
     if (effectiveMode === 'incremental') {
-      const raw = await fetchPipelineStatusIncremental(200);
-      const mappedLeads = mapRawToPipelineLeads(raw.stages, raw.businesses, raw.leadsMap);
+      const sb = createServerReadClient();
+      const yesterdayIso = addDaysISO(todaySP(), -1);
+      const { data: openQueueRows } = await sb
+        .from('pipeline_leads')
+        .select('lead_id')
+        .gte('dt_enviar', yesterdayIso)
+        .is('liberado_dia', null)
+        .limit(30);
+      const queueLeadIds = (openQueueRows || [])
+        .map((r: { lead_id?: string | null }) => r.lead_id)
+        .filter((id): id is string => Boolean(id));
+
+      const raw = await fetchPipelineStatusIncremental(150, queueLeadIds);
+      const mappedFromBiz = mapRawToPipelineLeads(raw.stages, raw.businesses, raw.leadsMap);
+
+      const upsertById = new Map<string, PipelineLead>();
+      for (const l of mappedFromBiz) upsertById.set(l.lead_id, l);
+
+      // Mescla leads cujos campos adicionais mudaram (ex.: LIBERADO DIA / DT A ENVIAR) sem mover o negócio
+      if (raw.leadsOnly.length > 0) {
+        const extraIds = raw.leadsOnly.map((l) => l.id).filter(Boolean);
+        const existingMap = new Map<string, PipelineLead>();
+        for (let i = 0; i < extraIds.length; i += 150) {
+          const slice = extraIds.slice(i, i + 150);
+          const { data: existingRows } = await sb
+            .from('pipeline_leads')
+            .select('*')
+            .in('lead_id', slice);
+          for (const row of (existingRows || []) as PipelineLead[]) {
+            existingMap.set(row.lead_id, row);
+          }
+        }
+
+        const stageOrderMap: Record<string, number> = {};
+        const stageNameMap: Record<string, string> = {};
+        const validStageIds = new Set<string>();
+        raw.stages.forEach((s) => {
+          stageOrderMap[s.id] = s.index;
+          stageNameMap[s.id] = s.name;
+          validStageIds.add(s.id);
+        });
+
+        const brandNewLeads: typeof raw.leadsOnly = [];
+        for (const leadObj of raw.leadsOnly) {
+          if (!leadObj.id || upsertById.has(leadObj.id)) continue;
+          const existing = existingMap.get(leadObj.id);
+          if (existing) {
+            upsertById.set(leadObj.id, mergeLeadAdditionalFields(existing, leadObj));
+          } else {
+            const hasDate =
+              Boolean(extractDateISO(getAdditionalField(leadObj, CAMPOS_DATACRAZY.dtEnviar))) ||
+              Boolean(extractDateISO(getAdditionalField(leadObj, CAMPOS_DATACRAZY.liberadoDia)));
+            if (hasDate && brandNewLeads.length < 6) {
+              brandNewLeads.push(leadObj);
+            }
+          }
+        }
+
+        // Busca o negócio na pipeline Status apenas para eventuais leads novos ausentes no Supabase
+        for (let i = 0; i < brandNewLeads.length; i += 4) {
+          const batch = brandNewLeads.slice(i, i + 4);
+          const resolved = await Promise.all(
+            batch.map((l) =>
+              fetchSingleLeadAndBusiness({ leadId: l.id, validStageIds }).catch(() => ({
+                lead: null,
+                business: null,
+              }))
+            )
+          );
+          for (const item of resolved) {
+            if (item.lead && item.business) {
+              const mapped = mapSingleBusinessToLead(
+                item.business,
+                item.lead,
+                stageOrderMap,
+                stageNameMap
+              );
+              upsertById.set(mapped.lead_id, mapped);
+            }
+          }
+        }
+      }
+
+      const mappedLeads = Array.from(upsertById.values());
 
       if (mappedLeads.length > 0) {
         await rpcUpsertLeadsInBatches(mappedLeads, 500);
@@ -71,6 +167,7 @@ async function runSync(options: {
         skipped: false,
         mode: 'incremental',
         updatedLeads: mappedLeads.length,
+        mergedLeadOnlyCount: mappedLeads.length - mappedFromBiz.length,
         totalBusinesses: raw.totalBusinesses,
         totalLeads: finalized.total_leads,
         durationMs,

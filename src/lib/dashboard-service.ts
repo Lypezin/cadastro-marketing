@@ -14,6 +14,7 @@ import {
   computeWeekOverWeek,
   todaySP,
 } from '@/lib/domain';
+import { emptyAttendantTimeSummary, fetchAttendantResponseTimes } from '@/lib/datacrazy';
 import { createServerReadClient, fetchAllPipelineLeadsFromDB } from '@/lib/supabase-server';
 import { sanitizeTvConfig } from '@/lib/tv-config';
 import type { DashboardFullPayload, DashboardTVPayload, PipelineStage, SyncState } from '@/lib/types';
@@ -38,13 +39,14 @@ export async function buildDashboardPayload(
 
   const sb = createServerReadClient();
 
-  const [leads, syncRes, costsRes, periodCostsRes, stagesRes, tvCfgRes] = await Promise.all([
+  const [leads, syncRes, costsRes, periodCostsRes, stagesRes, tvCfgRes, attendantTime] = await Promise.all([
     fetchAllPipelineLeadsFromDB(),
     sb.from('sync_state').select('*').eq('id', 'main').maybeSingle(),
     mode === 'tv' ? Promise.resolve({ data: [] }) : sb.from('daily_costs').select('ref_date, custo'),
     mode === 'tv' ? Promise.resolve({ data: [] }) : sb.from('period_costs').select('period_key, custo'),
     sb.from('pipeline_stages').select('*').order('stage_index', { ascending: true }),
     sb.from('tv_layout_config').select('config').eq('id', 'default').maybeSingle(),
+    fetchAttendantResponseTimes(250).catch(() => emptyAttendantTimeSummary()),
   ]);
 
   const dailyCosts: Record<string, number> = {};
@@ -124,6 +126,7 @@ export async function buildDashboardPayload(
     slaRadar,
     subpracaModal,
     weekOverWeek,
+    attendantTime,
     tvConfig,
     custoDia,
     custoSemana,

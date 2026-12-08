@@ -1252,6 +1252,7 @@ export default function DashboardPage() {
                 <PerformanceView
                   leads={data.leads}
                   todayIso={data.hoje}
+                  attendantTime={data.attendantTime}
                   onSelectDate={(iso) => {
                     setRangeStart(iso);
                     setRangeEnd(iso);

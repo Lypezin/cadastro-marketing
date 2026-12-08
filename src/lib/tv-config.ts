@@ -6,11 +6,27 @@ export type TvKpiId =
   | 'kpi_eficiencia_7d'
   | 'kpi_ritmo_mes'
   | 'kpi_velocidade_d0'
-  | 'kpi_sla_aberto';
+  | 'kpi_sla_aberto'
+  | 'kpi_tempo_medio';
+
+export type TvKpiSize = 'sm' | 'md' | 'lg';
+export type TvKpiStyle = 'default' | 'compact' | 'highlight';
+export type TvKpiColorMode = 'auto' | 'primary' | 'secondary' | 'amber' | 'neutral';
+
+export interface TvKpiSlot {
+  id: TvKpiId;
+  size: TvKpiSize;
+  style: TvKpiStyle;
+  accent: 'brand' | 'none';
+  colorMode: TvKpiColorMode;
+  showMeta: boolean;
+  customLabel?: string;
+}
 
 export type TvPanelId =
   | 'panel_regioes'
   | 'panel_atendentes'
+  | 'panel_tempo_atendentes'
   | 'panel_fila'
   | 'panel_funil_etapas'
   | 'panel_feed_recente'
@@ -68,7 +84,7 @@ export type TvBgMotion = 'slow' | 'normal' | 'fast';
 export type TvBgIntensity = 'subtle' | 'balanced' | 'vivid';
 export type TvCardRadius = 'sharp' | 'rounded' | 'pill';
 export type TvBorderStyle = 'subtle' | 'normal' | 'strong' | 'accent';
-export type TvFontScale = 'normal' | 'large' | 'xlarge';
+export type TvFontScale = 'normal' | 'large' | 'xlarge' | 'tv40';
 
 export interface TvBgPatternMeta {
   id: TvBgPattern;
@@ -268,6 +284,7 @@ export interface TvConfig {
   density: TvDensity;
   headerStyle: TvHeaderStyle;
   kpis: TvKpiId[];
+  kpiSlots: TvKpiSlot[];
   slide1Slots: TvPanelSlot[];
   slide2Slots: TvPanelSlot[];
   slide1Panels: TvPanelId[];
@@ -357,6 +374,13 @@ export const TV_KPI_CATALOG: TvKpiMeta[] = [
     description: 'Total na fila global (todas as datas) + quantos estão >72h',
     accent: '#F59E0B',
   },
+  {
+    id: 'kpi_tempo_medio',
+    label: 'Tempo Médio (Equipe)',
+    shortLabel: 'Tempo Médio',
+    description: 'Tempo médio de 1º atendimento no DataCrazy + atendente mais rápido',
+    accent: '#38BDF8',
+  },
 ];
 
 export const TV_PANEL_CATALOG: TvPanelMeta[] = [
@@ -373,6 +397,14 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
     label: 'Ranking de Atendentes',
     shortLabel: 'Atendentes',
     description: 'Ordenado ao vivo por desempenho com destaque para o líder do dia',
+    category: 'ao-vivo',
+    recommendedSpan: 4,
+  },
+  {
+    id: 'panel_tempo_atendentes',
+    label: 'Tempo Médio por Atendente',
+    shortLabel: 'Tempo Atend.',
+    description: 'Tempo médio de 1º atendimento, resposta e chats ativos no DataCrazy por atendente',
     category: 'ao-vivo',
     recommendedSpan: 4,
   },
@@ -466,6 +498,18 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
   },
 ];
 
+export function defaultKpiSlot(id: TvKpiId): TvKpiSlot {
+  return {
+    id,
+    size: 'sm',
+    style: 'default',
+    accent: 'brand',
+    colorMode: 'auto',
+    showMeta: true,
+    customLabel: '',
+  };
+}
+
 function slot(
   id: TvPanelId,
   colSpan: TvPanelSpan,
@@ -521,6 +565,13 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   density: 'balanced',
   headerStyle: 'editorial',
   kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando', 'kpi_velocidade_d0'],
+  kpiSlots: [
+    defaultKpiSlot('kpi_enviados'),
+    defaultKpiSlot('kpi_liberados'),
+    defaultKpiSlot('kpi_comecou_ontem'),
+    defaultKpiSlot('kpi_aguardando'),
+    defaultKpiSlot('kpi_velocidade_d0'),
+  ],
   slide1Slots: [
     slot('panel_regioes', 4, 1, 'default', 'brand'),
     slot('panel_atendentes', 4, 1, 'default', 'brand'),
@@ -534,7 +585,7 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   slide2Panels: ['panel_evolucao_7d', 'panel_leadtime'],
 };
 
-/** 6 padrões puros de layout (não sobrescrevem as cores/fundo escolhidos pelo usuário) */
+/** 7 padrões puros de layout (não sobrescrevem as cores/fundo escolhidos pelo usuário) */
 export interface TvLayoutPreset {
   id: string;
   name: string;
@@ -551,10 +602,42 @@ export interface TvLayoutPreset {
     | 'kpis'
     | 'slide1Slots'
     | 'slide2Slots'
-  >;
+  > & {
+    fontScale?: TvFontScale;
+    kpiSlots?: TvKpiSlot[];
+  };
 }
 
 export const TV_PRESETS: TvLayoutPreset[] = [
+  {
+    id: 'tv-40-sala',
+    name: 'TV ≤40″ (Sala)',
+    tag: 'Leitura à Distância',
+    description: 'Ideal para TVs de 32″ a 40″: números gigantes, 3 KPIs largos e 2 painéis por slide.',
+    layout: {
+      mode: 'carousel',
+      fontScale: 'tv40',
+      kpiLayout: 'bento',
+      kpiPosition: 'top',
+      density: 'compact',
+      headerStyle: 'compact',
+      showBottomTicker: true,
+      kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_aguardando'],
+      kpiSlots: [
+        defaultKpiSlot('kpi_enviados'),
+        { ...defaultKpiSlot('kpi_liberados'), style: 'highlight' },
+        defaultKpiSlot('kpi_aguardando'),
+      ],
+      slide1Slots: [
+        slot('panel_regioes', 6, 1, 'expanded'),
+        slot('panel_atendentes', 6, 1, 'expanded'),
+      ],
+      slide2Slots: [
+        slot('panel_tempo_atendentes', 6, 1, 'expanded'),
+        slot('panel_fila', 6, 1, 'expanded'),
+      ],
+    },
+  },
   {
     id: 'operacao-padrao',
     name: 'Operação Padrão',
@@ -720,8 +803,35 @@ const VALID_MOTIONS = new Set<string>(['slow', 'normal', 'fast']);
 const VALID_BG_INTENSITIES = new Set<string>(['subtle', 'balanced', 'vivid']);
 const VALID_RADII = new Set<string>(['sharp', 'rounded', 'pill']);
 const VALID_BORDERS = new Set<string>(['subtle', 'normal', 'strong', 'accent']);
-const VALID_FONT_SCALES = new Set<string>(['normal', 'large', 'xlarge']);
+const VALID_FONT_SCALES = new Set<string>(['normal', 'large', 'xlarge', 'tv40']);
+const VALID_KPI_SIZES = new Set<string>(['sm', 'md', 'lg']);
+const VALID_KPI_STYLES = new Set<string>(['default', 'compact', 'highlight']);
+const VALID_KPI_COLORS = new Set<string>(['auto', 'primary', 'secondary', 'amber', 'neutral']);
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+function sanitizeKpiSlots(rawSlots: unknown, fallbackIds: TvKpiId[]): TvKpiSlot[] {
+  if (!Array.isArray(rawSlots)) {
+    return fallbackIds.map((id) => defaultKpiSlot(id));
+  }
+  const seen = new Set<string>();
+  const out: TvKpiSlot[] = [];
+  for (const item of rawSlots) {
+    if (!item || typeof item !== 'object') continue;
+    const o = item as Record<string, unknown>;
+    const id = typeof o.id === 'string' && VALID_KPI_IDS.has(o.id) ? (o.id as TvKpiId) : null;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const size = (VALID_KPI_SIZES.has(String(o.size)) ? o.size : 'sm') as TvKpiSize;
+    const style = (VALID_KPI_STYLES.has(String(o.style)) ? o.style : 'default') as TvKpiStyle;
+    const accent: 'brand' | 'none' = o.accent === 'none' ? 'none' : 'brand';
+    const colorMode = (VALID_KPI_COLORS.has(String(o.colorMode)) ? o.colorMode : 'auto') as TvKpiColorMode;
+    const showMeta = o.showMeta !== false;
+    const customLabel = typeof o.customLabel === 'string' ? o.customLabel.trim().slice(0, 28) : '';
+    out.push({ id, size, style, accent, colorMode, showMeta, customLabel });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
 
 const LEGACY_THEME_MAP: Record<string, { preset: TvThemePreset; primary: string; secondary: string }> = {
   'carbon-amber': { preset: 'graphite', primary: '#F59E0B', secondary: '#10B981' },
@@ -839,9 +949,12 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
   const headerStyle: TvHeaderStyle =
     obj.headerStyle === 'compact' || obj.headerStyle === 'minimal' ? obj.headerStyle : 'editorial';
 
-  const kpis = Array.isArray(obj.kpis)
+  const rawKpiIds = Array.isArray(obj.kpis)
     ? Array.from(new Set(obj.kpis.filter((k): k is TvKpiId => typeof k === 'string' && VALID_KPI_IDS.has(k)))).slice(0, 6)
     : DEFAULT_TV_CONFIG.kpis;
+
+  const kpiSlots = sanitizeKpiSlots(obj.kpiSlots, rawKpiIds);
+  const kpis = kpiSlots.map((k) => k.id);
 
   const legacySlide1 = Array.isArray(obj.slide1Panels)
     ? Array.from(new Set(obj.slide1Panels.filter((p): p is TvPanelId => typeof p === 'string' && VALID_PANEL_IDS.has(p)))).slice(0, 6)
@@ -884,6 +997,7 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
     density,
     headerStyle,
     kpis,
+    kpiSlots,
     slide1Slots: finalSlide1,
     slide2Slots,
     slide1Panels: finalSlide1.map((s) => s.id),

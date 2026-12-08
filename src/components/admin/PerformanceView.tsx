@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Bike, Clock, MapPin } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Bike, Clock, MapPin, Timer } from 'lucide-react';
 import { ActivityHeatmap } from '@/components/ui/ActivityHeatmap';
 import { ConversionBar } from '@/components/ui/ConversionBar';
 import { RadialGauge } from '@/components/ui/RadialGauge';
@@ -27,7 +27,16 @@ import {
   computeWeekOverWeek,
   findAtendenteIndex,
 } from '@/lib/domain';
-import type { PipelineLead } from '@/lib/types';
+import type { AttendantTimeSummary, PipelineLead } from '@/lib/types';
+
+function formatMinutesLabel(min: number | null | undefined): string {
+  if (min === null || min === undefined || Number.isNaN(min)) return '—';
+  if (min < 1) return '<1m';
+  if (min < 60) return `${Math.round(min)}m`;
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
 
 const TOOLTIP_STYLE = {
   backgroundColor: '#111114',
@@ -40,6 +49,7 @@ const TOOLTIP_STYLE = {
 export function PerformanceView({
   leads,
   todayIso,
+  attendantTime,
   onSelectDate,
   onInspectMatrixCell,
   onInspectSubpraca,
@@ -47,6 +57,7 @@ export function PerformanceView({
 }: {
   leads: PipelineLead[];
   todayIso: string;
+  attendantTime?: AttendantTimeSummary;
   onSelectDate: (iso: string) => void;
   onInspectMatrixCell: (attendantName: string, regionValor: string) => void;
   onInspectSubpraca?: (subpraca: string) => void;
@@ -166,6 +177,105 @@ export function PerformanceView({
         </div>
         <ActivityHeatmap days={heatmap} metric={heatMetric} onSelectDate={onSelectDate} />
       </SpotlightCard>
+
+      {/* TEMPO MÉDIO POR ATENDENTE (DATACRAZY CONVERSAS) */}
+      {attendantTime && attendantTime.attendants.length > 0 && (
+        <SpotlightCard className="p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Timer className="h-4 w-4 text-[#0A66FF]" />
+                Tempo Médio por Atendente (DataCrazy)
+              </h3>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Tempo médio de 1º atendimento (espera) e resposta nos chats ativos ({attendantTime.totalConversations} conversas recentes)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="rounded-md border border-white/[0.08] bg-[#0D0D11] px-2.5 py-1 text-zinc-300">
+                Equipe 1º atend.:{' '}
+                <strong className="text-white">{formatMinutesLabel(attendantTime.teamAvgWaitMin)}</strong>
+              </span>
+              {attendantTime.teamAvgRespMin !== null && (
+                <span className="rounded-md border border-white/[0.08] bg-[#0D0D11] px-2.5 py-1 text-zinc-300">
+                  Resposta:{' '}
+                  <strong className="text-white">{formatMinutesLabel(attendantTime.teamAvgRespMin)}</strong>
+                </span>
+              )}
+              {attendantTime.fastestAttendant && (
+                <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-emerald-400">
+                  Mais rápido: <strong>{attendantTime.fastestAttendant.nome}</strong> (
+                  {formatMinutesLabel(attendantTime.fastestAttendant.avgWaitMin)})
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(() => {
+              const maxWait = Math.max(
+                15,
+                ...attendantTime.attendants.map((a) => a.avgWaitMin ?? 0)
+              );
+              return attendantTime.attendants.map((att, idx) => {
+                const wait = att.avgWaitMin;
+                const pct = wait !== null ? Math.min(100, Math.max(8, Math.round((wait / maxWait) * 100))) : 0;
+                const barColor =
+                  wait === null
+                    ? '#52525B'
+                    : wait <= 12
+                      ? '#10B981'
+                      : wait <= 30
+                        ? '#0A66FF'
+                        : '#F59E0B';
+                return (
+                  <div
+                    key={att.nome}
+                    className="rounded-xl border border-white/[0.07] bg-[#0D0D11] p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] font-mono text-[11px] font-semibold text-zinc-200"
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="truncate text-xs font-semibold text-white">{att.nome}</span>
+                      </div>
+                      <span
+                        className="shrink-0 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold"
+                        style={{
+                          borderColor: `${barColor}44`,
+                          backgroundColor: `${barColor}1A`,
+                          color: wait === null ? '#71717A' : barColor === '#0A66FF' ? '#60A5FA' : barColor,
+                        }}
+                      >
+                        {formatMinutesLabel(wait)}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5">
+                      <ConversionBar percent={pct} color={barColor} className="h-1.5" />
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                      <span>
+                        Resp.: <strong className="text-zinc-300">{formatMinutesLabel(att.avgRespMin)}</strong>
+                      </span>
+                      <span>
+                        <strong className="text-zinc-300">{att.activeChats}</strong> chats
+                        {att.pendingChats > 0 && (
+                          <span className="text-amber-300"> · {att.pendingChats} pend.</span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        </SpotlightCard>
+      )}
 
       {/* COMPARATIVO SEMANAL (WoW) + SUBPRAÇAS & MODAL */}
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
