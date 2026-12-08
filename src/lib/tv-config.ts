@@ -14,7 +14,9 @@ export type TvPanelId =
   | 'panel_feed_recente'
   | 'panel_evolucao_7d'
   | 'panel_ifood'
-  | 'panel_mensal';
+  | 'panel_mensal'
+  | 'panel_heatmap'
+  | 'panel_leadtime';
 
 export interface TvConfig {
   mode: 'carousel' | 'single';
@@ -22,6 +24,7 @@ export interface TvConfig {
   ambientIntensity: 'highlight' | 'subtle' | 'off';
   celebrationVisual: boolean;
   celebrationSound: boolean;
+  showBottomTicker: boolean;
   kpis: TvKpiId[];
   slide1Panels: TvPanelId[];
   slide2Panels: TvPanelId[];
@@ -101,8 +104,8 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
   },
   {
     id: 'panel_funil_etapas',
-    label: 'Funil da Pipeline Status',
-    description: 'Volume de leads por etapa da pipeline para enxergar gargalos na hora',
+    label: 'Funil Pipeline Status',
+    description: 'Volume de leads por etapa da pipeline para enxergar gargalos',
     category: 'pipeline',
   },
   {
@@ -129,6 +132,18 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
     description: 'Totais mensais de Enviados, Liberados e Rodou + média/dia e projeção',
     category: 'tendencia',
   },
+  {
+    id: 'panel_heatmap',
+    label: 'Mapa de Calor (8 Semanas)',
+    description: 'Matriz de intensidade diária de liberações nas últimas 8 semanas',
+    category: 'tendencia',
+  },
+  {
+    id: 'panel_leadtime',
+    label: 'Velocidade de Liberação',
+    description: 'Tempo entre envio e liberação (D+0, D+1, D+2+) e funil de conversão',
+    category: 'pipeline',
+  },
 ];
 
 export const DEFAULT_TV_CONFIG: TvConfig = {
@@ -137,10 +152,59 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   ambientIntensity: 'highlight',
   celebrationVisual: true,
   celebrationSound: false,
+  showBottomTicker: true,
   kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando'],
   slide1Panels: ['panel_regioes', 'panel_atendentes', 'panel_fila'],
-  slide2Panels: ['panel_mensal', 'panel_evolucao_7d', 'panel_ifood'],
+  slide2Panels: ['panel_mensal', 'panel_evolucao_7d', 'panel_leadtime'],
 };
+
+export const TV_PRESETS: Array<{ id: string; name: string; description: string; config: TvConfig }> = [
+  {
+    id: 'operacao',
+    name: 'Operação Ao Vivo',
+    description: 'Equilíbrio ideal: Hoje + Fila no Slide 1 e Consolidado + Velocidade no Slide 2',
+    config: DEFAULT_TV_CONFIG,
+  },
+  {
+    id: 'warroom',
+    name: 'Sala de Guerra',
+    description: 'Máxima densidade: 6 KPIs, Funil, Feed ao vivo, Ranking e Mapa de Calor',
+    config: {
+      mode: 'carousel',
+      carouselIntervalSec: 25,
+      ambientIntensity: 'highlight',
+      celebrationVisual: true,
+      celebrationSound: false,
+      showBottomTicker: true,
+      kpis: [
+        'kpi_enviados',
+        'kpi_liberados',
+        'kpi_comecou_ontem',
+        'kpi_aguardando',
+        'kpi_eficiencia_7d',
+        'kpi_ritmo_mes',
+      ],
+      slide1Panels: ['panel_regioes', 'panel_atendentes', 'panel_fila', 'panel_feed_recente'],
+      slide2Panels: ['panel_evolucao_7d', 'panel_funil_etapas', 'panel_heatmap', 'panel_ifood'],
+    },
+  },
+  {
+    id: 'executivo',
+    name: 'Executivo Minimalista',
+    description: 'Tela limpa e direta focada em ritmo, conversão e tendência de 8 semanas',
+    config: {
+      mode: 'single',
+      carouselIntervalSec: 40,
+      ambientIntensity: 'subtle',
+      celebrationVisual: true,
+      celebrationSound: false,
+      showBottomTicker: true,
+      kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_eficiencia_7d', 'kpi_ritmo_mes'],
+      slide1Panels: ['panel_evolucao_7d', 'panel_leadtime', 'panel_heatmap'],
+      slide2Panels: [],
+    },
+  },
+];
 
 const VALID_KPI_IDS = new Set<string>(TV_KPI_CATALOG.map((k) => k.id));
 const VALID_PANEL_IDS = new Set<string>(TV_PANEL_CATALOG.map((p) => p.id));
@@ -176,6 +240,7 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
     ambientIntensity,
     celebrationVisual: obj.celebrationVisual !== false,
     celebrationSound: obj.celebrationSound === true,
+    showBottomTicker: obj.showBottomTicker !== false,
     kpis,
     slide1Panels: slide1Panels.length > 0 ? slide1Panels : DEFAULT_TV_CONFIG.slide1Panels,
     slide2Panels,

@@ -413,23 +413,25 @@ export default function TVPage() {
       </header>
 
       {/* BODY MODULAR */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-[1.6vh] px-[2.4vw] py-[1.8vh]">
-        {/* Faixa de KPIs configuráveis (some automaticamente se o usuário desligar todos) */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-[1.5vh] px-[2.4vw] py-[1.6vh]">
+        {/* Faixa de KPIs configuráveis com Double-Bezel */}
         {tvConfig.kpis.length > 0 && (
-          <section
-            className={`surface-card grid shrink-0 divide-x divide-white/[0.07] overflow-hidden rounded-2xl ${kpiGridColsClass(
-              tvConfig.kpis.length
-            )}`}
-          >
-            {tvConfig.kpis.map((kpiId) => (
-              <TvKpiCard
-                key={kpiId}
-                id={kpiId}
-                data={data}
-                compact={tvConfig.kpis.length >= 5}
-              />
-            ))}
-          </section>
+          <div className="bezel-shell shrink-0">
+            <section
+              className={`bezel-core grid divide-x divide-white/[0.07] overflow-hidden ${kpiGridColsClass(
+                tvConfig.kpis.length
+              )}`}
+            >
+              {tvConfig.kpis.map((kpiId) => (
+                <TvKpiCard
+                  key={kpiId}
+                  id={kpiId}
+                  data={data}
+                  compact={tvConfig.kpis.length >= 5}
+                />
+              ))}
+            </section>
+          </div>
         )}
 
         {/* Área de Painéis Modulares com transição suave entre slides */}
@@ -440,7 +442,7 @@ export default function TVPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
               className={`grid h-full min-h-0 gap-[1.3vw] ${panelGridClass(activePanels)}`}
             >
               {activePanels.map((panelId) => (
@@ -454,6 +456,39 @@ export default function TVPage() {
             </motion.section>
           </AnimatePresence>
         </div>
+
+        {/* Ticker Operacional Discreto no Rodapé */}
+        {tvConfig.showBottomTicker && data.insights && (
+          <footer className="flex shrink-0 items-center justify-between rounded-xl border border-white/[0.06] bg-[#111114]/75 px-[1.4vw] py-[0.85vh] font-mono text-[1.25vh] text-zinc-400">
+            <div className="flex items-center gap-[1.6vw] truncate">
+              <span className="inline-flex items-center gap-1.5 text-zinc-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" />
+                Líder:{' '}
+                <strong className="text-white">
+                  {data.insights.topAttendant
+                    ? `${data.insights.topAttendant.name} (${data.insights.topAttendant.lib} lib)`
+                    : '—'}
+                </strong>
+              </span>
+              <span className="text-zinc-700">|</span>
+              <span>
+                Praça destaque:{' '}
+                <strong className="text-zinc-200">
+                  {data.insights.topRegion ? data.insights.topRegion.name : '—'}
+                </strong>
+              </span>
+              <span className="text-zinc-700">|</span>
+              <span>
+                Mesmo dia (D+0):{' '}
+                <strong className="text-emerald-400">{data.insights.sameDayRatePct}%</strong>
+                <span className="text-zinc-500"> · média {data.insights.avgLeadTimeDays}d</span>
+              </span>
+            </div>
+            <div className="shrink-0 text-zinc-500">
+              Pipeline Status · <span className="text-zinc-300">{syncState.total_leads}</span> leads ativos
+            </div>
+          </footer>
+        )}
       </div>
     </div>
   );

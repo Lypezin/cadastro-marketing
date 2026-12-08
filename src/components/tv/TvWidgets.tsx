@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2 } from 'lucide-react';
+import { ActivityHeatmap } from '@/components/ui/ActivityHeatmap';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { ConversionBar } from '@/components/ui/ConversionBar';
 import { RadialGauge } from '@/components/ui/RadialGauge';
@@ -217,7 +218,7 @@ export function TvPanelWidget({
   data: DashboardTVPayload;
   queuePage: number;
 }) {
-  const { daySummary, sevenDays, monthly, ifood, stageFunnel, recentActivity } = data;
+  const { daySummary, sevenDays, monthly, ifood, stageFunnel, recentActivity, heatmap, leadTime } = data;
 
   const rankedAtendentes = useMemo(() => {
     const list = [...daySummary.porAtendente];
@@ -636,6 +637,68 @@ export function TvPanelWidget({
                     proj. <span className="text-zinc-300">{row.proj}</span>
                   </div>
                 </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'panel_heatmap': {
+      const last56 = (heatmap || []).slice(-56);
+      return (
+        <div className="surface-card flex h-full min-h-0 flex-col justify-between rounded-2xl px-[1.5vw] py-[1.6vh]">
+          <div className="mb-[1vh] flex items-center justify-between">
+            <div>
+              <h2 className="text-[1.85vh] font-semibold tracking-tight text-white">
+                Mapa de Calor · Liberações
+              </h2>
+              <p className="text-[1.2vh] text-zinc-500">Últimas 8 semanas de ritmo diário</p>
+            </div>
+            <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[1.25vh] text-emerald-400">
+              {last56.reduce((s, d) => s + d.lib, 0)} lib
+            </span>
+          </div>
+          <div className="my-auto">
+            <ActivityHeatmap days={last56} metric="lib" compact />
+          </div>
+        </div>
+      );
+    }
+
+    case 'panel_leadtime':
+      return (
+        <div className="surface-card flex h-full min-h-0 flex-col justify-between rounded-2xl px-[1.5vw] py-[1.6vh]">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-[1.85vh] font-semibold tracking-tight text-white">
+                Velocidade de Liberação
+              </h2>
+              <p className="font-mono text-[1.2vh] text-zinc-500">
+                Últimos 30 dias · média {leadTime?.avgDays ?? 0}d ({leadTime?.sampleSize ?? 0} amostras)
+              </p>
+            </div>
+            <RadialGauge
+              percent={leadTime?.sameDayPct ?? 0}
+              size={60}
+              strokeWidth={5}
+              color="#10B981"
+            />
+          </div>
+
+          <div className="mt-[1.4vh] flex min-h-0 flex-1 flex-col justify-between py-[0.4vh]">
+            {(leadTime?.buckets || []).map((b, idx) => (
+              <div key={b.label} className="space-y-[0.5vh]">
+                <div className="flex items-center justify-between text-[1.5vh]">
+                  <span className="text-zinc-300">{b.label}</span>
+                  <span className="font-mono tabular-nums text-white">
+                    {b.count} <span className="text-[1.2vh] text-zinc-500">({b.pct}%)</span>
+                  </span>
+                </div>
+                <ConversionBar
+                  percent={Math.max(b.count > 0 ? 3 : 0, b.pct)}
+                  color={idx === 0 ? '#10B981' : idx === 1 ? '#0A66FF' : '#71717A'}
+                  className="h-[0.65vh]"
+                />
               </div>
             ))}
           </div>

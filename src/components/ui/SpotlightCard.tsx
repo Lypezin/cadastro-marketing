@@ -6,9 +6,11 @@ import { cn } from '@/lib/cn';
 export function SpotlightCard({
   children,
   className,
+  bezel = false,
 }: {
   children: React.ReactNode;
   className?: string;
+  bezel?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -19,6 +21,20 @@ export function SpotlightCard({
     el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
     el.style.setProperty('--my', `${e.clientY - rect.top}px`);
   };
+
+  if (bezel) {
+    return (
+      <div className="bezel-shell">
+        <div
+          ref={ref}
+          onMouseMove={handleMove}
+          className={cn('spotlight-card bezel-core', className)}
+        >
+          {children}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

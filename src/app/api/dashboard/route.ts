@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import {
+  addDaysISO,
   computeDaySummary,
+  computeHeatmapDays,
   computeIfoodSummary,
+  computeLeadTimeMetrics,
   computeMonthlySummary,
+  computeOperationalInsights,
   computeRecentActivity,
   computeSevenDaysSummary,
   computeStageFunnel,
@@ -73,6 +77,14 @@ export async function GET(request: Request) {
     const ifood = computeIfoodSummary(leads, hoje, ifoodDays);
     const stageFunnel = computeStageFunnel(leads, stages);
     const recentActivity = computeRecentActivity(leads, hoje, 14);
+    const heatmap = computeHeatmapDays(leads, hoje, 84);
+    const leadTime = computeLeadTimeMetrics(leads, addDaysISO(hoje, -29), hoje);
+    const insights = computeOperationalInsights(
+      daySummary.totais.env > 0 ? daySummary.porAtendente : sevenDays.porAtendente,
+      daySummary.totais.env > 0 ? daySummary.porRegiao : sevenDays.porRegiao,
+      daySummary.filaAguardando,
+      leadTime
+    );
 
     if (mode === 'tv') {
       const payload: DashboardTVPayload = {
@@ -84,6 +96,9 @@ export async function GET(request: Request) {
         ifood,
         stageFunnel,
         recentActivity,
+        heatmap,
+        leadTime,
+        insights,
         tvConfig,
         custoDia,
         custoSemana,
@@ -103,6 +118,9 @@ export async function GET(request: Request) {
       ifood,
       stageFunnel,
       recentActivity,
+      heatmap,
+      leadTime,
+      insights,
       tvConfig,
       custoDia,
       custoSemana,

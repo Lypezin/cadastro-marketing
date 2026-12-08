@@ -14,8 +14,11 @@ import {
 import type {
   DailySeriesPoint,
   DaySummary,
+  HeatmapDay,
   IfoodSummary,
+  LeadTimeMetrics,
   MonthlySummary,
+  OperationalInsights,
   PipelineLead,
   PipelineStage,
   RangeSummary,
@@ -23,6 +26,7 @@ import type {
   RowMetric,
   SevenDaysSummary,
   StageFunnelItem,
+  WeekdayStat,
 } from './types';
 
 // ============================================================
@@ -778,6 +782,167 @@ export function computeRecentActivity(
       last_moved_at: l.last_moved_at,
       isLiberadoHoje: l.liberado_dia === todayIso,
     }));
+}
+
+// ============================================================
+// HEATMAP (84 DIAS), LEAD TIME (D+0/D+1/D+2+), DIA DA SEMANA E INSIGHTS
+// ============================================================
+
+export function computeHeatmapDays(
+  leads: PipelineLead[],
+  todayIso: string,
+  totalDays = 84
+): HeatmapDay[] {
+  const startIso = addDaysISO(todayIso, -(totalDays - 1));
+  const map: Record<string, HeatmapDay> = {};
+
+  for (let i = 0; i < totalDays; i++) {
+    const d = addDaysISO(startIso, i);
+    const [y, m, day] = d.split('-').map(Number);
+    const weekday = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+    map[d] = { date: d, weekday, env: 0, lib: 0, rod: 0 };
+  }
+
+  for (const l of leads) {
+    if (l.dt_enviar && map[l.dt_enviar]) map[l.dt_enviar].env++;
+    if (l.liberado_dia && map[l.liberado_dia]) map[l.liberado_dia].lib++;
+    if (l.rodou_dia && map[l.rodou_dia]) map[l.rodou_dia].rod++;
+  }
+
+  return Object.values(map);
+}
+
+export function computeLeadTimeMetrics(
+  leads: PipelineLead[],
+  startIso?: string,
+  endIso?: string
+): LeadTimeMetrics {
+  let d0 = 0;
+  let d1 = 0;
+  let d2 = 0;
+  let d3plus = 0;
+  let sumDays = 0;
+  let sampleSize = 0;
+
+  for (const l of leads) {
+    if (!l.dt_enviar || !l.liberado_dia) continue;
+    if (startIso && l.liberado_dia < startIso) continue;
+    if (endIso && l.liberado_dia > endIso) continue;
+
+    const [sy, sm, sd] = l.dt_enviar.split('-').map(Number);
+    const [ey, em, ed] = l.liberado_dia.split('-').map(Number);
+    const delta = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000);
+    if (delta < 0 || delta > 60) continue;
+
+    sampleSize++;
+    sumDays += delta;
+    if (delta === 0) d0++;
+    else if (delta === 1) d1++;
+    else if (delta === 2) d2++;
+    else d3plus++;
+  }
+
+  const pct = (n: number) => (sampleSize > 0 ? Math.round((n / sampleSize) * 100) : 0);
+
+  return {
+    sampleSize,
+    avgDays: sampleSize > 0 ? Number((sumDays / sampleSize).toFixed(1)) : 0,
+    sameDayCount: d0,
+    sameDayPct: pct(d0),
+    buckets: [
+      { label: 'Mesmo dia (D+0)', count: d0, pct: pct(d0) },
+      { label: '1 dia (D+1)', count: d1, pct: pct(d1) },
+      { label: '2 dias (D+2)', count: d2, pct: pct(d2) },
+      { label: '3+ dias', count: d3plus, pct: pct(d3plus) },
+    ],
+  };
+}
+
+export function computeWeekdayPattern(
+  leads: PipelineLead[],
+  todayIso: string,
+  daysWindow = 30
+): WeekdayStat[] {
+  const startIso = addDaysISO(todayIso, -(daysWindow - 1));
+  const labels = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const stats: WeekdayStat[] = labels.map((label, dayIndex) => ({
+    dayIndex,
+    label,
+    env: 0,
+    lib: 0,
+    rod: 0,
+    taxaLib: 0,
+  }));
+
+  const dayOf = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  };
+
+  for (const l of leads) {
+    if (l.dt_enviar && l.dt_enviar >= startIso && l.dt_enviar <= todayIso) {
+      stats[dayOf(l.dt_enviar)].env++;
+    }
+    if (l.liberado_dia && l.liberado_dia >= startIso && l.liberado_dia <= todayIso) {
+      stats[dayOf(l.liberado_dia)].lib++;
+    }
+    if (l.rodou_dia && l.rodou_dia >= startIso && l.rodou_dia <= todayIso) {
+      stats[dayOf(l.rodou_dia)].rod++;
+    }
+  }
+
+  // Reordena de Segunda (1) até Domingo (0)
+  const ordered = [...stats.slice(1), stats[0]];
+  for (const s of ordered) {
+    s.taxaLib = s.env > 0 ? Math.round((s.lib / s.env) * 100) : 0;
+  }
+  return ordered;
+}
+
+export function computeOperationalInsights(
+  rowsAtendentes: RowMetric[],
+  rowsRegioes: RowMetric[],
+  filaAguardando: PipelineLead[],
+  leadTime: LeadTimeMetrics
+): OperationalInsights {
+  const namedAts = rowsAtendentes.filter((a) => a.rotulo !== 'Outros' && (a.lib > 0 || a.env > 0));
+  namedAts.sort((a, b) => b.lib - a.lib || b.env - a.env);
+  const topAt = namedAts[0]
+    ? {
+        name: namedAts[0].rotulo,
+        lib: namedAts[0].lib,
+        env: namedAts[0].env,
+        taxa: namedAts[0].env > 0 ? Math.round((namedAts[0].lib / namedAts[0].env) * 100) : 0,
+      }
+    : null;
+
+  const validRegs = rowsRegioes.filter((r) => r.rotulo !== SEM_REGIAO && (r.lib > 0 || r.env > 0));
+  validRegs.sort((a, b) => b.lib - a.lib || b.env - a.env);
+  const topReg = validRegs[0]
+    ? {
+        name: validRegs[0].rotulo,
+        lib: validRegs[0].lib,
+        env: validRegs[0].env,
+        taxa: validRegs[0].env > 0 ? Math.round((validRegs[0].lib / validRegs[0].env) * 100) : 0,
+      }
+    : null;
+
+  const stageCounts: Record<string, number> = {};
+  for (const f of filaAguardando) {
+    const key = f.etapa || 'Sem etapa';
+    stageCounts[key] = (stageCounts[key] || 0) + 1;
+  }
+  const topBottleneckEntry = Object.entries(stageCounts).sort((a, b) => b[1] - a[1])[0];
+
+  return {
+    topAttendant: topAt,
+    topRegion: topReg,
+    bottleneckStage: topBottleneckEntry
+      ? { name: topBottleneckEntry[0], count: topBottleneckEntry[1] }
+      : null,
+    sameDayRatePct: leadTime.sameDayPct,
+    avgLeadTimeDays: leadTime.avgDays,
+  };
 }
 
 // ============================================================

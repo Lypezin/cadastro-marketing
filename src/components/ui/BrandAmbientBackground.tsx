@@ -28,6 +28,8 @@ export function BrandAmbientBackground({
           opacity: isTv ? 0.55 : 0.35,
         }}
       />
+      {/* Textura física de film-grain fixo */}
+      <div className="film-grain absolute inset-0" />
 
       {mode !== 'off' && (
         <>

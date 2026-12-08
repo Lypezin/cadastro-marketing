@@ -28,6 +28,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  Gauge,
   Layers,
   LayoutGrid,
   Plug,
@@ -38,6 +39,7 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
+import { PerformanceView } from '@/components/admin/PerformanceView';
 import { TvBuilder } from '@/components/admin/TvBuilder';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
@@ -45,26 +47,31 @@ import { CommandPalette, type CommandItem } from '@/components/ui/CommandPalette
 import { ConversionBar } from '@/components/ui/ConversionBar';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { EntregoLogo } from '@/components/ui/EntregoLogo';
+import { LeadDrilldownDrawer, type DrilldownContext } from '@/components/ui/LeadDrilldownDrawer';
 import { LiveStatusPill } from '@/components/ui/LiveStatusPill';
+import { OperationalInsightsStrip } from '@/components/ui/OperationalInsightsStrip';
 import { RadialGauge } from '@/components/ui/RadialGauge';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { TrendBadge } from '@/components/ui/TrendBadge';
-import { CATEGORIAS_IFOOD, CORES_IFOOD } from '@/lib/constants';
+import { ATENDENTES, CATEGORIAS_IFOOD, CORES_IFOOD, REGIOES, SEM_REGIAO } from '@/lib/constants';
 import {
   addDaysISO,
   computeIfoodSummary,
+  computeLeadTimeMetrics,
   computeMonthlySummary,
+  computeOperationalInsights,
   computeRangeSummary,
   computeSevenDaysSummary,
+  findAtendenteIndex,
   formatDateBR,
 } from '@/lib/domain';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
 import type { TvConfig } from '@/lib/tv-config';
 import type { DashboardFullPayload, RowMetric } from '@/lib/types';
 
-type TabKey = 'geral' | '7dias' | 'mensal' | 'ifood' | 'base' | 'tv-builder';
+type TabKey = 'geral' | 'performance' | '7dias' | 'mensal' | 'ifood' | 'base' | 'tv-builder';
 type ChartKind = 'area' | 'bar';
 
 function formatTimeSP(iso: string | null | undefined): string {
@@ -99,6 +106,7 @@ function PrecisionTable({
   totais,
   rodLabel,
   showAvatar = false,
+  onRowClick,
 }: {
   title: string;
   colLabel: string;
@@ -106,12 +114,16 @@ function PrecisionTable({
   totais: { env: number; lib: number; rod: number; taxaLib: number };
   rodLabel: string;
   showAvatar?: boolean;
+  onRowClick?: (row: RowMetric) => void;
 }) {
   return (
     <SpotlightCard className="p-5">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-sm font-semibold tracking-tight text-white">{title}</h3>
-        <span className="font-mono text-[11px] text-zinc-500">{totais.taxaLib}% conv.</span>
+        <span className="font-mono text-[11px] text-zinc-500">
+          {onRowClick ? 'clique p/ inspecionar · ' : ''}
+          {totais.taxaLib}% conv.
+        </span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
@@ -127,8 +139,15 @@ function PrecisionTable({
           <tbody className="divide-y divide-white/[0.05] tabular-nums">
             {rows.map((r) => {
               const pct = r.env > 0 ? Math.round((r.lib / r.env) * 100) : 0;
+              const clickable = !!onRowClick && (r.env > 0 || r.lib > 0 || r.rod > 0);
               return (
-                <tr key={r.rotulo} className="transition-colors hover:bg-white/[0.02]">
+                <tr
+                  key={r.rotulo}
+                  onClick={() => clickable && onRowClick?.(r)}
+                  className={`transition-colors ${
+                    clickable ? 'cursor-pointer hover:bg-white/[0.04]' : 'hover:bg-white/[0.015]'
+                  }`}
+                >
                   <td className="py-2.5 font-medium text-zinc-200">
                     {showAvatar && (
                       <span className="mr-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] font-mono text-[11px] font-medium text-zinc-300 align-middle">
@@ -243,31 +262,9 @@ function TelemetryChart({
               <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
               <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-              <Area
-                type="monotone"
-                dataKey="env"
-                name="Enviados"
-                stroke="#0A66FF"
-                strokeWidth={2}
-                fill={`url(#${layoutId}-env)`}
-              />
-              <Area
-                type="monotone"
-                dataKey="lib"
-                name="Liberados"
-                stroke="#10B981"
-                strokeWidth={2}
-                fill={`url(#${layoutId}-lib)`}
-              />
-              <Area
-                type="monotone"
-                dataKey="rod"
-                name="Rodou"
-                stroke="#71717A"
-                strokeWidth={1.5}
-                strokeDasharray="4 4"
-                fill="none"
-              />
+              <Area type="monotone" dataKey="env" name="Enviados" stroke="#0A66FF" strokeWidth={2} fill={`url(#${layoutId}-env)`} />
+              <Area type="monotone" dataKey="lib" name="Liberados" stroke="#10B981" strokeWidth={2} fill={`url(#${layoutId}-lib)`} />
+              <Area type="monotone" dataKey="rod" name="Rodou" stroke="#71717A" strokeWidth={1.5} strokeDasharray="4 4" fill="none" />
             </AreaChart>
           ) : (
             <BarChart data={data} barGap={4} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
@@ -295,8 +292,8 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [realtimeOk, setRealtimeOk] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [drilldown, setDrilldown] = useState<DrilldownContext | null>(null);
 
-  // Intervalo (Dia Único ou De -> Até) 100% client-side
   const [rangeStart, setRangeStart] = useState<string>('');
   const [rangeEnd, setRangeEnd] = useState<string>('');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
@@ -304,7 +301,6 @@ export default function DashboardPage() {
   const [ifoodDays, setIfoodDays] = useState<'14' | '30'>('14');
   const [chartKind, setChartKind] = useState<ChartKind>('area');
 
-  // Filtros da Base de Leads
   const [search, setSearch] = useState('');
   const [filterEtapa, setFilterEtapa] = useState('');
   const [filterRegiao, setFilterRegiao] = useState('');
@@ -318,16 +314,14 @@ export default function DashboardPage() {
     setTimeout(() => setNotice(null), 4000);
   }, []);
 
-  // Ler ?tab=tv-builder da URL (ex: vindo do dock da TV)
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const t = sp.get('tab') as TabKey | null;
-    if (t && ['geral', '7dias', 'mensal', 'ifood', 'base', 'tv-builder'].includes(t)) {
+    if (t && ['geral', 'performance', '7dias', 'mensal', 'ifood', 'base', 'tv-builder'].includes(t)) {
       setTab(t);
     }
   }, []);
 
-  // Atalho global Ctrl+K / Cmd+K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -339,7 +333,6 @@ export default function DashboardPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Carga única + Realtime (troca de datas não bate na Vercel!)
   const loadData = useCallback(async () => {
     try {
       const res = await fetch('/api/dashboard?mode=full', { cache: 'no-store' });
@@ -363,7 +356,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
     const channel = sb
-      .channel('admin-telemetry-v2')
+      .channel('admin-telemetry-v3')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => loadData())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_layout_config' }, () => loadData())
       .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
@@ -396,6 +389,106 @@ export default function DashboardPage() {
     if (!data) return null;
     return computeIfoodSummary(data.leads, data.hoje, Number(ifoodDays));
   }, [data, ifoodDays]);
+
+  const leadTime30 = useMemo(() => {
+    if (!data) return null;
+    return computeLeadTimeMetrics(data.leads, addDaysISO(data.hoje, -29), data.hoje);
+  }, [data]);
+
+  const rangeInsights = useMemo(() => {
+    if (!rangeSummary || !leadTime30) return null;
+    return computeOperationalInsights(
+      rangeSummary.porAtendente,
+      rangeSummary.porRegiao,
+      rangeSummary.filaAguardando,
+      leadTime30
+    );
+  }, [leadTime30, rangeSummary]);
+
+  // Funções de Drill-Down Drawer (clique em Região, Atendente, Etapa ou Célula da Matriz)
+  const openRegionDrilldown = useCallback(
+    (valorOrRotulo: string, startIso: string, endIso: string) => {
+      if (!data) return;
+      const found = REGIOES.find((r) => r.rotulo === valorOrRotulo || r.valor === valorOrRotulo);
+      const targetVal = found ? found.valor : valorOrRotulo === SEM_REGIAO ? SEM_REGIAO : valorOrRotulo;
+      const matched = data.leads.filter((l) => {
+        const matchReg = found ? l.regiao === targetVal : targetVal === SEM_REGIAO ? !REGIOES.some((r) => r.valor === l.regiao) : l.regiao === targetVal;
+        if (!matchReg) return false;
+        const inEnv = !!l.dt_enviar && l.dt_enviar >= startIso && l.dt_enviar <= endIso;
+        const inLib = !!l.liberado_dia && l.liberado_dia >= startIso && l.liberado_dia <= endIso;
+        const inRod = !!l.rodou_dia && l.rodou_dia >= addDaysISO(startIso, -1) && l.rodou_dia <= endIso;
+        return inEnv || inLib || inRod;
+      });
+      setDrilldown({
+        title: `Praça · ${found ? found.rotulo : targetVal}`,
+        subtitle: `${formatDateBR(startIso)}${startIso !== endIso ? ` até ${formatDateBR(endIso)}` : ''}`,
+        leads: matched,
+        startDate: startIso,
+        endDate: endIso,
+      });
+    },
+    [data]
+  );
+
+  const openAttendantDrilldown = useCallback(
+    (name: string, startIso: string, endIso: string) => {
+      if (!data) return;
+      const atIdx = ATENDENTES.findIndex((a) => a.nome === name);
+      const matched = data.leads.filter((l) => {
+        const idx = findAtendenteIndex(l.attendant);
+        const matchAt = atIdx >= 0 ? idx === atIdx : idx >= ATENDENTES.length;
+        if (!matchAt) return false;
+        const inEnv = !!l.dt_enviar && l.dt_enviar >= startIso && l.dt_enviar <= endIso;
+        const inLib = !!l.liberado_dia && l.liberado_dia >= startIso && l.liberado_dia <= endIso;
+        const inRod = !!l.rodou_dia && l.rodou_dia >= addDaysISO(startIso, -1) && l.rodou_dia <= endIso;
+        return inEnv || inLib || inRod;
+      });
+      setDrilldown({
+        title: `Atendente · ${name}`,
+        subtitle: `${formatDateBR(startIso)}${startIso !== endIso ? ` até ${formatDateBR(endIso)}` : ''}`,
+        leads: matched,
+        startDate: startIso,
+        endDate: endIso,
+      });
+    },
+    [data]
+  );
+
+  const openStageDrilldown = useCallback(
+    (stageName: string) => {
+      if (!data) return;
+      const matched = data.leads.filter((l) => l.etapa === stageName);
+      setDrilldown({
+        title: `Etapa · ${stageName}`,
+        subtitle: `${matched.length} negócios ativos nesta etapa da pipeline Status`,
+        leads: matched,
+        startDate: addDaysISO(data.hoje, -30),
+        endDate: data.hoje,
+      });
+    },
+    [data]
+  );
+
+  const openMatrixCellDrilldown = useCallback(
+    (attendantName: string, regionValor: string) => {
+      if (!data) return;
+      const start30 = addDaysISO(data.hoje, -29);
+      const atIdx = ATENDENTES.findIndex((a) => a.nome === attendantName);
+      const matched = data.leads.filter((l) => {
+        if (findAtendenteIndex(l.attendant) !== atIdx) return false;
+        if (l.regiao !== regionValor) return false;
+        return !!l.liberado_dia && l.liberado_dia >= start30 && l.liberado_dia <= data.hoje;
+      });
+      setDrilldown({
+        title: `${attendantName} × ${regionValor}`,
+        subtitle: `Liberados nos últimos 30 dias (${formatDateBR(start30)} até ${formatDateBR(data.hoje)})`,
+        leads: matched,
+        startDate: start30,
+        endDate: data.hoje,
+      });
+    },
+    [data]
+  );
 
   const handleSync = useCallback(async () => {
     if (syncing) return;
@@ -504,12 +597,12 @@ export default function DashboardPage() {
     URL.revokeObjectURL(url);
   };
 
-  // Comandos da paleta Ctrl+K
   const commandItems: CommandItem[] = useMemo(() => {
     if (!data) return [];
     const ontem = addDaysISO(data.hoje, -1);
     return [
       { id: 'tab-geral', group: 'Navegar', label: 'Visão Geral (Dia / Intervalo)', onSelect: () => setTab('geral') },
+      { id: 'tab-perf', group: 'Navegar', label: 'Performance (Heatmap, Lead Time & Matriz)', onSelect: () => setTab('performance') },
       { id: 'tab-7d', group: 'Navegar', label: 'Últimos 7 Dias', onSelect: () => setTab('7dias') },
       { id: 'tab-mes', group: 'Navegar', label: 'Consolidado Mensal', onSelect: () => setTab('mensal') },
       { id: 'tab-ifood', group: 'Navegar', label: 'Situação iFood', onSelect: () => setTab('ifood') },
@@ -560,6 +653,7 @@ export default function DashboardPage() {
 
   const navItems: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
     { key: 'geral', label: 'Visão Geral', icon: LayoutGrid },
+    { key: 'performance', label: 'Performance', icon: Gauge },
     { key: '7dias', label: '7 Dias', icon: BarChart3 },
     { key: 'mensal', label: 'Mensal', icon: CalendarRange },
     { key: 'ifood', label: 'Leads iFood', icon: Utensils },
@@ -575,11 +669,11 @@ export default function DashboardPage() {
     <div className="relative flex min-h-screen bg-[#09090B]">
       <BrandAmbientBackground variant="admin" />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
+      <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />
 
       {/* ================= SIDEBAR EXECUTIVA (DESKTOP) ================= */}
       <aside className="sticky top-0 z-30 hidden h-screen w-[240px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#0B0B0E]/92 px-3.5 py-5 backdrop-blur-md lg:flex">
         <div className="space-y-6">
-          {/* Marca */}
           <div className="px-2">
             <EntregoLogo variant="full" className="h-6" />
             <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
@@ -587,7 +681,6 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          {/* Botão Ctrl+K */}
           <button
             type="button"
             onClick={() => setCmdOpen(true)}
@@ -602,7 +695,6 @@ export default function DashboardPage() {
             </kbd>
           </button>
 
-          {/* Navegação Telemetria */}
           <div className="space-y-1">
             <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
               Telemetria
@@ -617,7 +709,7 @@ export default function DashboardPage() {
                   onClick={() => setTab(item.key)}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                     active
-                      ? 'bg-white/[0.08] text-white'
+                      ? 'bg-white/[0.085] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
                       : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
                   }`}
                 >
@@ -633,7 +725,6 @@ export default function DashboardPage() {
             })}
           </div>
 
-          {/* Operação TV */}
           <div className="space-y-1">
             <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
               Operação TV
@@ -643,7 +734,7 @@ export default function DashboardPage() {
               onClick={() => setTab('tv-builder')}
               className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                 tab === 'tv-builder'
-                  ? 'bg-white/[0.08] text-white'
+                  ? 'bg-white/[0.085] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
                   : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
               }`}
             >
@@ -654,17 +745,18 @@ export default function DashboardPage() {
             </button>
             <Link
               href="/tv"
-              className="flex w-full items-center justify-between rounded-lg bg-[#0A66FF]/15 px-2.5 py-2 text-xs font-semibold text-[#60A5FA] ring-1 ring-[#0A66FF]/30 transition hover:bg-[#0A66FF]/25 hover:text-white"
+              className="group flex w-full items-center justify-between rounded-lg bg-[#0A66FF]/15 px-2.5 py-2 text-xs font-semibold text-[#60A5FA] ring-1 ring-[#0A66FF]/30 transition hover:bg-[#0A66FF]/25 hover:text-white"
             >
               <span className="flex items-center gap-2.5">
                 <Tv className="h-4 w-4" />
                 <span>Abrir Modo TV</span>
               </span>
-              <ExternalLink className="h-3 w-3 opacity-70" />
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0A66FF]/20 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                <ExternalLink className="h-2.5 w-2.5" />
+              </span>
             </Link>
           </div>
 
-          {/* Sistema */}
           <div className="space-y-1">
             <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
               Sistema
@@ -679,7 +771,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Rodapé da Sidebar: Status Realtime + Sync */}
         <div className="space-y-2.5 border-t border-white/[0.07] pt-4">
           <LiveStatusPill
             connected={realtimeOk}
@@ -700,7 +791,6 @@ export default function DashboardPage() {
 
       {/* ================= CONTEÚDO PRINCIPAL ================= */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        {/* Topbar Mobile/Tablet */}
         <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/90 px-4 py-3 backdrop-blur-md lg:hidden">
           <div className="flex items-center justify-between gap-2">
             <EntregoLogo variant="full" className="h-5" />
@@ -734,24 +824,25 @@ export default function DashboardPage() {
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'geral', label: 'Visão Geral' },
+                { value: 'geral', label: 'Geral' },
+                { value: 'performance', label: 'Performance' },
                 { value: '7dias', label: '7 Dias' },
                 { value: 'mensal', label: 'Mensal' },
                 { value: 'ifood', label: 'iFood' },
                 { value: 'base', label: 'Base' },
-                { value: 'tv-builder', label: 'Config TV' },
+                { value: 'tv-builder', label: 'TV' },
               ]}
             />
           </div>
         </header>
 
-        {/* Toast */}
         <AnimatePresence>
           {notice && (
             <motion.div
               initial={{ opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
               className="fixed right-6 top-5 z-50 inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-[#111114]/95 px-4 py-2.5 text-xs font-medium text-emerald-400 shadow-2xl"
             >
               <Check className="h-3.5 w-3.5" />
@@ -760,19 +851,18 @@ export default function DashboardPage() {
           )}
         </AnimatePresence>
 
-        <main className="mx-auto w-full max-w-[1340px] flex-1 px-5 py-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 lg:px-8">
           <AnimatePresence mode="wait">
-            {/* ================= ABA VISÃO GERAL (DIA ÚNICO OU INTERVALO DE -> ATÉ) ================= */}
+            {/* ================= ABA VISÃO GERAL ================= */}
             {tab === 'geral' && (
               <motion.div
                 key="tab-geral"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                 className="space-y-6"
               >
-                {/* Header da página + Seletor de Intervalo */}
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
@@ -785,8 +875,8 @@ export default function DashboardPage() {
                       </h1>
                       <p className="mt-0.5 text-xs text-zinc-500">
                         {rangeSummary.isSingleDay
-                          ? 'Enviados = DT A ENVIAR na data · Liberados = LIBERADO DIA na data · Começou Ontem = RODOU DIA na véspera'
-                          : `Consolidado de ${rangeSummary.daysCount} dias com comparativo automático contra os ${rangeSummary.daysCount} dias anteriores`}
+                          ? 'Clique em qualquer região, atendente ou etapa do funil para inspecionar os leads no Drawer'
+                          : `Consolidado de ${rangeSummary.daysCount} dias · comparativo contra os ${rangeSummary.daysCount} dias anteriores`}
                       </p>
                     </div>
 
@@ -816,9 +906,9 @@ export default function DashboardPage() {
                   />
                 </div>
 
-                {/* 4 KPIs Simétricos com SpotlightCard & RadialGauge */}
+                {/* 4 KPIs Herói com Double-Bezel Usinado */}
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" /> Enviados
@@ -838,7 +928,7 @@ export default function DashboardPage() {
                     </div>
                   </SpotlightCard>
 
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
@@ -860,7 +950,7 @@ export default function DashboardPage() {
                     </div>
                   </SpotlightCard>
 
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                         <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
@@ -883,7 +973,7 @@ export default function DashboardPage() {
                     </div>
                   </SpotlightCard>
 
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                         <span
@@ -914,7 +1004,18 @@ export default function DashboardPage() {
                   </SpotlightCard>
                 </div>
 
-                {/* Gráfico automático quando filtrado por intervalo (ex: dia 4 até dia 7) */}
+                {/* Faixa de Inteligência Operacional (Data Storytelling) */}
+                {rangeInsights && (
+                  <OperationalInsightsStrip
+                    insights={rangeInsights}
+                    onInspectRegion={(name) => openRegionDrilldown(name, activeStart, activeEnd)}
+                    onInspectAttendant={(name) => openAttendantDrilldown(name, activeStart, activeEnd)}
+                    onInspectStage={(stageName) => openStageDrilldown(stageName)}
+                    onOpenPerformance={() => setTab('performance')}
+                  />
+                )}
+
+                {/* Gráfico automático para intervalos */}
                 {!rangeSummary.isSingleDay && (
                   <TelemetryChart
                     title={`Evolução Diária (${formatDateBR(rangeSummary.startDate)} → ${formatDateBR(rangeSummary.endDate)})`}
@@ -927,7 +1028,7 @@ export default function DashboardPage() {
                   />
                 )}
 
-                {/* Tabelas por Região e Atendente */}
+                {/* Tabelas Clicáveis (abrem Drill-Down Drawer!) */}
                 <div className="grid gap-5 xl:grid-cols-2">
                   <PrecisionTable
                     title="Por Região"
@@ -935,6 +1036,7 @@ export default function DashboardPage() {
                     rows={rangeSummary.porRegiao}
                     totais={rangeSummary.totais}
                     rodLabel={rangeSummary.isSingleDay ? 'Ontem' : 'Rodou'}
+                    onRowClick={(r) => openRegionDrilldown(r.valor || r.rotulo, activeStart, activeEnd)}
                   />
                   <PrecisionTable
                     title="Por Atendente"
@@ -943,10 +1045,11 @@ export default function DashboardPage() {
                     totais={rangeSummary.totais}
                     rodLabel={rangeSummary.isSingleDay ? 'Ontem' : 'Rodou'}
                     showAvatar
+                    onRowClick={(r) => openAttendantDrilldown(r.rotulo, activeStart, activeEnd)}
                   />
                 </div>
 
-                {/* Bento inferior: Fila Aguardando + Funil Pipeline Status */}
+                {/* Bento Inferior: Fila + Funil Clicável */}
                 <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
                   <SpotlightCard className="p-5">
                     <div className="mb-4 flex items-center justify-between">
@@ -990,22 +1093,29 @@ export default function DashboardPage() {
                         <Layers className="h-4 w-4 text-zinc-400" />
                         Funil Pipeline Status
                       </h3>
-                      <span className="font-mono text-xs text-zinc-500">{data.leads.length} leads</span>
+                      <span className="font-mono text-[11px] text-zinc-500">clique na etapa</span>
                     </div>
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       {stageFunnel.slice(0, 8).map((s) => {
                         const pctBar = Math.max(3, Math.round((s.count / maxStageCount) * 100));
                         const isLib = s.name.toLowerCase().includes('liberado');
                         return (
-                          <div key={s.stage_id} className="space-y-1">
+                          <button
+                            key={s.stage_id}
+                            type="button"
+                            onClick={() => openStageDrilldown(s.name)}
+                            className="group block w-full space-y-1 rounded-md p-1 text-left transition hover:bg-white/[0.03]"
+                          >
                             <div className="flex items-center justify-between text-xs">
-                              <span className="truncate pr-2 text-zinc-300">{s.name}</span>
+                              <span className="truncate pr-2 text-zinc-300 group-hover:text-white">
+                                {s.name}
+                              </span>
                               <span className="font-mono tabular-nums text-white">
                                 {s.count} <span className="text-zinc-500">({s.pct}%)</span>
                               </span>
                             </div>
                             <ConversionBar percent={pctBar} color={isLib ? '#10B981' : '#0A66FF'} />
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -1014,14 +1124,36 @@ export default function DashboardPage() {
               </motion.div>
             )}
 
+            {/* ================= ABA PERFORMANCE (HEATMAP, LEAD TIME, SEMANAL, MATRIZ) ================= */}
+            {tab === 'performance' && (
+              <motion.div
+                key="tab-performance"
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              >
+                <PerformanceView
+                  leads={data.leads}
+                  todayIso={data.hoje}
+                  onSelectDate={(iso) => {
+                    setRangeStart(iso);
+                    setRangeEnd(iso);
+                    setTab('geral');
+                  }}
+                  onInspectMatrixCell={openMatrixCellDrilldown}
+                />
+              </motion.div>
+            )}
+
             {/* ================= ABA 7 DIAS ================= */}
             {tab === '7dias' && (
               <motion.div
                 key="tab-7dias"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                 className="space-y-6"
               >
                 <div>
@@ -1029,23 +1161,23 @@ export default function DashboardPage() {
                     Últimos 7 Dias · {formatDateBR(sevenDays.inicio)} a {formatDateBR(sevenDays.fim)}
                   </h1>
                   <p className="mt-0.5 text-xs text-zinc-500">
-                    Consolidado semanal da pipeline Status
+                    Consolidado semanal da pipeline Status · clique nas tabelas para inspecionar os leads
                   </p>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Enviados (7d)</div>
                     <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.env}</div>
                   </SpotlightCard>
-                  <SpotlightCard className="flex items-center justify-between p-5">
+                  <SpotlightCard bezel className="flex items-center justify-between p-5">
                     <div>
                       <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Liberados (7d)</div>
                       <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.lib}</div>
                     </div>
                     <RadialGauge percent={sevenDays.totais.taxaLib} size={64} strokeWidth={5} color="#10B981" />
                   </SpotlightCard>
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Rodou (7d)</div>
                     <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.rod}</div>
                   </SpotlightCard>
@@ -1067,6 +1199,7 @@ export default function DashboardPage() {
                     rows={sevenDays.porRegiao}
                     totais={sevenDays.totais}
                     rodLabel="Rodou"
+                    onRowClick={(r) => openRegionDrilldown(r.valor || r.rotulo, sevenDays.inicio, sevenDays.fim)}
                   />
                   <PrecisionTable
                     title="Por Atendente (7 dias)"
@@ -1075,6 +1208,7 @@ export default function DashboardPage() {
                     totais={sevenDays.totais}
                     rodLabel="Rodou"
                     showAvatar
+                    onRowClick={(r) => openAttendantDrilldown(r.rotulo, sevenDays.inicio, sevenDays.fim)}
                   />
                 </div>
               </motion.div>
@@ -1084,10 +1218,10 @@ export default function DashboardPage() {
             {tab === 'mensal' && (
               <motion.div
                 key="tab-mensal"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                 className="space-y-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1138,7 +1272,7 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                       <span>Enviados no Mês</span>
                       <span className="font-mono text-zinc-500">{monthly.mediaDiaria.env}/dia</span>
@@ -1149,7 +1283,7 @@ export default function DashboardPage() {
                     </div>
                   </SpotlightCard>
 
-                  <SpotlightCard className="flex items-center justify-between p-5">
+                  <SpotlightCard bezel className="flex items-center justify-between p-5">
                     <div>
                       <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                         Liberados no Mês
@@ -1162,7 +1296,7 @@ export default function DashboardPage() {
                     <RadialGauge percent={monthly.totais.taxaLib} size={66} strokeWidth={5} color="#10B981" />
                   </SpotlightCard>
 
-                  <SpotlightCard className="p-5">
+                  <SpotlightCard bezel className="p-5">
                     <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                       <span>Rodou no Mês</span>
                       <span className="font-mono text-zinc-500">{monthly.mediaDiaria.rod}/dia</span>
@@ -1190,6 +1324,13 @@ export default function DashboardPage() {
                     rows={monthly.porRegiao}
                     totais={monthly.totais}
                     rodLabel="Rodou"
+                    onRowClick={(r) =>
+                      openRegionDrilldown(
+                        r.valor || r.rotulo,
+                        `${monthly.monthKey}-01`,
+                        `${monthly.monthKey}-${String(monthly.diasNoMes).padStart(2, '0')}`
+                      )
+                    }
                   />
                   <PrecisionTable
                     title="Por Atendente (Mês)"
@@ -1198,6 +1339,13 @@ export default function DashboardPage() {
                     totais={monthly.totais}
                     rodLabel="Rodou"
                     showAvatar
+                    onRowClick={(r) =>
+                      openAttendantDrilldown(
+                        r.rotulo,
+                        `${monthly.monthKey}-01`,
+                        `${monthly.monthKey}-${String(monthly.diasNoMes).padStart(2, '0')}`
+                      )
+                    }
                   />
                 </div>
               </motion.div>
@@ -1207,10 +1355,10 @@ export default function DashboardPage() {
             {tab === 'ifood' && (
               <motion.div
                 key="tab-ifood"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                 className="space-y-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1233,20 +1381,22 @@ export default function DashboardPage() {
                   />
                 </div>
 
-                <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0">
-                  {ifood.porCategoria.map((c) => (
-                    <div key={c.categoria} className="p-4">
-                      <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-zinc-400">
-                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.cor }} />
-                        <span className="truncate">{c.categoria}</span>
+                <div className="bezel-shell">
+                  <div className="bezel-core grid divide-y divide-white/[0.07] overflow-hidden sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0">
+                    {ifood.porCategoria.map((c) => (
+                      <div key={c.categoria} className="p-4">
+                        <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-zinc-400">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.cor }} />
+                          <span className="truncate">{c.categoria}</span>
+                        </div>
+                        <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
+                          {c.count}
+                        </div>
+                        <ConversionBar percent={c.pct} color={c.cor} className="mt-2" />
+                        <div className="mt-1 font-mono text-[11px] text-zinc-500">{c.pct}%</div>
                       </div>
-                      <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
-                        {c.count}
-                      </div>
-                      <ConversionBar percent={c.pct} color={c.cor} className="mt-2" />
-                      <div className="mt-1 font-mono text-[11px] text-zinc-500">{c.pct}%</div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
 
                 <SpotlightCard className="p-5">
@@ -1334,10 +1484,10 @@ export default function DashboardPage() {
             {tab === 'base' && (
               <motion.div
                 key="tab-base"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
                 <SpotlightCard className="p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1513,14 +1663,14 @@ export default function DashboardPage() {
               </motion.div>
             )}
 
-            {/* ================= ABA CONFIGURAR TV (MODULAR) ================= */}
+            {/* ================= ABA CONFIGURAR TV ================= */}
             {tab === 'tv-builder' && (
               <motion.div
                 key="tab-tv-builder"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
                 <TvBuilder initialConfig={data.tvConfig} onSaved={handleTvConfigSaved} />
               </motion.div>

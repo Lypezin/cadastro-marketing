@@ -20,6 +20,7 @@ import {
   DEFAULT_TV_CONFIG,
   TV_KPI_CATALOG,
   TV_PANEL_CATALOG,
+  TV_PRESETS,
   type TvConfig,
   type TvKpiId,
   type TvPanelId,
@@ -173,6 +174,24 @@ export function TvBuilder({
         </div>
       </div>
 
+      {/* PRESETS DE 1 CLIQUE */}
+      <div className="grid gap-3 md:grid-cols-3">
+        {TV_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => setCfg(preset.config)}
+            className="spotlight-card flex flex-col items-start rounded-xl p-4 text-left"
+          >
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
+              Preset rápido
+            </span>
+            <span className="mt-1 text-sm font-semibold text-white">{preset.name}</span>
+            <span className="mt-1 text-xs text-zinc-500">{preset.description}</span>
+          </button>
+        ))}
+      </div>
+
       {/* PREVIEW ESQUEMÁTICO EM TEMPO REAL */}
       <SpotlightCard className="p-5">
         <div className="mb-3 flex items-center justify-between">
@@ -319,6 +338,15 @@ export function TvBuilder({
                   className="h-3.5 w-3.5 accent-[#0A66FF]"
                 />
                 <span>Toque sonoro sutil</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={cfg.showBottomTicker}
+                  onChange={(e) => setCfg((p) => ({ ...p, showBottomTicker: e.target.checked }))}
+                  className="h-3.5 w-3.5 accent-[#0A66FF]"
+                />
+                <span>Faixa resumo no rodapé</span>
               </label>
             </div>
           </div>

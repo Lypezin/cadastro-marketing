@@ -187,6 +187,39 @@ export interface RecentActivityItem {
   isLiberadoHoje: boolean;
 }
 
+export interface HeatmapDay {
+  date: string;
+  weekday: number; // 0 = Dom .. 6 = Sab
+  env: number;
+  lib: number;
+  rod: number;
+}
+
+export interface LeadTimeMetrics {
+  sampleSize: number;
+  avgDays: number;
+  sameDayCount: number;
+  sameDayPct: number;
+  buckets: Array<{ label: string; count: number; pct: number }>;
+}
+
+export interface WeekdayStat {
+  dayIndex: number;
+  label: string;
+  env: number;
+  lib: number;
+  rod: number;
+  taxaLib: number;
+}
+
+export interface OperationalInsights {
+  topAttendant: { name: string; lib: number; env: number; taxa: number } | null;
+  topRegion: { name: string; lib: number; env: number; taxa: number } | null;
+  bottleneckStage: { name: string; count: number } | null;
+  sameDayRatePct: number;
+  avgLeadTimeDays: number;
+}
+
 export interface DashboardTVPayload {
   hoje: string;
   serverTime: string;
@@ -196,6 +229,9 @@ export interface DashboardTVPayload {
   ifood: IfoodSummary;
   stageFunnel: StageFunnelItem[];
   recentActivity: RecentActivityItem[];
+  heatmap: HeatmapDay[];
+  leadTime: LeadTimeMetrics;
+  insights: OperationalInsights;
   tvConfig: TvConfig;
   custoDia: number;
   custoSemana: number;
