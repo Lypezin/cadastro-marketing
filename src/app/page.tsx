@@ -72,7 +72,7 @@ import {
   formatDateBR,
 } from '@/lib/domain';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
-import type { TvConfig } from '@/lib/tv-config';
+import { sanitizeTvConfig, type TvConfig } from '@/lib/tv-config';
 import type { DashboardFullPayload, RowMetric } from '@/lib/types';
 
 type TabKey = 'geral' | 'performance' | '7dias' | 'mensal' | 'ifood' | 'base' | 'tv-builder';
@@ -352,7 +352,15 @@ export default function DashboardPage() {
     const channel = sb
       .channel('admin-telemetry-v3')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_layout_config' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_layout_config' }, (payload) => {
+        const rec = (payload as { new?: { config?: unknown } })?.new;
+        if (rec?.config) {
+          const nextCfg = sanitizeTvConfig(rec.config);
+          setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
+        } else {
+          loadData();
+        }
+      })
       .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
 
     return () => {
@@ -719,10 +727,10 @@ export default function DashboardPage() {
   if (loading || !data || !rangeSummary || !sevenDays || !monthly || !ifood) {
     return (
       <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 bg-[#09090B]">
-        <BrandAmbientBackground variant="admin" />
+        <BrandAmbientBackground variant="admin" hasSidebar={false} pattern="clean" />
         <EntregoLogo variant="full" className="relative z-10 h-8" />
         <p className="relative z-10 font-mono text-xs tracking-widest text-zinc-500 uppercase">
-          Carregando telemetria…
+          Carregando dados…
         </p>
       </div>
     );
@@ -750,7 +758,13 @@ export default function DashboardPage() {
 
   return (
     <div className="relative flex min-h-screen overflow-x-clip bg-[#09090B]">
-      <BrandAmbientBackground variant="admin" />
+      <BrandAmbientBackground
+        variant="admin"
+        hasSidebar={true}
+        pattern={data.tvConfig.bgPattern}
+        intensity={data.tvConfig.ambientIntensity}
+        accentColor={data.tvConfig.primaryColor}
+      />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />
 
@@ -780,7 +794,7 @@ export default function DashboardPage() {
 
           <div className="space-y-1">
             <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
-              Telemetria
+              Operação
             </div>
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -889,7 +903,7 @@ export default function DashboardPage() {
                         ? 'Situação iFood'
                         : tab === 'base'
                           ? 'Base de Leads'
-                          : 'Estúdio Modo TV'}
+                          : 'Configurar TV'}
             </span>
           </div>
 
@@ -919,7 +933,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#101014] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/[0.16] hover:text-white"
             >
               <SlidersHorizontal className="h-3 w-3 text-[#0A66FF]" />
-              <span>Estúdio TV</span>
+              <span>Configurar TV</span>
             </button>
           </div>
         </div>

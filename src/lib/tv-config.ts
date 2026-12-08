@@ -26,15 +26,7 @@ export type TvPanelId =
 export type TvPanelSpan = 3 | 4 | 6 | 8 | 9 | 12;
 export type TvPanelRowSpan = 1 | 2;
 export type TvPanelVariant = 'default' | 'compact' | 'expanded';
-export type TvPanelAccent =
-  | 'none'
-  | 'brand'
-  | 'emerald'
-  | 'amber'
-  | 'cyan'
-  | 'violet'
-  | 'rose'
-  | 'white';
+export type TvPanelAccent = 'none' | 'brand';
 
 export interface TvPanelSlot {
   id: TvPanelId;
@@ -52,15 +44,13 @@ export type TvHeaderStyle = 'editorial' | 'compact' | 'minimal';
 
 export type TvThemePreset =
   | 'entrego-blue'
-  | 'obsidian-emerald'
   | 'midnight-cobalt'
-  | 'carbon-amber'
-  | 'violet-telemetry'
-  | 'crimson-ops'
+  | 'graphite'
+  | 'obsidian-emerald'
   | 'monochrome-swiss'
   | 'arctic-light';
 
-export type TvBgPattern = 'dots' | 'grid' | 'glow' | 'clean';
+export type TvBgPattern = 'clean' | 'gradient' | 'grid' | 'dots';
 export type TvFontScale = 'normal' | 'large' | 'xlarge';
 
 export interface TvThemeMeta {
@@ -72,8 +62,8 @@ export interface TvThemeMeta {
   surface: string;
   surfaceAlt: string;
   border: string;
-  primary: string;
-  secondary: string;
+  defaultPrimary: string;
+  defaultSecondary: string;
   text: string;
   muted: string;
 }
@@ -81,131 +71,110 @@ export interface TvThemeMeta {
 export const TV_THEME_CATALOG: TvThemeMeta[] = [
   {
     id: 'entrego-blue',
-    name: 'EntreGO Azul',
-    description: 'Assinatura oficial EntreGO em dark suíço com azul #0A66FF',
+    name: 'Escuro Padrão',
+    description: 'Fundo escuro neutro (#09090B) com contraste equilibrado',
     isLight: false,
     bg: '#09090B',
-    surface: '#0D0D10',
-    surfaceAlt: '#141418',
+    surface: '#0F0F13',
+    surfaceAlt: '#16161C',
     border: 'rgba(255,255,255,0.08)',
-    primary: '#0A66FF',
-    secondary: '#10B981',
+    defaultPrimary: '#0A66FF',
+    defaultSecondary: '#10B981',
     text: '#FAFAFA',
     muted: '#71717A',
   },
   {
-    id: 'obsidian-emerald',
-    name: 'Esmeralda Executivo',
-    description: 'Obsidiana profunda com acento esmeralda e foco em conversão',
-    isLight: false,
-    bg: '#070B09',
-    surface: '#0B120F',
-    surfaceAlt: '#111B16',
-    border: 'rgba(52,211,153,0.12)',
-    primary: '#10B981',
-    secondary: '#34D399',
-    text: '#F0FDF4',
-    muted: '#6B8F7E',
-  },
-  {
     id: 'midnight-cobalt',
-    name: 'Cobalto Profundo',
-    description: 'Azul noturno espacial com telemetria ciano frio',
+    name: 'Azul Noturno',
+    description: 'Base azul marinho profunda para salas escuras',
     isLight: false,
     bg: '#060A14',
     surface: '#0B1222',
     surfaceAlt: '#111B31',
-    border: 'rgba(56,189,248,0.13)',
-    primary: '#2563EB',
-    secondary: '#38BDF8',
+    border: 'rgba(148,163,184,0.14)',
+    defaultPrimary: '#2563EB',
+    defaultSecondary: '#38BDF8',
     text: '#F8FAFC',
     muted: '#64748B',
   },
   {
-    id: 'carbon-amber',
-    name: 'Carbono & Âmbar',
-    description: 'Sala de controle industrial em carbono quente com âmbar',
+    id: 'graphite',
+    name: 'Grafite',
+    description: 'Cinza chumbo suave com menor fadiga visual',
     isLight: false,
-    bg: '#0B0A08',
-    surface: '#12100C',
-    surfaceAlt: '#1B1812',
-    border: 'rgba(245,158,11,0.14)',
-    primary: '#F59E0B',
-    secondary: '#10B981',
-    text: '#FAFAF9',
-    muted: '#8C8476',
+    bg: '#111215',
+    surface: '#17191E',
+    surfaceAlt: '#1F2229',
+    border: 'rgba(255,255,255,0.09)',
+    defaultPrimary: '#0A66FF',
+    defaultSecondary: '#10B981',
+    text: '#F4F4F5',
+    muted: '#8A8F98',
   },
   {
-    id: 'violet-telemetry',
-    name: 'Índigo & Violeta',
-    description: 'Visual moderno estilo Linear com índigo e violeta suave',
+    id: 'obsidian-emerald',
+    name: 'Esmeralda Escuro',
+    description: 'Fundo verde-obsidiana discreto e limpo',
     isLight: false,
-    bg: '#090910',
-    surface: '#10101B',
-    surfaceAlt: '#171726',
-    border: 'rgba(129,140,248,0.14)',
-    primary: '#6366F1',
-    secondary: '#A78BFA',
-    text: '#F8FAFC',
-    muted: '#787796',
-  },
-  {
-    id: 'crimson-ops',
-    name: 'Operação Rubi',
-    description: 'Alto impacto para sala de guerra e monitoramento crítico',
-    isLight: false,
-    bg: '#0D080A',
-    surface: '#150D10',
-    surfaceAlt: '#1F1418',
-    border: 'rgba(244,63,94,0.14)',
-    primary: '#F43F5E',
-    secondary: '#FB923C',
-    text: '#FFF1F2',
-    muted: '#94747C',
+    bg: '#070B09',
+    surface: '#0C1310',
+    surfaceAlt: '#121D18',
+    border: 'rgba(167,243,208,0.11)',
+    defaultPrimary: '#10B981',
+    defaultSecondary: '#34D399',
+    text: '#F0FDF4',
+    muted: '#6B8F7E',
   },
   {
     id: 'monochrome-swiss',
-    name: 'Suíço Monocromático',
-    description: 'Contraste puro em preto e branco sem distrações cromáticas',
+    name: 'Preto OLED',
+    description: 'Preto puro absoluto com máximo contraste em TVs 4K',
     isLight: false,
-    bg: '#080808',
-    surface: '#101010',
-    surfaceAlt: '#181818',
+    bg: '#000000',
+    surface: '#0B0B0D',
+    surfaceAlt: '#141418',
     border: 'rgba(255,255,255,0.11)',
-    primary: '#FAFAFA',
-    secondary: '#A1A1AA',
+    defaultPrimary: '#FAFAFA',
+    defaultSecondary: '#10B981',
     text: '#FFFFFF',
     muted: '#737373',
   },
   {
     id: 'arctic-light',
-    name: 'Claro Executivo (Dia)',
-    description: 'Modo claro limpo para ambientes com muita luz solar na TV',
+    name: 'Claro (Dia)',
+    description: 'Fundo claro limpo para ambientes com bastante luz natural',
     isLight: true,
     bg: '#F4F6FA',
     surface: '#FFFFFF',
     surfaceAlt: '#EEF2F7',
     border: 'rgba(9,9,11,0.1)',
-    primary: '#0A66FF',
-    secondary: '#059669',
+    defaultPrimary: '#0A66FF',
+    defaultSecondary: '#059669',
     text: '#09090B',
     muted: '#64748B',
   },
 ];
 
-export const TV_ACCENT_CATALOG: Array<{
-  id: TvPanelAccent;
-  label: string;
-  dotColor: string;
-}> = [
-  { id: 'none', label: 'Neutra', dotColor: '#52525B' },
-  { id: 'brand', label: 'Tema', dotColor: '#0A66FF' },
-  { id: 'emerald', label: 'Verde', dotColor: '#10B981' },
-  { id: 'amber', label: 'Âmbar', dotColor: '#F59E0B' },
-  { id: 'cyan', label: 'Ciano', dotColor: '#38BDF8' },
-  { id: 'violet', label: 'Violeta', dotColor: '#8B5CF6' },
-  { id: 'rose', label: 'Rubi', dotColor: '#F43F5E' },
-  { id: 'white', label: 'Branco', dotColor: '#FAFAFA' },
+export const TV_PRIMARY_SWATCHES: Array<{ hex: string; name: string }> = [
+  { hex: '#0A66FF', name: 'Azul EntreGO' },
+  { hex: '#2563EB', name: 'Cobalto' },
+  { hex: '#06B6D4', name: 'Ciano' },
+  { hex: '#10B981', name: 'Esmeralda' },
+  { hex: '#F59E0B', name: 'Âmbar' },
+  { hex: '#8B5CF6', name: 'Violeta' },
+  { hex: '#F43F5E', name: 'Rubi' },
+  { hex: '#FAFAFA', name: 'Branco' },
+];
+
+export const TV_SECONDARY_SWATCHES: Array<{ hex: string; name: string }> = [
+  { hex: '#10B981', name: 'Verde' },
+  { hex: '#34D399', name: 'Menta' },
+  { hex: '#38BDF8', name: 'Azul Claro' },
+  { hex: '#60A5FA', name: 'Celeste' },
+  { hex: '#F59E0B', name: 'Âmbar' },
+  { hex: '#A78BFA', name: 'Lavanda' },
+  { hex: '#FB7185', name: 'Coral' },
+  { hex: '#D4D4D8', name: 'Prata' },
 ];
 
 export interface TvConfig {
@@ -216,6 +185,9 @@ export interface TvConfig {
   celebrationSound: boolean;
   showBottomTicker: boolean;
   themePreset: TvThemePreset;
+  primaryColor: string;
+  secondaryColor: string;
+  cardTopAccent: boolean;
   bgPattern: TvBgPattern;
   fontScale: TvFontScale;
   kpiLayout: TvKpiLayout;
@@ -226,7 +198,6 @@ export interface TvConfig {
   kpis: TvKpiId[];
   slide1Slots: TvPanelSlot[];
   slide2Slots: TvPanelSlot[];
-  // Espelho legado mantido para compatibilidade retroativa
   slide1Panels: TvPanelId[];
   slide2Panels: TvPanelId[];
 }
@@ -321,7 +292,7 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
     id: 'panel_regioes',
     label: 'Por Região',
     shortLabel: 'Regiões',
-    description: 'Tabela por praça com Enviados, Liberados, Ontem e barra de conversão',
+    description: 'Tabela por praça com Enviados, Liberados, Ontem e conversão',
     category: 'ao-vivo',
     recommendedSpan: 4,
   },
@@ -345,7 +316,7 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
     id: 'panel_sla_radar',
     label: 'Radar de SLA & Fila Crítica',
     shortLabel: 'Radar SLA',
-    description: 'Todos os pendentes ativos no funil com aging (Hoje, 1-2d, 3+d crítico)',
+    description: 'Todos os pendentes ativos no funil por tempo de espera (Hoje, 1-2d, 3+d)',
     category: 'sla',
     recommendedSpan: 6,
   },
@@ -361,7 +332,7 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
     id: 'panel_feed_recente',
     label: 'Movimentações Recentes',
     shortLabel: 'Feed Ao Vivo',
-    description: 'Stream das últimas liberações e cards movimentados no DataCrazy',
+    description: 'Últimas liberações e cards movimentados no DataCrazy',
     category: 'ao-vivo',
     recommendedSpan: 4,
   },
@@ -428,7 +399,7 @@ function slot(
   colSpan: TvPanelSpan,
   rowSpan: TvPanelRowSpan = 1,
   variant: TvPanelVariant = 'default',
-  accent: TvPanelAccent = 'none'
+  accent: TvPanelAccent = 'brand'
 ): TvPanelSlot {
   return { id, colSpan, rowSpan, variant, accent };
 }
@@ -455,12 +426,15 @@ function defaultSlotsFromPanels(panels: TvPanelId[]): TvPanelSlot[] {
 export const DEFAULT_TV_CONFIG: TvConfig = {
   mode: 'carousel',
   carouselIntervalSec: 25,
-  ambientIntensity: 'highlight',
+  ambientIntensity: 'subtle',
   celebrationVisual: true,
   celebrationSound: false,
   showBottomTicker: true,
   themePreset: 'entrego-blue',
-  bgPattern: 'dots',
+  primaryColor: '#0A66FF',
+  secondaryColor: '#10B981',
+  cardTopAccent: true,
+  bgPattern: 'clean',
   fontScale: 'normal',
   kpiLayout: 'bento',
   kpiPosition: 'top',
@@ -470,53 +444,74 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando', 'kpi_velocidade_d0'],
   slide1Slots: [
     slot('panel_regioes', 4, 1, 'default', 'brand'),
-    slot('panel_atendentes', 4, 1, 'default', 'emerald'),
-    slot('panel_sla_radar', 4, 1, 'default', 'amber'),
+    slot('panel_atendentes', 4, 1, 'default', 'brand'),
+    slot('panel_sla_radar', 4, 1, 'default', 'brand'),
   ],
   slide2Slots: [
     slot('panel_evolucao_7d', 8, 1, 'default', 'brand'),
-    slot('panel_leadtime', 4, 1, 'default', 'emerald'),
+    slot('panel_leadtime', 4, 1, 'default', 'brand'),
   ],
   slide1Panels: ['panel_regioes', 'panel_atendentes', 'panel_sla_radar'],
   slide2Panels: ['panel_evolucao_7d', 'panel_leadtime'],
 };
 
-export interface TvPresetItem {
+/** 6 padrões puros de layout (não sobrescrevem as cores/fundo escolhidos pelo usuário) */
+export interface TvLayoutPreset {
   id: string;
   name: string;
   tag: string;
   description: string;
-  config: TvConfig;
+  layout: Pick<
+    TvConfig,
+    | 'mode'
+    | 'kpiLayout'
+    | 'kpiPosition'
+    | 'density'
+    | 'headerStyle'
+    | 'showBottomTicker'
+    | 'kpis'
+    | 'slide1Slots'
+    | 'slide2Slots'
+  >;
 }
 
-export const TV_PRESETS: TvPresetItem[] = [
+export const TV_PRESETS: TvLayoutPreset[] = [
   {
-    id: 'operacao-bento',
-    name: 'Operação Ao Vivo',
-    tag: 'EntreGO Azul',
-    description: 'Regiões + Atendentes + Radar SLA no Slide 1; Evolução 7d + Velocidade D+0 no Slide 2.',
-    config: DEFAULT_TV_CONFIG,
+    id: 'operacao-padrao',
+    name: 'Operação Padrão',
+    tag: '2 Slides · 3 Colunas',
+    description: 'Regiões + Atendentes + Radar SLA no Slide 1; 7 Dias + Lead Time no Slide 2.',
+    layout: {
+      mode: 'carousel',
+      kpiLayout: 'bento',
+      kpiPosition: 'top',
+      density: 'balanced',
+      headerStyle: 'editorial',
+      showBottomTicker: true,
+      kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando', 'kpi_velocidade_d0'],
+      slide1Slots: [
+        slot('panel_regioes', 4),
+        slot('panel_atendentes', 4),
+        slot('panel_sla_radar', 4),
+      ],
+      slide2Slots: [
+        slot('panel_evolucao_7d', 8),
+        slot('panel_leadtime', 4),
+      ],
+    },
   },
   {
-    id: 'warroom-denso',
-    name: 'Sala de Guerra',
-    tag: 'Carbono & Âmbar',
-    description: 'Faixa KPI compacta + 5 cards simultâneos em Bento assimétrico para visão total da operação.',
-    config: {
+    id: 'alta-densidade',
+    name: 'Alta Densidade',
+    tag: '5 Cards · Faixa KPI',
+    description: 'Barra KPI compacta + 5 módulos simultâneos em grade de 12 colunas.',
+    layout: {
       mode: 'carousel',
-      carouselIntervalSec: 25,
-      ambientIntensity: 'subtle',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: true,
-      themePreset: 'carbon-amber',
-      bgPattern: 'grid',
-      fontScale: 'normal',
       kpiLayout: 'strip',
       kpiPosition: 'top',
-      surfaceStyle: 'flat',
       density: 'compact',
       headerStyle: 'compact',
+      showBottomTicker: true,
       kpis: [
         'kpi_enviados',
         'kpi_liberados',
@@ -526,248 +521,111 @@ export const TV_PRESETS: TvPresetItem[] = [
         'kpi_eficiencia_7d',
       ],
       slide1Slots: [
-        slot('panel_regioes', 4, 1, 'compact', 'brand'),
-        slot('panel_atendentes', 4, 1, 'compact', 'emerald'),
-        slot('panel_sla_radar', 4, 1, 'compact', 'amber'),
-        slot('panel_evolucao_7d', 8, 1, 'compact', 'none'),
-        slot('panel_feed_recente', 4, 1, 'compact', 'none'),
+        slot('panel_regioes', 4, 1, 'compact'),
+        slot('panel_atendentes', 4, 1, 'compact'),
+        slot('panel_sla_radar', 4, 1, 'compact'),
+        slot('panel_evolucao_7d', 8, 1, 'compact'),
+        slot('panel_feed_recente', 4, 1, 'compact'),
       ],
       slide2Slots: [
-        slot('panel_comparativo_wow', 6, 1, 'compact', 'brand'),
-        slot('panel_subpracas_modal', 6, 1, 'compact', 'emerald'),
-        slot('panel_funil_etapas', 6, 1, 'compact', 'none'),
-        slot('panel_ifood', 6, 1, 'compact', 'none'),
+        slot('panel_comparativo_wow', 6, 1, 'compact'),
+        slot('panel_subpracas_modal', 6, 1, 'compact'),
+        slot('panel_funil_etapas', 6, 1, 'compact'),
+        slot('panel_ifood', 6, 1, 'compact'),
       ],
-      slide1Panels: ['panel_regioes', 'panel_atendentes', 'panel_sla_radar', 'panel_evolucao_7d', 'panel_feed_recente'],
-      slide2Panels: ['panel_comparativo_wow', 'panel_subpracas_modal', 'panel_funil_etapas', 'panel_ifood'],
     },
   },
   {
-    id: 'hero-assimetrico',
-    name: 'Hero Assimétrico',
-    tag: 'Cobalto 2×',
-    description: '1º KPI em formato gigante + card principal ocupando 2 linhas (8×2) com satélites na lateral.',
-    config: {
+    id: 'destaque-2x',
+    name: 'Destaque 2×',
+    tag: '1º KPI Hero · 8×2',
+    description: '1º KPI ampliado + painel principal ocupando 2 linhas com satélites na lateral.',
+    layout: {
       mode: 'carousel',
-      carouselIntervalSec: 25,
-      ambientIntensity: 'highlight',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: true,
-      themePreset: 'midnight-cobalt',
-      bgPattern: 'glow',
-      fontScale: 'large',
       kpiLayout: 'hero-first',
       kpiPosition: 'top',
-      surfaceStyle: 'bezel',
       density: 'balanced',
       headerStyle: 'editorial',
+      showBottomTicker: true,
       kpis: ['kpi_liberados', 'kpi_enviados', 'kpi_comecou_ontem', 'kpi_aguardando'],
       slide1Slots: [
-        slot('panel_regioes', 8, 2, 'expanded', 'cyan'),
-        slot('panel_atendentes', 4, 1, 'compact', 'emerald'),
-        slot('panel_fila', 4, 1, 'compact', 'amber'),
+        slot('panel_regioes', 8, 2, 'expanded'),
+        slot('panel_atendentes', 4, 1, 'compact'),
+        slot('panel_fila', 4, 1, 'compact'),
       ],
       slide2Slots: [
-        slot('panel_evolucao_7d', 8, 2, 'expanded', 'brand'),
-        slot('panel_leadtime', 4, 1, 'compact', 'cyan'),
-        slot('panel_mensal', 4, 1, 'compact', 'none'),
+        slot('panel_evolucao_7d', 8, 2, 'expanded'),
+        slot('panel_leadtime', 4, 1, 'compact'),
+        slot('panel_mensal', 4, 1, 'compact'),
       ],
-      slide1Panels: ['panel_regioes', 'panel_atendentes', 'panel_fila'],
-      slide2Panels: ['panel_evolucao_7d', 'panel_leadtime', 'panel_mensal'],
     },
   },
   {
-    id: 'sla-gargalos',
-    name: 'Radar SLA & Gargalos',
-    tag: 'Rubi · Tela Única',
-    description: 'Sem rotação: foco absoluto em destravar pendentes >24h/72h, funil e movimentações ao vivo.',
-    config: {
+    id: 'foco-sla',
+    name: 'Foco Fila & SLA',
+    tag: 'Tela Única',
+    description: 'Sem rotação: foco em pendências ativas, funil de etapas e movimentações recentes.',
+    layout: {
       mode: 'single',
-      carouselIntervalSec: 25,
-      ambientIntensity: 'subtle',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: true,
-      themePreset: 'crimson-ops',
-      bgPattern: 'dots',
-      fontScale: 'normal',
       kpiLayout: 'bento',
       kpiPosition: 'top',
-      surfaceStyle: 'bezel',
       density: 'balanced',
       headerStyle: 'compact',
+      showBottomTicker: true,
       kpis: ['kpi_sla_aberto', 'kpi_aguardando', 'kpi_liberados', 'kpi_velocidade_d0'],
       slide1Slots: [
-        slot('panel_sla_radar', 6, 2, 'expanded', 'rose'),
-        slot('panel_funil_etapas', 6, 1, 'default', 'amber'),
-        slot('panel_feed_recente', 6, 1, 'compact', 'emerald'),
+        slot('panel_sla_radar', 6, 2, 'expanded'),
+        slot('panel_funil_etapas', 6, 1, 'default'),
+        slot('panel_feed_recente', 6, 1, 'compact'),
       ],
       slide2Slots: [],
-      slide1Panels: ['panel_sla_radar', 'panel_funil_etapas', 'panel_feed_recente'],
-      slide2Panels: [],
     },
   },
   {
-    id: 'inteligencia-30d',
-    name: 'Inteligência & Ritmo',
-    tag: 'Índigo Analytics',
-    description: 'Heatmap 8 semanas, Velocidade D+0, Comparativo WoW e distribuição de Subpraças + Moto/Bike.',
-    config: {
+    id: 'analise-30d',
+    name: 'Análise 30 Dias',
+    tag: 'Tela Única · 4 Cards',
+    description: 'Mapa de calor 8 semanas, Velocidade D+0, Comparativo WoW e Subpraças + Modal.',
+    layout: {
       mode: 'single',
-      carouselIntervalSec: 40,
-      ambientIntensity: 'highlight',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: true,
-      themePreset: 'violet-telemetry',
-      bgPattern: 'glow',
-      fontScale: 'normal',
       kpiLayout: 'minimal',
       kpiPosition: 'top',
-      surfaceStyle: 'glass',
       density: 'balanced',
       headerStyle: 'editorial',
+      showBottomTicker: true,
       kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_velocidade_d0', 'kpi_ritmo_mes'],
       slide1Slots: [
-        slot('panel_heatmap', 8, 1, 'default', 'violet'),
-        slot('panel_leadtime', 4, 1, 'default', 'cyan'),
-        slot('panel_comparativo_wow', 6, 1, 'default', 'brand'),
-        slot('panel_subpracas_modal', 6, 1, 'default', 'emerald'),
+        slot('panel_heatmap', 8, 1, 'default'),
+        slot('panel_leadtime', 4, 1, 'default'),
+        slot('panel_comparativo_wow', 6, 1, 'default'),
+        slot('panel_subpracas_modal', 6, 1, 'default'),
       ],
       slide2Slots: [],
-      slide1Panels: ['panel_heatmap', 'panel_leadtime', 'panel_comparativo_wow', 'panel_subpracas_modal'],
-      slide2Panels: [],
     },
   },
   {
-    id: 'esmeralda-performance',
-    name: 'Esmeralda Performance',
-    tag: 'Esmeralda · Grande',
-    description: 'Tema obsidiana esmeralda com fonte ampliada e grade técnica para leitura rápida de metas de liberação.',
-    config: {
-      mode: 'single',
-      carouselIntervalSec: 25,
-      ambientIntensity: 'subtle',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: true,
-      themePreset: 'obsidian-emerald',
-      bgPattern: 'grid',
-      fontScale: 'large',
-      kpiLayout: 'bento',
-      kpiPosition: 'top',
-      surfaceStyle: 'bezel',
-      density: 'balanced',
-      headerStyle: 'editorial',
-      kpis: ['kpi_liberados', 'kpi_enviados', 'kpi_eficiencia_7d', 'kpi_velocidade_d0'],
-      slide1Slots: [
-        slot('panel_regioes', 4, 1, 'default', 'emerald'),
-        slot('panel_atendentes', 4, 1, 'default', 'emerald'),
-        slot('panel_leadtime', 4, 1, 'default', 'cyan'),
-      ],
-      slide2Slots: [],
-      slide1Panels: ['panel_regioes', 'panel_atendentes', 'panel_leadtime'],
-      slide2Panels: [],
-    },
-  },
-  {
-    id: 'executivo-4k',
-    name: 'Executivo 4K',
-    tag: 'Mono · Extra',
-    description: 'Respiro generoso e fonte extra grande para leitura a 5 metros: 4 KPIs limpos e 2 painéis grandes.',
-    config: {
+    id: 'kpis-rodape',
+    name: 'KPIs no Rodapé',
+    tag: 'Gráficos no Centro',
+    description: 'Evolução e rankings em destaque no topo com a faixa de KPIs ancorada na base.',
+    layout: {
       mode: 'carousel',
-      carouselIntervalSec: 40,
-      ambientIntensity: 'highlight',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: false,
-      themePreset: 'monochrome-swiss',
-      bgPattern: 'clean',
-      fontScale: 'xlarge',
-      kpiLayout: 'bento',
-      kpiPosition: 'top',
-      surfaceStyle: 'bezel',
-      density: 'spacious',
-      headerStyle: 'minimal',
-      kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_eficiencia_7d', 'kpi_ritmo_mes'],
-      slide1Slots: [
-        slot('panel_regioes', 6, 1, 'expanded', 'white'),
-        slot('panel_atendentes', 6, 1, 'expanded', 'white'),
-      ],
-      slide2Slots: [
-        slot('panel_evolucao_7d', 8, 1, 'expanded', 'white'),
-        slot('panel_mensal', 4, 1, 'expanded', 'white'),
-      ],
-      slide1Panels: ['panel_regioes', 'panel_atendentes'],
-      slide2Panels: ['panel_evolucao_7d', 'panel_mensal'],
-    },
-  },
-  {
-    id: 'broadcast-rodape',
-    name: 'Cockpit Broadcast',
-    tag: 'KPIs Rodapé',
-    description: 'Estilo estúdio F1: gráficos e rankings dominam o centro com a barra de KPIs ancorada embaixo.',
-    config: {
-      mode: 'carousel',
-      carouselIntervalSec: 25,
-      ambientIntensity: 'subtle',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: false,
-      themePreset: 'entrego-blue',
-      bgPattern: 'dots',
-      fontScale: 'normal',
       kpiLayout: 'strip',
       kpiPosition: 'bottom',
-      surfaceStyle: 'flat',
       density: 'balanced',
       headerStyle: 'compact',
+      showBottomTicker: false,
       kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando', 'kpi_eficiencia_7d'],
       slide1Slots: [
-        slot('panel_evolucao_7d', 8, 1, 'default', 'brand'),
-        slot('panel_atendentes', 4, 1, 'default', 'emerald'),
-        slot('panel_subpracas_modal', 6, 1, 'compact', 'none'),
-        slot('panel_comparativo_wow', 6, 1, 'compact', 'none'),
+        slot('panel_evolucao_7d', 8, 1, 'default'),
+        slot('panel_atendentes', 4, 1, 'default'),
+        slot('panel_subpracas_modal', 6, 1, 'compact'),
+        slot('panel_comparativo_wow', 6, 1, 'compact'),
       ],
       slide2Slots: [
-        slot('panel_regioes', 6, 1, 'default', 'brand'),
-        slot('panel_sla_radar', 6, 1, 'default', 'amber'),
+        slot('panel_regioes', 6, 1, 'default'),
+        slot('panel_sla_radar', 6, 1, 'default'),
       ],
-      slide1Panels: ['panel_evolucao_7d', 'panel_atendentes', 'panel_subpracas_modal', 'panel_comparativo_wow'],
-      slide2Panels: ['panel_regioes', 'panel_sla_radar'],
-    },
-  },
-  {
-    id: 'executivo-claro',
-    name: 'Claro Executivo (Dia)',
-    tag: 'Modo Dia',
-    description: 'Tema claro de alto contraste ideal para escritórios muito iluminados ou TVs com reflexo solar.',
-    config: {
-      mode: 'single',
-      carouselIntervalSec: 25,
-      ambientIntensity: 'subtle',
-      celebrationVisual: true,
-      celebrationSound: false,
-      showBottomTicker: true,
-      themePreset: 'arctic-light',
-      bgPattern: 'clean',
-      fontScale: 'large',
-      kpiLayout: 'bento',
-      kpiPosition: 'top',
-      surfaceStyle: 'flat',
-      density: 'balanced',
-      headerStyle: 'editorial',
-      kpis: ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando'],
-      slide1Slots: [
-        slot('panel_regioes', 4, 1, 'default', 'brand'),
-        slot('panel_atendentes', 4, 1, 'default', 'emerald'),
-        slot('panel_fila', 4, 1, 'default', 'amber'),
-      ],
-      slide2Slots: [],
-      slide1Panels: ['panel_regioes', 'panel_atendentes', 'panel_fila'],
-      slide2Panels: [],
     },
   },
 ];
@@ -777,13 +635,18 @@ const VALID_PANEL_IDS = new Set<string>(TV_PANEL_CATALOG.map((p) => p.id));
 const VALID_INTERVALS = new Set([15, 25, 40, 60]);
 const VALID_SPANS = new Set<number>([3, 4, 6, 8, 9, 12]);
 const VALID_VARIANTS = new Set<string>(['default', 'compact', 'expanded']);
-const VALID_ACCENTS = new Set<string>(TV_ACCENT_CATALOG.map((a) => a.id));
 const VALID_THEMES = new Set<string>(TV_THEME_CATALOG.map((t) => t.id));
-const VALID_PATTERNS = new Set<string>(['dots', 'grid', 'glow', 'clean']);
+const VALID_PATTERNS = new Set<string>(['clean', 'gradient', 'grid', 'dots']);
 const VALID_FONT_SCALES = new Set<string>(['normal', 'large', 'xlarge']);
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+const LEGACY_THEME_MAP: Record<string, { preset: TvThemePreset; primary: string; secondary: string }> = {
+  'carbon-amber': { preset: 'graphite', primary: '#F59E0B', secondary: '#10B981' },
+  'violet-telemetry': { preset: 'entrego-blue', primary: '#8B5CF6', secondary: '#A78BFA' },
+  'crimson-ops': { preset: 'entrego-blue', primary: '#F43F5E', secondary: '#FB7185' },
+};
 
 function sanitizeSlots(rawSlots: unknown, fallbackPanels: TvPanelId[]): TvPanelSlot[] {
-  // CRÍTICO: se rawSlots for explicitamente um array (inclusive vazio []), respeitar exatamente ele!
   if (!Array.isArray(rawSlots)) {
     return defaultSlotsFromPanels(fallbackPanels);
   }
@@ -799,7 +662,7 @@ function sanitizeSlots(rawSlots: unknown, fallbackPanels: TvPanelId[]): TvPanelS
     const colSpan = (VALID_SPANS.has(colSpanNum) ? colSpanNum : 6) as TvPanelSpan;
     const rowSpan: TvPanelRowSpan = o.rowSpan === 2 ? 2 : 1;
     const variant = (VALID_VARIANTS.has(String(o.variant)) ? o.variant : 'default') as TvPanelVariant;
-    const accent = (VALID_ACCENTS.has(String(o.accent)) ? o.accent : 'none') as TvPanelAccent;
+    const accent: TvPanelAccent = o.accent === 'none' ? 'none' : 'brand';
     out.push({ id, colSpan, rowSpan, variant, accent });
     if (out.length >= 6) break;
   }
@@ -813,21 +676,36 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
   const intervalNum = Number(obj.carouselIntervalSec);
   const carouselIntervalSec = (VALID_INTERVALS.has(intervalNum) ? intervalNum : 25) as 15 | 25 | 40 | 60;
   const ambientIntensity =
-    obj.ambientIntensity === 'off' || obj.ambientIntensity === 'subtle'
+    obj.ambientIntensity === 'off' || obj.ambientIntensity === 'highlight'
       ? obj.ambientIntensity
-      : 'highlight';
+      : 'subtle';
 
-  const themePreset = (
-    typeof obj.themePreset === 'string' && VALID_THEMES.has(obj.themePreset)
-      ? obj.themePreset
-      : 'entrego-blue'
-  ) as TvThemePreset;
+  const rawTheme = typeof obj.themePreset === 'string' ? obj.themePreset : 'entrego-blue';
+  const legacyMap = LEGACY_THEME_MAP[rawTheme];
+  const themePreset: TvThemePreset = VALID_THEMES.has(rawTheme)
+    ? (rawTheme as TvThemePreset)
+    : legacyMap
+      ? legacyMap.preset
+      : 'entrego-blue';
 
-  const bgPattern = (
-    typeof obj.bgPattern === 'string' && VALID_PATTERNS.has(obj.bgPattern)
-      ? obj.bgPattern
-      : 'dots'
-  ) as TvBgPattern;
+  const themeMeta = TV_THEME_CATALOG.find((t) => t.id === themePreset) || TV_THEME_CATALOG[0];
+
+  const primaryColor =
+    typeof obj.primaryColor === 'string' && HEX_RE.test(obj.primaryColor)
+      ? obj.primaryColor.toUpperCase()
+      : legacyMap
+        ? legacyMap.primary
+        : themeMeta.defaultPrimary;
+
+  const secondaryColor =
+    typeof obj.secondaryColor === 'string' && HEX_RE.test(obj.secondaryColor)
+      ? obj.secondaryColor.toUpperCase()
+      : legacyMap
+        ? legacyMap.secondary
+        : themeMeta.defaultSecondary;
+
+  const rawPattern = obj.bgPattern === 'glow' ? 'gradient' : String(obj.bgPattern || 'clean');
+  const bgPattern = (VALID_PATTERNS.has(rawPattern) ? rawPattern : 'clean') as TvBgPattern;
 
   const fontScale = (
     typeof obj.fontScale === 'string' && VALID_FONT_SCALES.has(obj.fontScale)
@@ -860,7 +738,6 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
     ? Array.from(new Set(obj.slide1Panels.filter((p): p is TvPanelId => typeof p === 'string' && VALID_PANEL_IDS.has(p)))).slice(0, 6)
     : DEFAULT_TV_CONFIG.slide1Panels;
 
-  // CRÍTICO: se slide2Panels for explicitamente [], manter [] (nunca restaurar o default!)
   const legacySlide2 = Array.isArray(obj.slide2Panels)
     ? Array.from(new Set(obj.slide2Panels.filter((p): p is TvPanelId => typeof p === 'string' && VALID_PANEL_IDS.has(p)))).slice(0, 6)
     : [];
@@ -869,8 +746,6 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
   const slide2Slots = sanitizeSlots(obj.slide2Slots, legacySlide2);
 
   const finalSlide1 = slide1Slots.length > 0 ? slide1Slots : DEFAULT_TV_CONFIG.slide1Slots;
-
-  // Se slide2Slots estiver vazio, garante mode = 'single' para o slide 2 nunca reaparecer
   const requestedMode = obj.mode === 'single' ? 'single' : 'carousel';
   const mode: 'carousel' | 'single' = slide2Slots.length === 0 ? 'single' : requestedMode;
 
@@ -882,6 +757,9 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
     celebrationSound: obj.celebrationSound === true,
     showBottomTicker: obj.showBottomTicker !== false,
     themePreset,
+    primaryColor,
+    secondaryColor,
+    cardTopAccent: obj.cardTopAccent !== false,
     bgPattern,
     fontScale,
     kpiLayout,

@@ -18,6 +18,7 @@ import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
 import { EntregoLogo } from '@/components/ui/EntregoLogo';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { SyncTelemetryControl } from '@/components/ui/SyncTelemetryControl';
+import type { TvBgPattern } from '@/lib/tv-config';
 import type { SheetIngestLog, SheetMapping, SyncState, WebhookEventLog } from '@/lib/types';
 
 interface IntegrationsPayload {
@@ -60,6 +61,9 @@ export default function IntegracoesPage() {
   const [savingMap, setSavingMap] = useState(false);
   const [retryingId, setRetryingId] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [bgPattern, setBgPattern] = useState<TvBgPattern>('clean');
+  const [bgIntensity, setBgIntensity] = useState<'highlight' | 'subtle' | 'off'>('subtle');
+  const [bgAccent, setBgAccent] = useState<string>('#0A66FF');
 
   const [pipelineId, setPipelineId] = useState('7fee98d6-7ee1-4bf3-a974-9ba9c73a661f');
   const [stageId, setStageId] = useState('');
@@ -110,6 +114,16 @@ export default function IntegracoesPage() {
   useEffect(() => {
     if (typeof window !== 'undefined') setOrigin(window.location.origin);
     loadAll();
+    fetch('/api/tv-config', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.config) {
+          if (j.config.bgPattern) setBgPattern(j.config.bgPattern);
+          if (j.config.ambientIntensity) setBgIntensity(j.config.ambientIntensity);
+          if (j.config.primaryColor) setBgAccent(j.config.primaryColor);
+        }
+      })
+      .catch(() => {});
   }, [loadAll]);
 
   useEffect(() => {
@@ -249,7 +263,13 @@ function enviarNovasLinhasParaDataCrazy() {
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#09090B] pb-16">
-      <BrandAmbientBackground variant="admin" />
+      <BrandAmbientBackground
+        variant="admin"
+        hasSidebar={false}
+        pattern={bgPattern}
+        intensity={bgIntensity}
+        accentColor={bgAccent}
+      />
 
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">

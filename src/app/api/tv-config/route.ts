@@ -18,7 +18,12 @@ export async function GET() {
         config: sanitizeTvConfig(data?.config),
         updatedAt: data?.updated_at || null,
       },
-      { headers: { 'Cache-Control': 'no-store' } }
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          Pragma: 'no-cache',
+        },
+      }
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -31,7 +36,15 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const clean = sanitizeTvConfig(body?.config ?? body);
     await rpcSaveTvConfig(clean);
-    return NextResponse.json({ ok: true, config: clean });
+    return NextResponse.json(
+      { ok: true, config: clean },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          Pragma: 'no-cache',
+        },
+      }
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 400 });

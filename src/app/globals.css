@@ -7,8 +7,8 @@
 
 :root {
   --bg-canvas: #09090b;
-  --surface-1: rgba(16, 16, 20, 0.86);
-  --surface-core: rgba(13, 13, 16, 0.94);
+  --surface-1: rgba(16, 16, 20, 0.88);
+  --surface-core: rgba(13, 13, 16, 0.96);
   --border-hairline: rgba(255, 255, 255, 0.075);
   --border-strong: rgba(255, 255, 255, 0.14);
   --brand: #0a66ff;
@@ -42,14 +42,14 @@ button:active:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Superfície usinada com highlight especular superior sutil */
+/* Superfície limpa com highlight superior discreto */
 .surface-card {
   background: var(--surface-1);
   border: 1px solid var(--border-hairline);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-/* Double-Bezel (Doppelrand / hardware usinado) */
+/* Double-Bezel */
 .bezel-shell {
   min-width: 0;
   overflow: hidden;
@@ -68,7 +68,7 @@ button:active:not(:disabled) {
   border-radius: 14px;
 }
 
-/* SpotlightCard: micro-iluminação de precisão seguindo o cursor */
+/* SpotlightCard */
 .spotlight-card {
   position: relative;
   min-width: 0;
@@ -89,7 +89,7 @@ button:active:not(:disabled) {
   transition: opacity 220ms var(--ease-out);
   background: radial-gradient(
     260px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 255, 255, 0.048),
+    rgba(255, 255, 255, 0.04),
     transparent 65%
   );
 }
@@ -102,28 +102,29 @@ button:active:not(:disabled) {
   opacity: 1;
 }
 
-/* Textura física de film-grain fixo e ultra-sutil (zero custo de scroll) */
-.film-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  opacity: 0.022;
+/* Padrões opcionais de fundo (zero granulado) */
+.line-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
-/* Fundo arquitetônico: grade de pontos ultrafina */
 .dot-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
-/* Animação GPU suave da marca EntreGO no fundo */
+/* Animação discreta da marca EntreGO no fundo */
 @keyframes entregoBreathHighlight {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.062;
+    opacity: 0.055;
   }
   50% {
-    transform: translate3d(0, -10px, 0) scale(1.03);
-    opacity: 0.1;
+    transform: translate3d(0, -6px, 0) scale(1.02);
+    opacity: 0.088;
   }
 }
 
@@ -131,53 +132,23 @@ button:active:not(:disabled) {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.032;
+    opacity: 0.028;
   }
   50% {
-    transform: translate3d(0, -6px, 0) scale(1.018);
-    opacity: 0.054;
-  }
-}
-
-@keyframes lightSweep {
-  0% {
-    transform: translate3d(-130%, -15%, 0) rotate(-18deg);
-  }
-  100% {
-    transform: translate3d(170%, 15%, 0) rotate(-18deg);
-  }
-}
-
-@keyframes orbitSlow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
+    transform: translate3d(0, -4px, 0) scale(1.012);
+    opacity: 0.046;
   }
 }
 
 .animate-entrego-highlight {
-  animation: entregoBreathHighlight 16s ease-in-out infinite;
+  animation: entregoBreathHighlight 18s ease-in-out infinite;
 }
 
 .animate-entrego-subtle {
-  animation: entregoBreathSubtle 20s ease-in-out infinite;
+  animation: entregoBreathSubtle 22s ease-in-out infinite;
 }
 
-.animate-light-sweep {
-  animation: lightSweep 14s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-.animate-orbit-slow {
-  animation: orbitSlow 90s linear infinite;
-}
-
-.animate-orbit-reverse {
-  animation: orbitSlow 130s linear infinite reverse;
-}
-
-/* Telemetria de precisão (equalizador de sinal + trilho de sync) */
+/* Barras de status de sincronização */
 @keyframes telemetryPulse {
   0%,
   100% {

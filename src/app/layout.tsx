@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'EntreGO · Controle de Liberação Marketing',
   description:
-    'Telemetria em tempo real de cadastros, liberações e integrações DataCrazy / Google Sheets.',
+    'Painel em tempo real de cadastros, liberações e integrações DataCrazy / Google Sheets.',
 };
 
 export default function RootLayout({

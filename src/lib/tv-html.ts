@@ -30,26 +30,25 @@ export function renderSmartTvHtml(opts: TvHtmlOptions): string {
 html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAFA;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
 .mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
 
-/* 8 Temas Executivos via CSS Custom Properties padrão */
+/* 6 Temas Base via CSS Custom Properties padrão (atualizados ao vivo por #tv-dynamic-theme) */
 #tv-root{
   --tv-bg:#09090B;
-  --tv-surface:rgba(13,13,16,0.95);
-  --tv-surface-glass:rgba(16,16,21,0.72);
-  --tv-surface-flat:#0D0D11;
+  --tv-surface:rgba(15,15,19,0.96);
+  --tv-surface-glass:rgba(16,16,21,0.74);
+  --tv-surface-flat:#0F0F13;
   --tv-bezel:rgba(255,255,255,0.022);
-  --tv-border:rgba(255,255,255,0.075);
+  --tv-border:rgba(255,255,255,0.08);
   --tv-border-soft:rgba(255,255,255,0.055);
   --tv-border-strong:rgba(255,255,255,0.14);
   --tv-row-hover:rgba(255,255,255,0.03);
-  --tv-track:rgba(255,255,255,0.07);
+  --tv-track:rgba(255,255,255,0.075);
   --tv-primary:#0A66FF;
   --tv-secondary:#10B981;
-  --tv-text:#FFFFFF;
+  --tv-text:#FAFAFA;
   --tv-text-2:#E4E4E7;
   --tv-muted:#71717A;
   --tv-dim:#3F3F46;
-  --tv-glow:rgba(10,102,255,0.13);
-  --tv-dot:rgba(255,255,255,0.075);
+  --tv-dot:rgba(255,255,255,0.07);
   position:fixed;top:0;right:0;bottom:0;left:0;
   display:-webkit-box;display:-webkit-flex;display:flex;
   -webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;
@@ -57,66 +56,24 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 }
 #tv-root.cursor-hidden{cursor:none}
 
-#tv-root.theme-obsidian-emerald{
-  --tv-bg:#070B09;--tv-surface:rgba(11,18,15,0.96);--tv-surface-glass:rgba(11,18,15,0.74);--tv-surface-flat:#0B120F;
-  --tv-border:rgba(52,211,153,0.13);--tv-border-soft:rgba(52,211,153,0.08);--tv-primary:#10B981;--tv-secondary:#34D399;
-  --tv-glow:rgba(16,185,129,0.14);--tv-muted:#6B8F7E
-}
-#tv-root.theme-midnight-cobalt{
-  --tv-bg:#060A14;--tv-surface:rgba(11,18,34,0.96);--tv-surface-glass:rgba(11,18,34,0.74);--tv-surface-flat:#0B1222;
-  --tv-border:rgba(56,189,248,0.14);--tv-border-soft:rgba(56,189,248,0.08);--tv-primary:#2563EB;--tv-secondary:#38BDF8;
-  --tv-glow:rgba(37,99,235,0.18);--tv-muted:#64748B
-}
-#tv-root.theme-carbon-amber{
-  --tv-bg:#0B0A08;--tv-surface:rgba(18,16,12,0.96);--tv-surface-glass:rgba(18,16,12,0.76);--tv-surface-flat:#12100C;
-  --tv-border:rgba(245,158,11,0.15);--tv-border-soft:rgba(245,158,11,0.08);--tv-primary:#F59E0B;--tv-secondary:#10B981;
-  --tv-glow:rgba(245,158,11,0.13);--tv-muted:#8C8476
-}
-#tv-root.theme-violet-telemetry{
-  --tv-bg:#090910;--tv-surface:rgba(16,16,27,0.96);--tv-surface-glass:rgba(16,16,27,0.74);--tv-surface-flat:#10101B;
-  --tv-border:rgba(129,140,248,0.15);--tv-border-soft:rgba(129,140,248,0.08);--tv-primary:#6366F1;--tv-secondary:#A78BFA;
-  --tv-glow:rgba(99,102,241,0.16);--tv-muted:#787796
-}
-#tv-root.theme-crimson-ops{
-  --tv-bg:#0D080A;--tv-surface:rgba(21,13,16,0.96);--tv-surface-glass:rgba(21,13,16,0.76);--tv-surface-flat:#150D10;
-  --tv-border:rgba(244,63,94,0.15);--tv-border-soft:rgba(244,63,94,0.08);--tv-primary:#F43F5E;--tv-secondary:#FB923C;
-  --tv-glow:rgba(244,63,94,0.14);--tv-muted:#94747C
-}
-#tv-root.theme-monochrome-swiss{
-  --tv-bg:#080808;--tv-surface:rgba(16,16,16,0.96);--tv-surface-glass:rgba(16,16,16,0.75);--tv-surface-flat:#101010;
-  --tv-border:rgba(255,255,255,0.12);--tv-border-soft:rgba(255,255,255,0.07);--tv-primary:#FAFAFA;--tv-secondary:#D4D4D8;
-  --tv-glow:rgba(255,255,255,0.06);--tv-muted:#737373
-}
-#tv-root.theme-arctic-light{
-  --tv-bg:#F4F6FA;--tv-surface:#FFFFFF;--tv-surface-glass:rgba(255,255,255,0.9);--tv-surface-flat:#FFFFFF;
-  --tv-bezel:rgba(9,9,11,0.03);--tv-border:rgba(9,9,11,0.11);--tv-border-soft:rgba(9,9,11,0.07);--tv-border-strong:rgba(9,9,11,0.2);
-  --tv-row-hover:rgba(9,9,11,0.035);--tv-track:rgba(9,9,11,0.08);
-  --tv-primary:#0A66FF;--tv-secondary:#059669;--tv-text:#09090B;--tv-text-2:#27272A;--tv-muted:#64748B;--tv-dim:#CBD5E1;
-  --tv-glow:rgba(10,102,255,0.07);--tv-dot:rgba(9,9,11,0.08)
-}
-
-/* Ajustes específicos para o tema Claro Executivo (Dia) */
+/* Ajustes específicos para o tema Claro (Dia) */
 #tv-root.theme-arctic-light .hdr-logo{filter:brightness(0) saturate(100%) invert(11%) sepia(56%) saturate(4200%) hue-rotate(214deg) brightness(95%) contrast(103%)}
 #tv-root.theme-arctic-light .ambient-wm{filter:invert(1);opacity:0.045}
 #tv-root.theme-arctic-light .ambient-wm.subtle{opacity:0.025}
 #tv-root.theme-arctic-light .tel-box,#tv-root.theme-arctic-light .tv-ticker{background:#FFFFFF;border-color:rgba(9,9,11,0.12)}
 #tv-root.theme-arctic-light .pill-nt{background:rgba(9,9,11,0.05);border-color:rgba(9,9,11,0.12);color:#09090B}
-#tv-root.theme-arctic-light .pill-em{background:rgba(5,150,105,0.1);border-color:rgba(5,150,105,0.3);color:#047857}
 #tv-root.theme-arctic-light .pill-am{background:rgba(217,119,6,0.1);border-color:rgba(217,119,6,0.3);color:#B45309}
-#tv-root.theme-arctic-light .pill-bl{background:rgba(10,102,255,0.1);border-color:rgba(10,102,255,0.28);color:#0A66FF}
-#tv-root.theme-arctic-light .em{color:#059669 !important}
 #tv-root.theme-arctic-light .am{color:#D97706 !important}
-#tv-root.theme-arctic-light .bl{color:#0A66FF !important}
 #tv-root.theme-arctic-light .wh{color:#09090B !important}
 #tv-root.theme-arctic-light .sla-box,#tv-root.theme-arctic-light .wow-card{background:#F8FAFC;border-color:rgba(9,9,11,0.09);color:#475569}
 #tv-root.theme-arctic-light .sla-box.crit{background:rgba(245,158,11,0.1);border-color:rgba(217,119,6,0.3);color:#B45309}
 #tv-root.theme-arctic-light .hdr-slide-tag{background:rgba(9,9,11,0.05);border-color:rgba(9,9,11,0.12);color:#475569}
 
-/* Fundo ambiental GPU seguro com 4 texturas */
+/* Fundo limpo sem granulado com 4 estilos (Liso padrão, Degradê, Linhas, Pontos) */
 .ambient-layer{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:0;overflow:hidden}
-.ambient-dots{position:absolute;top:0;right:0;bottom:0;left:0;background-image:radial-gradient(var(--tv-dot) 1px,transparent 1px);background-size:28px 28px;opacity:0.7}
-.ambient-grid{position:absolute;top:0;right:0;bottom:0;left:0;background-image:linear-gradient(var(--tv-dot) 1px,transparent 1px),linear-gradient(90deg,var(--tv-dot) 1px,transparent 1px);background-size:36px 36px;opacity:0.55}
-.ambient-glow{position:absolute;top:-22%;left:50%;width:84vw;height:50vh;margin-left:-42vw;border-radius:50%;background:radial-gradient(ellipse at center,var(--tv-glow) 0%,rgba(10,102,255,0) 70%)}
+.ambient-gradient{position:absolute;top:0;right:0;bottom:0;left:0}
+.ambient-dots{position:absolute;top:0;right:0;bottom:0;left:0;background-image:radial-gradient(var(--tv-dot) 1px,transparent 1px);background-size:28px 28px;opacity:0.55}
+.ambient-grid{position:absolute;top:0;right:0;bottom:0;left:0;background-image:linear-gradient(var(--tv-dot) 1px,transparent 1px),linear-gradient(90deg,var(--tv-dot) 1px,transparent 1px);background-size:40px 40px;opacity:0.5}
 .ambient-wm{position:absolute;top:50%;left:50%;width:58vw;max-width:960px;height:auto;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);opacity:0.065;will-change:opacity}
 .ambient-wm.subtle{opacity:0.032}
 .ambient-wm.off{display:none}
@@ -142,7 +99,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 .hdr-slide-tag{margin-left:0.8vw;padding:0.25vh 0.55vw;border-radius:4px;border:1px solid var(--tv-border);background:var(--tv-row-hover);font-size:1.05vh;color:var(--tv-muted)}
 .hdr-sub{font-size:1.2vh;color:var(--tv-muted);margin-top:0.2vh;letter-spacing:0.02em}
 
-/* Readout de Telemetria */
+/* Readout de Sincronizacao */
 .tel-box{position:relative;overflow:hidden;border-radius:8px;border:1px solid var(--tv-border);background:var(--tv-surface);margin-right:1.5vw}
 .tel-inner{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center}
 .tel-seg{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:0.75vh 0.85vw;font-size:1.1vh;letter-spacing:0.13em;font-weight:500}
@@ -239,12 +196,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 .card-inner.var-expanded{padding:1.9vh 1.65vw}
 .card-accent{position:absolute;top:0;left:0;right:0;height:2px}
 .acc-brand{background:linear-gradient(90deg,transparent,var(--tv-primary),transparent)}
-.acc-emerald{background:linear-gradient(90deg,transparent,rgba(16,185,129,0.85),transparent)}
-.acc-amber{background:linear-gradient(90deg,transparent,rgba(245,158,11,0.85),transparent)}
-.acc-cyan{background:linear-gradient(90deg,transparent,rgba(56,189,248,0.85),transparent)}
-.acc-violet{background:linear-gradient(90deg,transparent,rgba(139,92,246,0.85),transparent)}
-.acc-rose{background:linear-gradient(90deg,transparent,rgba(244,63,94,0.85),transparent)}
-.acc-white{background:linear-gradient(90deg,transparent,rgba(255,255,255,0.75),transparent)}
 
 .card-hdr{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;margin-bottom:0.9vh;-webkit-flex-shrink:0;flex-shrink:0}
 .card-title{font-size:1.75vh;font-weight:600;letter-spacing:-0.015em;color:var(--tv-text)}
@@ -388,16 +339,63 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
   var MONTHS_PT = ['Janeiro', 'Fevereiro', 'Mar\\u00e7o', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   var DAY_SHORT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
-  var THEME_COLORS = {
-    'entrego-blue': { primary: '#0A66FF', secondary: '#10B981', isLight: false },
-    'obsidian-emerald': { primary: '#10B981', secondary: '#34D399', isLight: false },
-    'midnight-cobalt': { primary: '#2563EB', secondary: '#38BDF8', isLight: false },
-    'carbon-amber': { primary: '#F59E0B', secondary: '#10B981', isLight: false },
-    'violet-telemetry': { primary: '#6366F1', secondary: '#A78BFA', isLight: false },
-    'crimson-ops': { primary: '#F43F5E', secondary: '#FB923C', isLight: false },
-    'monochrome-swiss': { primary: '#FAFAFA', secondary: '#A1A1AA', isLight: false },
-    'arctic-light': { primary: '#0A66FF', secondary: '#059669', isLight: true }
+  var BASE_THEMES = {
+    'entrego-blue': {
+      bg: '#09090B', surface: 'rgba(15,15,19,0.96)', surfaceGlass: 'rgba(16,16,21,0.74)', surfaceFlat: '#0F0F13',
+      bezel: 'rgba(255,255,255,0.022)', border: 'rgba(255,255,255,0.08)', borderSoft: 'rgba(255,255,255,0.055)', borderStrong: 'rgba(255,255,255,0.14)',
+      rowHover: 'rgba(255,255,255,0.03)', track: 'rgba(255,255,255,0.075)', text: '#FAFAFA', text2: '#E4E4E7', muted: '#71717A', dim: '#3F3F46',
+      dot: 'rgba(255,255,255,0.07)', defaultPrimary: '#0A66FF', defaultSecondary: '#10B981', isLight: false
+    },
+    'midnight-cobalt': {
+      bg: '#060A14', surface: 'rgba(11,18,34,0.96)', surfaceGlass: 'rgba(11,18,34,0.76)', surfaceFlat: '#0B1222',
+      bezel: 'rgba(148,163,184,0.04)', border: 'rgba(148,163,184,0.14)', borderSoft: 'rgba(148,163,184,0.08)', borderStrong: 'rgba(148,163,184,0.22)',
+      rowHover: 'rgba(148,163,184,0.045)', track: 'rgba(148,163,184,0.1)', text: '#F8FAFC', text2: '#E2E8F0', muted: '#64748B', dim: '#334155',
+      dot: 'rgba(148,163,184,0.1)', defaultPrimary: '#2563EB', defaultSecondary: '#38BDF8', isLight: false
+    },
+    'graphite': {
+      bg: '#111215', surface: 'rgba(23,25,30,0.96)', surfaceGlass: 'rgba(23,25,30,0.78)', surfaceFlat: '#17191E',
+      bezel: 'rgba(255,255,255,0.028)', border: 'rgba(255,255,255,0.09)', borderSoft: 'rgba(255,255,255,0.06)', borderStrong: 'rgba(255,255,255,0.16)',
+      rowHover: 'rgba(255,255,255,0.035)', track: 'rgba(255,255,255,0.085)', text: '#F4F4F5', text2: '#E4E4E7', muted: '#8A8F98', dim: '#4B505A',
+      dot: 'rgba(255,255,255,0.075)', defaultPrimary: '#0A66FF', defaultSecondary: '#10B981', isLight: false
+    },
+    'obsidian-emerald': {
+      bg: '#070B09', surface: 'rgba(12,19,16,0.96)', surfaceGlass: 'rgba(12,19,16,0.76)', surfaceFlat: '#0C1310',
+      bezel: 'rgba(167,243,208,0.03)', border: 'rgba(167,243,208,0.11)', borderSoft: 'rgba(167,243,208,0.07)', borderStrong: 'rgba(167,243,208,0.18)',
+      rowHover: 'rgba(167,243,208,0.04)', track: 'rgba(167,243,208,0.085)', text: '#F0FDF4', text2: '#DCFCE7', muted: '#6B8F7E', dim: '#365043',
+      dot: 'rgba(167,243,208,0.085)', defaultPrimary: '#10B981', defaultSecondary: '#34D399', isLight: false
+    },
+    'monochrome-swiss': {
+      bg: '#000000', surface: 'rgba(11,11,13,0.98)', surfaceGlass: 'rgba(14,14,17,0.8)', surfaceFlat: '#0B0B0D',
+      bezel: 'rgba(255,255,255,0.025)', border: 'rgba(255,255,255,0.11)', borderSoft: 'rgba(255,255,255,0.07)', borderStrong: 'rgba(255,255,255,0.2)',
+      rowHover: 'rgba(255,255,255,0.035)', track: 'rgba(255,255,255,0.09)', text: '#FFFFFF', text2: '#E5E5E5', muted: '#737373', dim: '#404040',
+      dot: 'rgba(255,255,255,0.08)', defaultPrimary: '#FAFAFA', defaultSecondary: '#10B981', isLight: false
+    },
+    'arctic-light': {
+      bg: '#F4F6FA', surface: '#FFFFFF', surfaceGlass: 'rgba(255,255,255,0.92)', surfaceFlat: '#FFFFFF',
+      bezel: 'rgba(9,9,11,0.03)', border: 'rgba(9,9,11,0.1)', borderSoft: 'rgba(9,9,11,0.065)', borderStrong: 'rgba(9,9,11,0.18)',
+      rowHover: 'rgba(9,9,11,0.035)', track: 'rgba(9,9,11,0.085)', text: '#09090B', text2: '#27272A', muted: '#64748B', dim: '#CBD5E1',
+      dot: 'rgba(9,9,11,0.08)', defaultPrimary: '#0A66FF', defaultSecondary: '#059669', isLight: true
+    }
   };
+
+  var LEGACY_THEMES = {
+    'carbon-amber': { preset: 'graphite', primary: '#F59E0B', secondary: '#10B981' },
+    'violet-telemetry': { preset: 'entrego-blue', primary: '#8B5CF6', secondary: '#A78BFA' },
+    'crimson-ops': { preset: 'entrego-blue', primary: '#F43F5E', secondary: '#FB7185' }
+  };
+
+  var HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+  function hexToRgba(hex, alpha) {
+    if (!hex || typeof hex !== 'string') return 'rgba(10,102,255,' + alpha + ')';
+    var c = hex.replace('#', '');
+    if (c.length !== 6) return 'rgba(10,102,255,' + alpha + ')';
+    var r = parseInt(c.slice(0, 2), 16);
+    var g = parseInt(c.slice(2, 4), 16);
+    var b = parseInt(c.slice(4, 6), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return 'rgba(10,102,255,' + alpha + ')';
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
 
   function esc(v) {
     if (v === null || v === undefined) return '';
@@ -480,21 +478,36 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     var kpis = (cfg.kpis && cfg.kpis.length !== undefined) ? cfg.kpis : ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando'];
     var s1 = (cfg.slide1Slots && cfg.slide1Slots.length) ? cfg.slide1Slots : [
       { id: 'panel_regioes', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' },
-      { id: 'panel_atendentes', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'emerald' },
-      { id: 'panel_sla_radar', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'amber' }
+      { id: 'panel_atendentes', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' },
+      { id: 'panel_sla_radar', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' }
     ];
     // Respeita estritamente array vazio [] para o Slide 2 nunca voltar sozinho
     var s2 = (cfg.slide2Slots && cfg.slide2Slots.length) ? cfg.slide2Slots : [];
     var mode = (cfg.mode === 'single' || s2.length === 0) ? 'single' : 'carousel';
+    var rawTheme = cfg.themePreset || 'entrego-blue';
+    var leg = LEGACY_THEMES[rawTheme] || null;
+    var preset = BASE_THEMES[rawTheme] ? rawTheme : (leg ? leg.preset : 'entrego-blue');
+    var base = BASE_THEMES[preset] || BASE_THEMES['entrego-blue'];
+    var primary = (typeof cfg.primaryColor === 'string' && HEX_RE.test(cfg.primaryColor))
+      ? cfg.primaryColor.toUpperCase()
+      : (leg ? leg.primary : base.defaultPrimary);
+    var secondary = (typeof cfg.secondaryColor === 'string' && HEX_RE.test(cfg.secondaryColor))
+      ? cfg.secondaryColor.toUpperCase()
+      : (leg ? leg.secondary : base.defaultSecondary);
+    var rawPat = cfg.bgPattern === 'glow' ? 'gradient' : (cfg.bgPattern || 'clean');
+    var bgPat = (rawPat === 'gradient' || rawPat === 'grid' || rawPat === 'dots') ? rawPat : 'clean';
     return {
       mode: mode,
       carouselIntervalSec: cfg.carouselIntervalSec || 25,
-      ambientIntensity: cfg.ambientIntensity || 'highlight',
+      ambientIntensity: (cfg.ambientIntensity === 'highlight' || cfg.ambientIntensity === 'off') ? cfg.ambientIntensity : 'subtle',
       celebrationVisual: cfg.celebrationVisual !== false,
       celebrationSound: cfg.celebrationSound === true,
       showBottomTicker: cfg.showBottomTicker !== false,
-      themePreset: cfg.themePreset && THEME_COLORS[cfg.themePreset] ? cfg.themePreset : 'entrego-blue',
-      bgPattern: cfg.bgPattern || 'dots',
+      themePreset: preset,
+      primaryColor: primary,
+      secondaryColor: secondary,
+      cardTopAccent: cfg.cardTopAccent !== false,
+      bgPattern: bgPat,
       fontScale: cfg.fontScale || 'normal',
       kpiLayout: cfg.kpiLayout || 'bento',
       kpiPosition: cfg.kpiPosition || 'top',
@@ -508,7 +521,44 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
   }
 
   function getThemeMeta(cfg) {
-    return THEME_COLORS[cfg.themePreset] || THEME_COLORS['entrego-blue'];
+    var base = BASE_THEMES[cfg.themePreset] || BASE_THEMES['entrego-blue'];
+    return {
+      base: base,
+      primary: cfg.primaryColor || base.defaultPrimary,
+      secondary: cfg.secondaryColor || base.defaultSecondary,
+      isLight: base.isLight
+    };
+  }
+
+  function applyThemeCss(cfg, theme) {
+    var styleEl = document.getElementById('tv-dynamic-theme');
+    if (!styleEl) return;
+    var b = theme.base;
+    var p = theme.primary;
+    var s = theme.secondary;
+    var gradAlpha = b.isLight ? 0.1 : 0.14;
+    var rules = '' +
+      'html,body{background:' + b.bg + ' !important;color:' + b.text + ' !important}' +
+      '#tv-root{' +
+      '--tv-bg:' + b.bg + ';--tv-surface:' + b.surface + ';--tv-surface-glass:' + b.surfaceGlass + ';--tv-surface-flat:' + b.surfaceFlat + ';' +
+      '--tv-bezel:' + b.bezel + ';--tv-border:' + b.border + ';--tv-border-soft:' + b.borderSoft + ';--tv-border-strong:' + b.borderStrong + ';' +
+      '--tv-row-hover:' + b.rowHover + ';--tv-track:' + b.track + ';--tv-primary:' + p + ';--tv-secondary:' + s + ';' +
+      '--tv-text:' + b.text + ';--tv-text-2:' + b.text2 + ';--tv-muted:' + b.muted + ';--tv-dim:' + b.dim + ';--tv-dot:' + b.dot + ';' +
+      'background:' + b.bg + ' !important;color:' + b.text + ' !important}' +
+      '.em{color:' + s + ' !important}' +
+      '.bl{color:' + p + ' !important}' +
+      '.pill-em{background:' + hexToRgba(s, 0.12) + ' !important;border-color:' + hexToRgba(s, 0.3) + ' !important;color:' + s + ' !important}' +
+      '.pill-bl{background:' + hexToRgba(p, 0.12) + ' !important;border-color:' + hexToRgba(p, 0.3) + ' !important;color:' + p + ' !important}' +
+      '.acc-brand{background:linear-gradient(90deg,transparent,' + p + ',transparent) !important}' +
+      '.rank-badge.leader{border-color:' + p + ' !important;background:' + hexToRgba(p, 0.2) + ' !important;color:' + p + ' !important}' +
+      '.day-lbl.today{color:' + p + ' !important}' +
+      '.tel-bar{background:' + s + '}' +
+      '.tel-box.is-syncing .tel-bar,.tel-rail-fill,#carousel-bar-fill,.dock-btn.primary{background:' + p + ' !important}' +
+      '.empty-ico{border-color:' + hexToRgba(s, 0.75) + ';color:' + s + '}' +
+      '.ambient-gradient{background:radial-gradient(ellipse 80% 52% at 50% 0%,' + hexToRgba(p, gradAlpha) + ' 0%,rgba(0,0,0,0) 72%)}';
+    if (styleEl.textContent !== rules) {
+      styleEl.textContent = rules;
+    }
   }
 
   function applyRootClasses(cfg) {
@@ -518,6 +568,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     if (state.cursorHidden) cls += ' cursor-hidden';
     root.className = cls;
     var theme = getThemeMeta(cfg);
+    applyThemeCss(cfg, theme);
     var barFill = document.getElementById('carousel-bar-fill');
     if (barFill) barFill.style.background = theme.primary;
   }
@@ -633,8 +684,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     return '';
   }
 
-  function wrapPanel(surface, accent, variant, innerHtml) {
-    var accHtml = (accent && accent !== 'none') ? '<div class="card-accent acc-' + accent + '"></div>' : '';
+  function wrapPanel(surface, accent, variant, innerHtml, showGlobalAccent) {
+    var accHtml = (showGlobalAccent !== false && accent && accent !== 'none') ? '<div class="card-accent acc-brand"></div>' : '';
     var varCls = variant === 'compact' ? ' var-compact' : variant === 'expanded' ? ' var-expanded' : '';
     if (surface === 'bezel') {
       return '<div class="card-bezel"><div class="card-inner' + varCls + '">' + accHtml + innerHtml + '</div></div>';
@@ -643,10 +694,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     return '<div class="' + outerCls + '"><div class="card-inner' + varCls + '">' + accHtml + innerHtml + '</div></div>';
   }
 
-  function renderPanel(slot, data, surface, theme) {
+  function renderPanel(slot, data, surface, theme, showGlobalAccent) {
     var id = slot.id;
     var variant = slot.variant || 'default';
-    var accent = slot.accent || 'none';
+    var accent = (showGlobalAccent !== false && slot.accent !== 'none') ? 'brand' : 'none';
     var isCompact = variant === 'compact';
     var isExpanded = variant === 'expanded';
     var ds = data.daySummary;
@@ -949,7 +1000,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
           } else {
             var v = cell.lib;
             var ratio = v / maxV;
-            var bg = v <= 0 ? emptyCellBg : ratio < 0.25 ? '#064E3B' : ratio < 0.5 ? '#047857' : ratio < 0.78 ? '#10B981' : '#34D399';
+            var bg = v <= 0 ? emptyCellBg : ratio < 0.25 ? hexToRgba(theme.secondary, 0.24) : ratio < 0.5 ? hexToRgba(theme.secondary, 0.48) : ratio < 0.78 ? hexToRgba(theme.secondary, 0.72) : theme.secondary;
             hmHtml += '<div class="mono hm-cell" style="background:' + bg + '">' + (v > 0 ? v : '') + '</div>';
           }
         }
@@ -979,11 +1030,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     }
 
     if (!state.data) {
-      root.innerHTML = '<div class="ambient-layer"><div class="ambient-dots"></div><div class="ambient-glow"></div></div>' +
+      root.innerHTML = '<div class="ambient-layer"></div>' +
         '<div style="position:relative;z-index:10;margin:auto;text-align:center">' +
         '<img src="/brand/entrego-dark.png" alt="EntreGO" style="height:44px;width:auto;margin:0 auto 20px;display:block" />' +
         '<div class="mono" style="font-size:13px;letter-spacing:0.14em;text-transform:uppercase;color:#A1A1AA">' +
-        (state.error ? 'Reconectando \\u00b7 ' + esc(state.error) : 'Inicializando telemetria ao vivo...') +
+        (state.error ? 'Reconectando \\u00b7 ' + esc(state.error) : 'Carregando painel...') +
         '</div></div>';
       return;
     }
@@ -1007,7 +1058,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 
     var isSyncing = Boolean(state.syncing || sync.in_progress);
     var telCls = 'tel-box' + (state.error ? ' is-error' : isSyncing ? ' is-syncing' : state.realtimeConnected ? '' : ' is-standby');
-    var telLabel = state.error ? 'RECONECTANDO' : isSyncing ? 'SINCRONIZANDO' : state.realtimeConnected ? 'LIVE STREAM' : 'ATIVO';
+    var telLabel = state.error ? 'RECONECTANDO' : isSyncing ? 'SINCRONIZANDO' : state.realtimeConnected ? 'AO VIVO' : 'ATIVO';
     var telColor = state.error ? '#EF4444' : isSyncing ? theme.primary : (theme.isLight ? '#09090B' : '#E4E4E7');
 
     var nowP = getSaoPauloParts(new Date());
@@ -1063,7 +1114,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       var sl = slots[pi];
       var cSpan = sl.colSpan || 4;
       var rSpan = twoRows && sl.rowSpan === 2 ? 2 : 1;
-      panelsHtml += '<div class="card-slot span-' + cSpan + ' rspan-' + rSpan + '">' + renderPanel(sl, data, cfg.surfaceStyle, theme) + '</div>';
+      panelsHtml += '<div class="card-slot span-' + cSpan + ' rspan-' + rSpan + '">' + renderPanel(sl, data, cfg.surfaceStyle, theme, cfg.cardTopAccent) + '</div>';
     }
     panelsHtml += '</div>';
 
@@ -1092,9 +1143,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     var wmCls = 'ambient-wm ' + cfg.ambientIntensity;
     var bodyCls = 'tv-body density-' + cfg.density;
     var patHtml = '';
-    if (cfg.bgPattern === 'dots') patHtml = '<div class="ambient-dots"></div><div class="ambient-glow"></div>';
-    else if (cfg.bgPattern === 'grid') patHtml = '<div class="ambient-grid"></div><div class="ambient-glow"></div>';
-    else if (cfg.bgPattern === 'glow') patHtml = '<div class="ambient-glow"></div>';
+    if (cfg.bgPattern === 'gradient') patHtml = '<div class="ambient-gradient"></div>';
+    else if (cfg.bgPattern === 'grid') patHtml = '<div class="ambient-grid"></div>';
+    else if (cfg.bgPattern === 'dots') patHtml = '<div class="ambient-dots"></div>';
 
     root.innerHTML =
       '<div class="ambient-layer">' + patHtml + '<img src="/brand/entrego-watermark.png" alt="" class="' + wmCls + '" /></div>' +
@@ -1135,7 +1186,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     html += '<button class="dock-btn" data-act="sound">Som: ' + (effSound ? 'ON' : 'OFF') + '</button>';
     html += '<button class="dock-btn" data-act="sync">' + (state.syncing ? 'Sincronizando...' : 'Sincronizar') + '</button>';
     html += '<span class="dock-sep"></span>';
-    html += '<a class="dock-btn" href="/?tab=tv-builder">Est\\u00fadio TV</a>';
+    html += '<a class="dock-btn" href="/?tab=tv-builder">Configurar TV</a>';
     html += '<a class="dock-btn primary" href="/">Painel Admin</a>';
     dock.innerHTML = html;
   }
@@ -1178,6 +1229,45 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       renderApp();
       animateBar();
     }, sec * 1000);
+  }
+
+  function applyIncomingConfig(rawCfg) {
+    if (typeof rawCfg === 'string') {
+      try { rawCfg = JSON.parse(rawCfg); } catch (e) { return; }
+    }
+    if (!rawCfg || typeof rawCfg !== 'object') return;
+    if (!state.data) {
+      fetchDashboard();
+      return;
+    }
+    var prevStr = state.data.tvConfig ? JSON.stringify(state.data.tvConfig) : '';
+    var nextStr = JSON.stringify(rawCfg);
+    if (prevStr === nextStr) return;
+    state.data.tvConfig = rawCfg;
+    var parsed = getConfig();
+    if (parsed.mode === 'single' || parsed.slide2Slots.length === 0) {
+      state.slide = 0;
+    }
+    renderApp();
+    restartCarousel();
+  }
+
+  function fetchTvConfigOnly() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/tv-config?_t=' + (new Date().getTime()), true);
+    xhr.timeout = 8000;
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.config) {
+            applyIncomingConfig(res.config);
+          }
+        } catch (e) {}
+      }
+    };
+    xhr.send();
   }
 
   function fetchDashboard() {
@@ -1306,8 +1396,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
           if (msg.event === 'phx_reply' && msg.payload && msg.payload.status === 'ok' && msg.topic === 'realtime:tv-smart-es5') {
             state.realtimeConnected = true;
             renderApp();
-          } else if (msg.event === 'postgres_changes') {
-            fetchDashboard();
+          } else if (msg.event === 'postgres_changes' || msg.event === 'UPDATE' || msg.event === 'INSERT') {
+            var pgData = (msg.payload && msg.payload.data) ? msg.payload.data : msg.payload;
+            var pgTable = (pgData && pgData.table) ? pgData.table : '';
+            var pgRecord = (pgData && pgData.record) ? pgData.record : null;
+            if (pgTable === 'tv_layout_config') {
+              if (pgRecord && pgRecord.config) {
+                applyIncomingConfig(pgRecord.config);
+              } else {
+                fetchTvConfigOnly();
+              }
+            } else {
+              fetchDashboard();
+            }
           }
         } catch (e) {}
       };
@@ -1387,6 +1488,35 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     }
   });
 
+  // Canal instantâneo cross-tab (<5ms) via BroadcastChannel + localStorage
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      var tvChannel = new BroadcastChannel('entrego-tv-config');
+      tvChannel.onmessage = function(ev) {
+        if (ev && ev.data && ev.data.type === 'tv_config' && ev.data.config) {
+          applyIncomingConfig(ev.data.config);
+        }
+      };
+    }
+  } catch (e) {}
+
+  try {
+    window.addEventListener('storage', function(ev) {
+      if (ev && ev.key === 'entrego_tv_cfg_ping' && ev.newValue) {
+        try {
+          var ping = JSON.parse(ev.newValue);
+          if (ping && ping.config) applyIncomingConfig(ping.config);
+        } catch (err) {}
+      }
+    });
+  } catch (e) {}
+
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) {
+      fetchTvConfigOnly();
+    }
+  });
+
   // Inicialização imediata com dados pré-carregados pelo servidor (0ms tela branca!)
   renderApp();
   restartCarousel();
@@ -1405,7 +1535,16 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     if (state.data) renderApp();
   }, 8000);
 
-  // Polling de segurança econômico (90s quando Realtime WS ativo, 30s quando em fallback)
+  // Watcher leve de configuração (10s quando sem WS, 30s como segurança com WS -> zero F5)
+  var cfgTicks = 0;
+  setInterval(function() {
+    if (document.hidden) return;
+    cfgTicks++;
+    if (state.realtimeConnected && (cfgTicks % 3 !== 0)) return;
+    fetchTvConfigOnly();
+  }, 10000);
+
+  // Polling de segurança econômico dos leads (90s quando Realtime WS ativo, 30s quando em fallback)
   var pollTicks = 0;
   setInterval(function() {
     if (document.hidden) return;
@@ -1428,6 +1567,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 <title>EntreGO · Controle de Liberação TV</title>
 <link rel="icon" href="/icon.png" />
 <style>${css}</style>
+<style id="tv-dynamic-theme"></style>
 </head>
 <body>
 <div id="carousel-bar"><div id="carousel-bar-fill"></div></div>

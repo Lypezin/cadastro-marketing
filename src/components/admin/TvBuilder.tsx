@@ -11,12 +11,12 @@ import {
   ExternalLink,
   GripVertical,
   LayoutGrid,
+  LayoutTemplate,
   Palette,
   Plus,
   RotateCcw,
   Save,
   Sliders,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -25,20 +25,24 @@ import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { cn } from '@/lib/cn';
 import {
   DEFAULT_TV_CONFIG,
-  TV_ACCENT_CATALOG,
   TV_KPI_CATALOG,
   TV_PANEL_CATALOG,
   TV_PRESETS,
+  TV_PRIMARY_SWATCHES,
+  TV_SECONDARY_SWATCHES,
   TV_SPAN_OPTIONS,
   TV_THEME_CATALOG,
+  type TvBgPattern,
   type TvConfig,
   type TvKpiId,
+  type TvLayoutPreset,
   type TvPanelAccent,
   type TvPanelId,
   type TvPanelRowSpan,
   type TvPanelSlot,
   type TvPanelSpan,
   type TvPanelVariant,
+  type TvThemeMeta,
 } from '@/lib/tv-config';
 
 const SPAN_CLASS: Record<TvPanelSpan, string> = {
@@ -55,16 +59,17 @@ const ROW_SPAN_CLASS: Record<TvPanelRowSpan, string> = {
   2: 'row-span-2',
 };
 
-const ACCENT_LINE: Record<TvPanelAccent, string> = {
-  none: 'bg-transparent',
-  brand: 'bg-[#0A66FF]',
-  emerald: 'bg-emerald-500',
-  amber: 'bg-amber-400',
-  cyan: 'bg-sky-400',
-  violet: 'bg-violet-500',
-  rose: 'bg-rose-500',
-  white: 'bg-white/80',
-};
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(10, 102, 255, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return `rgba(10, 102, 255, ${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 function syncMirrorPanels(cfg: TvConfig): TvConfig {
   const nextMode = cfg.slide2Slots.length === 0 ? 'single' : cfg.mode;
@@ -76,32 +81,87 @@ function syncMirrorPanels(cfg: TvConfig): TvConfig {
   };
 }
 
-/** Miniatura esquemática 16:9 colorida com o tema real de cada padrão */
-function PresetWireframe({ config }: { config: TvConfig }) {
-  const theme =
-    TV_THEME_CATALOG.find((t) => t.id === config.themePreset) || TV_THEME_CATALOG[0];
-  const slots = config.slide1Slots;
+function broadcastTvConfig(savedCfg: TvConfig) {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('entrego-tv-config');
+      ch.postMessage({ type: 'tv_config', config: savedCfg, ts: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // ignorar se o navegador não suportar BroadcastChannel
+  }
+  try {
+    localStorage.setItem(
+      'entrego_tv_cfg_ping',
+      JSON.stringify({ ts: Date.now(), config: savedCfg })
+    );
+  } catch {
+    // ignorar em modo privado restrito
+  }
+}
+
+function buildPatternStyle(
+  pattern: TvBgPattern,
+  primaryColor: string,
+  isLight: boolean
+): React.CSSProperties {
+  if (pattern === 'gradient') {
+    return {
+      backgroundImage: `radial-gradient(ellipse 80% 55% at 50% 0%, ${hexToRgba(
+        primaryColor,
+        isLight ? 0.1 : 0.16
+      )} 0%, transparent 72%)`,
+    };
+  }
+  const stroke = isLight ? 'rgba(9,9,11,0.08)' : 'rgba(255,255,255,0.065)';
+  if (pattern === 'grid') {
+    return {
+      backgroundImage: `linear-gradient(${stroke} 1px, transparent 1px), linear-gradient(90deg, ${stroke} 1px, transparent 1px)`,
+      backgroundSize: '26px 26px',
+    };
+  }
+  if (pattern === 'dots') {
+    return {
+      backgroundImage: `radial-gradient(${stroke} 1px, transparent 1px)`,
+      backgroundSize: '20px 20px',
+    };
+  }
+  return {};
+}
+
+/** Miniatura esquemática 16:9 colorida com as cores reais do usuário */
+function PresetWireframe({
+  layout,
+  theme,
+  primaryColor,
+}: {
+  layout: TvLayoutPreset['layout'];
+  theme: TvThemeMeta;
+  primaryColor: string;
+}) {
+  const slots = layout.slide1Slots;
   const totalCols = slots.reduce((s, item) => s + item.colSpan, 0);
   const twoRows = totalCols > 12 || slots.some((s) => s.rowSpan === 2);
 
-  const kpiStrip = config.kpiPosition !== 'hidden' && config.kpis.length > 0 && (
+  const kpiStrip = layout.kpiPosition !== 'hidden' && layout.kpis.length > 0 && (
     <div
       className="grid gap-[2px]"
       style={{
         gridTemplateColumns:
-          config.kpiLayout === 'hero-first' && config.kpis.length >= 2
-            ? `1.6fr repeat(${config.kpis.length - 1}, 1fr)`
-            : `repeat(${config.kpis.length}, 1fr)`,
+          layout.kpiLayout === 'hero-first' && layout.kpis.length >= 2
+            ? `1.6fr repeat(${layout.kpis.length - 1}, 1fr)`
+            : `repeat(${layout.kpis.length}, 1fr)`,
       }}
     >
-      {config.kpis.map((k, idx) => (
+      {layout.kpis.map((k, idx) => (
         <div
           key={k}
-          className={cn('rounded-[2px]', config.kpiLayout === 'strip' ? 'h-1.5' : 'h-2.5')}
+          className={cn('rounded-[2px]', layout.kpiLayout === 'strip' ? 'h-1.5' : 'h-2.5')}
           style={{
             backgroundColor:
-              idx === 0 && config.kpiLayout === 'hero-first'
-                ? theme.primary
+              idx === 0 && layout.kpiLayout === 'hero-first'
+                ? primaryColor
                 : theme.isLight
                   ? 'rgba(9,9,11,0.14)'
                   : 'rgba(255,255,255,0.14)',
@@ -119,7 +179,7 @@ function PresetWireframe({ config }: { config: TvConfig }) {
         borderColor: theme.border,
       }}
     >
-      {config.kpiPosition === 'top' && kpiStrip}
+      {layout.kpiPosition === 'top' && kpiStrip}
       <div
         className={cn(
           'grid min-h-0 flex-1 grid-cols-12 grid-flow-dense gap-[3px]',
@@ -135,13 +195,13 @@ function PresetWireframe({ config }: { config: TvConfig }) {
               twoRows ? ROW_SPAN_CLASS[s.rowSpan] : 'row-span-1'
             )}
             style={{
-              backgroundColor: theme.isLight ? theme.surface : `${theme.primary}22`,
-              borderColor: theme.isLight ? 'rgba(9,9,11,0.12)' : `${theme.primary}55`,
+              backgroundColor: theme.isLight ? theme.surface : hexToRgba(primaryColor, 0.14),
+              borderColor: theme.isLight ? 'rgba(9,9,11,0.12)' : hexToRgba(primaryColor, 0.38),
             }}
           />
         ))}
       </div>
-      {config.kpiPosition === 'bottom' && kpiStrip}
+      {layout.kpiPosition === 'bottom' && kpiStrip}
     </div>
   );
 }
@@ -237,7 +297,7 @@ export function TvBuilder({
           colSpan: meta?.recommendedSpan ?? 6,
           rowSpan: 1,
           variant: 'default',
-          accent: 'none',
+          accent: 'brand',
         },
       ];
     });
@@ -334,6 +394,21 @@ export function TvBuilder({
     });
   };
 
+  const selectThemeBase = (theme: TvThemeMeta) => {
+    setSaveError(null);
+    setCfg((prev) => {
+      const nextPrimary =
+        theme.isLight && prev.primaryColor.toUpperCase() === '#FAFAFA'
+          ? theme.defaultPrimary
+          : prev.primaryColor;
+      return {
+        ...prev,
+        themePreset: theme.id,
+        primaryColor: nextPrimary,
+      };
+    });
+  };
+
   const handleSave = async (configToSave: TvConfig = cfg) => {
     setSaving(true);
     setSaveError(null);
@@ -349,6 +424,7 @@ export function TvBuilder({
         const savedCfg = json.config as TvConfig;
         lastServerJsonRef.current = JSON.stringify(savedCfg);
         setCfg(savedCfg);
+        broadcastTvConfig(savedCfg);
         onSaved(savedCfg);
         setSavedFlag(true);
         setTimeout(() => setSavedFlag(false), 3000);
@@ -386,14 +462,23 @@ export function TvBuilder({
     return true;
   });
 
+  const bgPatternLabel =
+    cfg.bgPattern === 'clean'
+      ? 'Liso'
+      : cfg.bgPattern === 'gradient'
+        ? 'Degradê'
+        : cfg.bgPattern === 'grid'
+          ? 'Linhas'
+          : 'Pontos';
+
   return (
     <div className="min-w-0 space-y-6 pb-20">
-      {/* CABEÇALHO DO ESTÚDIO */}
+      {/* CABEÇALHO */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-xl font-semibold tracking-tight text-white">
-              Estúdio Visual do Modo TV
+              Configurar Modo TV
             </h2>
             {isDirty && (
               <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
@@ -402,7 +487,7 @@ export function TvBuilder({
             )}
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Arraste cards no canvas 12-colunas, escolha temas de cores, textura, fonte e salve para atualizar a TV ao vivo.
+            Organize os cards na grade de 12 colunas, escolha cores e fundo, e salve para atualizar a TV instantaneamente.
           </p>
         </div>
 
@@ -441,7 +526,7 @@ export function TvBuilder({
         </div>
       </div>
 
-      {/* ERRO EXPLÍCITO DE SALVAMENTO (NUNCA SILENCIOSO) */}
+      {/* ERRO EXPLÍCITO DE SALVAMENTO */}
       {saveError && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">
           <span className="flex items-center gap-2">
@@ -458,35 +543,40 @@ export function TvBuilder({
         </div>
       )}
 
-      {/* GALERIA DE 9 PADRÕES PRONTOS COM MINIATURA COLORIDA */}
+      {/* 6 PADRÕES DE LAYOUT (MUDAM APENAS A GRADE, PRESERVAM SUAS CORES E FUNDO) */}
       <div className="min-w-0 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-            <Sparkles className="h-3.5 w-3.5 text-[#0A66FF]" />
-            Padrões Prontos de Layout &amp; Cores ({TV_PRESETS.length})
+            <LayoutTemplate className="h-3.5 w-3.5 text-zinc-400" />
+            Padrões de Layout ({TV_PRESETS.length})
           </span>
           <span className="text-[11px] text-zinc-500">
-            Clique em qualquer padrão para carregar no estúdio e personalize como quiser
+            Altera apenas a disposição dos cards — suas cores e fundo escolhidos são mantidos
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {TV_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => {
                 setSaveError(null);
-                setCfg(preset.config);
+                setCfg((prev) => syncMirrorPanels({ ...prev, ...preset.layout }));
                 setActiveSlide(1);
-                setSelectedId(preset.config.slide1Slots[0]?.id ?? null);
+                setSelectedId(preset.layout.slide1Slots[0]?.id ?? null);
               }}
-              className="spotlight-card group flex min-w-0 flex-col gap-2 rounded-xl p-2.5 text-left transition hover:border-[#0A66FF]/45"
+              className="spotlight-card group flex min-w-0 flex-col gap-2 rounded-xl p-2.5 text-left transition hover:border-white/[0.2]"
+              title={preset.description}
             >
-              <PresetWireframe config={preset.config} />
+              <PresetWireframe
+                layout={preset.layout}
+                theme={activeTheme}
+                primaryColor={cfg.primaryColor}
+              />
               <div className="min-w-0">
                 <div className="truncate text-xs font-semibold text-white">{preset.name}</div>
-                <div className="truncate font-mono text-[10px] text-[#60A5FA]">{preset.tag}</div>
+                <div className="truncate font-mono text-[10px] text-zinc-400">{preset.tag}</div>
               </div>
             </button>
           ))}
@@ -498,8 +588,8 @@ export function TvBuilder({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <LayoutGrid className="h-4 w-4 text-[#0A66FF]" />
-              <h3 className="text-sm font-semibold text-white">Canvas Interativo 12-Colunas</h3>
+              <LayoutGrid className="h-4 w-4 text-zinc-400" />
+              <h3 className="text-sm font-semibold text-white">Grade Interativa (12 Colunas)</h3>
             </div>
             <SegmentedControl
               layoutId="studio-slide-switch"
@@ -537,19 +627,24 @@ export function TvBuilder({
             <span className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1">
               {totalCols} col · {needsTwoRows ? '2 linhas' : '1 linha'}
             </span>
-            <span className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 text-zinc-300">
-              {activeTheme.name}
+            <span className="inline-flex items-center gap-1.5 rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 text-zinc-300">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: cfg.primaryColor }}
+              />
+              {activeTheme.name} · {bgPatternLabel}
             </span>
           </div>
         </div>
 
-        {/* Mockup 16:9 fiel à TV com scroll horizontal seguro em telas menores */}
+        {/* Mockup 16:9 fiel à TV */}
         <div className="overflow-x-auto pb-1">
           <div
             className="min-w-[600px] rounded-2xl border p-4 shadow-inner transition-colors"
             style={{
               backgroundColor: activeTheme.bg,
               borderColor: activeTheme.border,
+              ...buildPatternStyle(cfg.bgPattern, cfg.primaryColor, activeTheme.isLight),
             }}
           >
             {/* Mini Header */}
@@ -565,11 +660,17 @@ export function TvBuilder({
                   EntreGO
                 </span>
                 <span>·</span>
-                <span>Tema: {activeTheme.name}</span>
+                <span>{activeTheme.name}</span>
                 <span>·</span>
-                <span>Fonte: {cfg.fontScale}</span>
+                <span>Fundo: {bgPatternLabel}</span>
               </span>
-              <span>LIVE STREAM · 00:00</span>
+              <span className="flex items-center gap-1.5">
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: cfg.secondaryColor }}
+                />
+                AO VIVO · 00:00
+              </span>
             </div>
 
             {/* KPI Strip Top Preview */}
@@ -593,11 +694,11 @@ export function TvBuilder({
                     style={{
                       backgroundColor:
                         idx === 0 && cfg.kpiLayout === 'hero-first'
-                          ? `${activeTheme.primary}22`
+                          ? hexToRgba(cfg.primaryColor, 0.16)
                           : activeTheme.surface,
                       borderColor:
                         idx === 0 && cfg.kpiLayout === 'hero-first'
-                          ? activeTheme.primary
+                          ? cfg.primaryColor
                           : activeTheme.border,
                       color: activeTheme.text,
                     }}
@@ -630,6 +731,7 @@ export function TvBuilder({
                   const meta = panelMetaMap[slot.id];
                   const isSelected = selectedSlot?.id === slot.id;
                   const isDragOver = dragOverId === slot.id && draggedId !== slot.id;
+                  const showTopAccent = cfg.cardTopAccent && slot.accent !== 'none';
                   return (
                     <div
                       key={slot.id}
@@ -658,23 +760,25 @@ export function TvBuilder({
                       onClick={() => setSelectedId(slot.id)}
                       style={{
                         backgroundColor: isSelected
-                          ? `${activeTheme.primary}20`
+                          ? hexToRgba(cfg.primaryColor, activeTheme.isLight ? 0.1 : 0.14)
                           : activeTheme.surface,
                         borderColor: isDragOver
-                          ? '#10B981'
+                          ? cfg.secondaryColor
                           : isSelected
-                            ? activeTheme.primary
+                            ? cfg.primaryColor
                             : activeTheme.border,
                       }}
                       className={cn(
                         'group relative flex min-w-0 cursor-grab flex-col justify-between overflow-hidden rounded-xl border p-3 transition active:cursor-grabbing',
                         SPAN_CLASS[slot.colSpan],
-                        needsTwoRows ? ROW_SPAN_CLASS[slot.rowSpan] : 'row-span-1',
-                        isSelected && 'ring-2 ring-[#0A66FF]/25'
+                        needsTwoRows ? ROW_SPAN_CLASS[slot.rowSpan] : 'row-span-1'
                       )}
                     >
-                      {slot.accent !== 'none' && (
-                        <div className={cn('absolute inset-x-0 top-0 h-[2px]', ACCENT_LINE[slot.accent])} />
+                      {showTopAccent && (
+                        <div
+                          className="absolute inset-x-0 top-0 h-[2px]"
+                          style={{ backgroundColor: cfg.primaryColor }}
+                        />
                       )}
 
                       <div className="flex min-w-0 items-start justify-between gap-1.5">
@@ -756,7 +860,7 @@ export function TvBuilder({
                   color: activeTheme.muted,
                 }}
               >
-                Ticker ao vivo · Líder · Praça destaque · D+0% · SLA ativo
+                Resumo no rodapé · Líder · Praça destaque · D+0% · SLA ativo
               </div>
             )}
           </div>
@@ -764,7 +868,7 @@ export function TvBuilder({
 
         {/* INSPETOR DO CARD SELECIONADO */}
         {selectedSlot && (
-          <div className="mt-4 min-w-0 rounded-xl border border-[#0A66FF]/25 bg-[#0C0C10] p-4">
+          <div className="mt-4 min-w-0 rounded-xl border border-white/[0.1] bg-[#0C0C10] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
               <div className="flex min-w-0 items-center gap-2">
                 <Sliders className="h-3.5 w-3.5 shrink-0 text-[#0A66FF]" />
@@ -873,32 +977,22 @@ export function TvBuilder({
                 />
               </div>
 
-              {/* 8 Cores de Linha Superior de Ênfase */}
+              {/* Linha superior de destaque (segue a Cor Principal unificada) */}
               <div className="min-w-0 space-y-1.5">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Linha Superior de Ênfase (8 cores)
+                  Linha Superior no Card
                 </div>
-                <div className="grid grid-cols-4 gap-1">
-                  {TV_ACCENT_CATALOG.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => updateSlotProps(selectedSlot.id, { accent: a.id })}
-                      className={cn(
-                        'inline-flex items-center justify-center gap-1.5 rounded-md border px-1.5 py-1.5 text-[11px] transition',
-                        selectedSlot.accent === a.id
-                          ? 'border-white/30 bg-white/[0.1] font-medium text-white'
-                          : 'border-white/[0.08] bg-[#121216] text-zinc-400 hover:text-white'
-                      )}
-                    >
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: a.dotColor }}
-                      />
-                      <span className="truncate">{a.label}</span>
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  layoutId="slot-accent"
+                  value={selectedSlot.accent}
+                  onChange={(accent: TvPanelAccent) =>
+                    updateSlotProps(selectedSlot.id, { accent })
+                  }
+                  options={[
+                    { value: 'brand', label: 'Ativa (Cor Principal)' },
+                    { value: 'none', label: 'Oculta' },
+                  ]}
+                />
               </div>
             </div>
           </div>
@@ -958,253 +1052,425 @@ export function TvBuilder({
         </div>
       </SpotlightCard>
 
-      {/* PALETAS DE CORES & TEMAS DA TV (8 TEMAS EXECUTIVOS) */}
+      {/* CARD ÚNICO UNIFICADO: CORES, FUNDO & APARÊNCIA */}
       <SpotlightCard className="p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Palette className="h-4 w-4 text-[#0A66FF]" />
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Palette className="h-4 w-4 text-zinc-300" />
             <div>
-              <h3 className="text-sm font-semibold text-white">Paletas de Cores &amp; Temas da TV</h3>
+              <h3 className="text-sm font-semibold text-white">
+                Cores, Fundo &amp; Aparência
+              </h3>
               <p className="text-xs text-zinc-500">
-                Escolha entre 7 temas escuros de telemetria + 1 tema claro executivo para ambientes com muita luz.
+                Controle único para tema base, cor principal e secundária livres, estilo do fundo (TV e Admin) e tipografia.
               </p>
             </div>
           </div>
-          <span className="font-mono text-xs text-zinc-400">{activeTheme.name}</span>
+          <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-400">
+            <span
+              className="h-3 w-3 rounded-full border border-white/20"
+              style={{ backgroundColor: activeTheme.bg }}
+              title="Base"
+            />
+            <span
+              className="h-3 w-3 rounded-full border border-white/20"
+              style={{ backgroundColor: cfg.primaryColor }}
+              title="Cor Principal"
+            />
+            <span
+              className="h-3 w-3 rounded-full border border-white/20"
+              style={{ backgroundColor: cfg.secondaryColor }}
+              title="Cor Secundária"
+            />
+            <span className="text-zinc-300">{activeTheme.name}</span>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {TV_THEME_CATALOG.map((t) => {
-            const active = cfg.themePreset === t.id;
-            return (
+        <div className="space-y-6">
+          {/* 1. TEMA BASE (SUPERFÍCIE / FUNDO) */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                1. Tema Base (Fundo e Superfícies)
+              </span>
               <button
-                key={t.id}
                 type="button"
-                onClick={() => setCfg((p) => ({ ...p, themePreset: t.id }))}
-                className={cn(
-                  'flex min-w-0 flex-col justify-between rounded-xl border p-3.5 text-left transition',
-                  active
-                    ? 'border-[#0A66FF] bg-[#0A66FF]/[0.08] ring-1 ring-[#0A66FF]/40'
-                    : 'border-white/[0.08] bg-[#0D0D11] hover:border-white/[0.18]'
-                )}
+                onClick={() =>
+                  setCfg((p) => ({
+                    ...p,
+                    primaryColor: activeTheme.defaultPrimary,
+                    secondaryColor: activeTheme.defaultSecondary,
+                  }))
+                }
+                className="text-[11px] text-zinc-400 underline decoration-white/20 underline-offset-4 hover:text-white"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-white">{t.name}</span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span
-                      className="h-3.5 w-3.5 rounded-full border border-white/20"
-                      style={{ backgroundColor: t.bg }}
-                      title="Fundo"
-                    />
-                    <span
-                      className="h-3.5 w-3.5 rounded-full border border-white/20"
-                      style={{ backgroundColor: t.primary }}
-                      title="Primária"
-                    />
-                    <span
-                      className="h-3.5 w-3.5 rounded-full border border-white/20"
-                      style={{ backgroundColor: t.secondary }}
-                      title="Secundária"
-                    />
-                  </div>
-                </div>
-                <p className="mt-1.5 line-clamp-2 text-[11px] text-zinc-500">{t.description}</p>
+                Usar cores sugeridas do tema
               </button>
-            );
-          })}
-        </div>
-      </SpotlightCard>
+            </div>
 
-      {/* APARÊNCIA GLOBAL, FORMATO DOS KPIs & ATMOSFERA (GRADE 3 COLUNAS SEM OVERFLOW) */}
-      <SpotlightCard className="p-5">
-        <h3 className="mb-4 text-sm font-semibold text-white">
-          Aparência Global, Tipografia &amp; Comportamento
-        </h3>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Formato dos KPIs</div>
-            <SegmentedControl
-              layoutId="tv-kpi-layout"
-              value={cfg.kpiLayout}
-              onChange={(kpiLayout) => setCfg((p) => ({ ...p, kpiLayout }))}
-              options={[
-                { value: 'bento', label: 'Bento' },
-                { value: 'strip', label: 'Faixa' },
-                { value: 'hero-first', label: '1º Hero' },
-                { value: 'minimal', label: 'Clean' },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Posição dos KPIs</div>
-            <SegmentedControl
-              layoutId="tv-kpi-pos"
-              value={cfg.kpiPosition}
-              onChange={(kpiPosition) => setCfg((p) => ({ ...p, kpiPosition }))}
-              options={[
-                { value: 'top', label: 'Topo' },
-                { value: 'bottom', label: 'Rodapé' },
-                { value: 'hidden', label: 'Oculto' },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Superfície dos Cards</div>
-            <SegmentedControl
-              layoutId="tv-surface"
-              value={cfg.surfaceStyle}
-              onChange={(surfaceStyle) => setCfg((p) => ({ ...p, surfaceStyle }))}
-              options={[
-                { value: 'bezel', label: 'Bezel' },
-                { value: 'glass', label: 'Vidro' },
-                { value: 'flat', label: 'Hairline' },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Textura do Fundo</div>
-            <SegmentedControl
-              layoutId="tv-bg-pattern"
-              value={cfg.bgPattern}
-              onChange={(bgPattern) => setCfg((p) => ({ ...p, bgPattern }))}
-              options={[
-                { value: 'dots', label: 'Pontos' },
-                { value: 'grid', label: 'Grade' },
-                { value: 'glow', label: 'Brilho' },
-                { value: 'clean', label: 'Liso' },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Tamanho da Fonte na TV</div>
-            <SegmentedControl
-              layoutId="tv-font-scale"
-              value={cfg.fontScale}
-              onChange={(fontScale) => setCfg((p) => ({ ...p, fontScale }))}
-              options={[
-                { value: 'normal', label: 'Padrão' },
-                { value: 'large', label: 'Grande' },
-                { value: 'xlarge', label: 'Extra (4K)' },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Cabeçalho da TV</div>
-            <SegmentedControl
-              layoutId="tv-header-style"
-              value={cfg.headerStyle}
-              onChange={(headerStyle) => setCfg((p) => ({ ...p, headerStyle }))}
-              options={[
-                { value: 'editorial', label: 'Editorial' },
-                { value: 'compact', label: 'Compacto' },
-                { value: 'minimal', label: 'Mínimo' },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Espaçamento / Densidade</div>
-            <SegmentedControl
-              layoutId="tv-density"
-              value={cfg.density}
-              onChange={(density) => setCfg((p) => ({ ...p, density }))}
-              options={[
-                { value: 'compact', label: 'Compacta' },
-                { value: 'balanced', label: 'Normal' },
-                { value: 'spacious', label: 'Ampla' },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Rotação de Slides</div>
-            <div className="flex flex-wrap gap-2">
-              <SegmentedControl
-                layoutId="tv-mode"
-                value={cfg.mode}
-                onChange={(mode) => {
-                  if (mode === 'single') {
-                    setCfg((p) => ({ ...p, mode: 'single' }));
-                  } else {
-                    setCfg((p) => ({ ...p, mode: 'carousel' }));
-                    if (cfg.slide2Slots.length === 0) setActiveSlide(2);
-                  }
-                }}
-                options={[
-                  { value: 'single', label: 'Tela Única' },
-                  { value: 'carousel', label: '2 Slides' },
-                ]}
-              />
-              {cfg.mode === 'carousel' && cfg.slide2Slots.length > 0 && (
-                <SegmentedControl
-                  layoutId="tv-interval"
-                  value={String(cfg.carouselIntervalSec) as '15' | '25' | '40' | '60'}
-                  onChange={(v) =>
-                    setCfg((p) => ({
-                      ...p,
-                      carouselIntervalSec: Number(v) as 15 | 25 | 40 | 60,
-                    }))
-                  }
-                  options={[
-                    { value: '15', label: '15s' },
-                    { value: '25', label: '25s' },
-                    { value: '40', label: '40s' },
-                    { value: '60', label: '60s' },
-                  ]}
-                />
-              )}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+              {TV_THEME_CATALOG.map((t) => {
+                const active = cfg.themePreset === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => selectThemeBase(t)}
+                    className={cn(
+                      'flex min-w-0 flex-col gap-2 rounded-xl border p-3 text-left transition',
+                      active
+                        ? 'border-[#0A66FF] bg-[#0A66FF]/[0.08] ring-1 ring-[#0A66FF]/40'
+                        : 'border-white/[0.08] bg-[#0D0D11] hover:border-white/[0.18]'
+                    )}
+                    title={t.description}
+                  >
+                    <div
+                      className="flex h-7 w-full items-center justify-between rounded-md border px-2"
+                      style={{ backgroundColor: t.bg, borderColor: t.border }}
+                    >
+                      <span
+                        className="h-2.5 w-8 rounded-sm"
+                        style={{ backgroundColor: t.surface }}
+                      />
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: t.defaultPrimary }}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-white">{t.name}</div>
+                      <div className="truncate text-[10px] text-zinc-500">
+                        {t.isLight ? 'Claro' : 'Escuro'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="min-w-0 space-y-2">
-            <div className="text-xs text-zinc-400">Marca EntreGO no Fundo</div>
-            <SegmentedControl
-              layoutId="tv-ambient"
-              value={cfg.ambientIntensity}
-              onChange={(ambientIntensity) => setCfg((p) => ({ ...p, ambientIntensity }))}
-              options={[
-                { value: 'highlight', label: 'Destaque' },
-                { value: 'subtle', label: 'Sutil' },
-                { value: 'off', label: 'Off' },
-              ]}
-            />
+          {/* 2. COR PRINCIPAL & COR SECUNDÁRIA (LIVRES COM PICKER + SWATCHES) */}
+          <div className="grid grid-cols-1 gap-4 border-t border-white/[0.07] pt-5 lg:grid-cols-2">
+            {/* Cor Principal */}
+            <div className="min-w-0 space-y-2.5 rounded-xl border border-white/[0.07] bg-[#0C0C10] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-white">2. Cor Principal</div>
+                  <div className="text-[11px] text-zinc-500">
+                    Destaques, gráficos de enviados, líder e linha superior dos cards
+                  </div>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#141418] px-2.5 py-1.5 text-[11px] text-zinc-200 hover:border-white/25">
+                  <input
+                    type="color"
+                    value={cfg.primaryColor}
+                    onChange={(e) =>
+                      setCfg((p) => ({ ...p, primaryColor: e.target.value.toUpperCase() }))
+                    }
+                    className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                    aria-label="Selecionar cor principal personalizada"
+                  />
+                  <span className="font-mono text-[11px]">{cfg.primaryColor}</span>
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {TV_PRIMARY_SWATCHES.map((sw) => {
+                  const selected = cfg.primaryColor.toUpperCase() === sw.hex.toUpperCase();
+                  return (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      onClick={() => setCfg((p) => ({ ...p, primaryColor: sw.hex }))}
+                      title={`${sw.name} (${sw.hex})`}
+                      className={cn(
+                        'flex h-7 w-7 items-center justify-center rounded-full border transition',
+                        selected
+                          ? 'scale-110 border-white ring-2 ring-white/30'
+                          : 'border-white/20 hover:scale-105'
+                      )}
+                      style={{ backgroundColor: sw.hex }}
+                    >
+                      {selected && (
+                        <Check
+                          className={cn(
+                            'h-3.5 w-3.5',
+                            sw.hex === '#FAFAFA' ? 'text-black' : 'text-white'
+                          )}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cor Secundária */}
+            <div className="min-w-0 space-y-2.5 rounded-xl border border-white/[0.07] bg-[#0C0C10] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-white">Cor Secundária</div>
+                  <div className="text-[11px] text-zinc-500">
+                    Liberados, taxas de conversão, velocidade D+0 e indicador positivo
+                  </div>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#141418] px-2.5 py-1.5 text-[11px] text-zinc-200 hover:border-white/25">
+                  <input
+                    type="color"
+                    value={cfg.secondaryColor}
+                    onChange={(e) =>
+                      setCfg((p) => ({ ...p, secondaryColor: e.target.value.toUpperCase() }))
+                    }
+                    className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                    aria-label="Selecionar cor secundária personalizada"
+                  />
+                  <span className="font-mono text-[11px]">{cfg.secondaryColor}</span>
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {TV_SECONDARY_SWATCHES.map((sw) => {
+                  const selected = cfg.secondaryColor.toUpperCase() === sw.hex.toUpperCase();
+                  return (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      onClick={() => setCfg((p) => ({ ...p, secondaryColor: sw.hex }))}
+                      title={`${sw.name} (${sw.hex})`}
+                      className={cn(
+                        'flex h-7 w-7 items-center justify-center rounded-full border transition',
+                        selected
+                          ? 'scale-110 border-white ring-2 ring-white/30'
+                          : 'border-white/20 hover:scale-105'
+                      )}
+                      style={{ backgroundColor: sw.hex }}
+                    >
+                      {selected && (
+                        <Check
+                          className={cn(
+                            'h-3.5 w-3.5',
+                            sw.hex === '#D4D4D8' ? 'text-black' : 'text-white'
+                          )}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          <div className="min-w-0 space-y-2 md:col-span-2 xl:col-span-3">
-            <div className="text-xs text-zinc-400">Notificações &amp; Rodapé</div>
-            <div className="flex flex-wrap gap-5 pt-0.5 text-xs text-zinc-300">
-              <label className="inline-flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={cfg.celebrationVisual}
-                  onChange={(e) => setCfg((p) => ({ ...p, celebrationVisual: e.target.checked }))}
-                  className="h-3.5 w-3.5 accent-[#0A66FF]"
-                />
-                <span>Banner discreto ao liberar</span>
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={cfg.celebrationSound}
-                  onChange={(e) => setCfg((p) => ({ ...p, celebrationSound: e.target.checked }))}
-                  className="h-3.5 w-3.5 accent-[#0A66FF]"
-                />
-                <span>Toque sonoro sutil</span>
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={cfg.showBottomTicker}
-                  onChange={(e) => setCfg((p) => ({ ...p, showBottomTicker: e.target.checked }))}
-                  className="h-3.5 w-3.5 accent-[#0A66FF]"
-                />
-                <span>Ticker de telemetria no rodapé</span>
-              </label>
+          {/* 3. FUNDO (TV E PAINEL ADMIN) */}
+          <div className="grid grid-cols-1 gap-5 border-t border-white/[0.07] pt-5 md:grid-cols-2">
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs font-medium text-zinc-300">
+                3. Estilo do Fundo (TV e Painel Admin)
+              </div>
+              <SegmentedControl
+                layoutId="tv-bg-pattern"
+                value={cfg.bgPattern}
+                onChange={(bgPattern: TvBgPattern) => setCfg((p) => ({ ...p, bgPattern }))}
+                options={[
+                  { value: 'clean', label: 'Liso' },
+                  { value: 'gradient', label: 'Degradê' },
+                  { value: 'grid', label: 'Linhas' },
+                  { value: 'dots', label: 'Pontos' },
+                ]}
+              />
+              <p className="text-[11px] text-zinc-500">
+                O padrão Liso deixa a tela limpa e sem granulado tanto na TV quanto no painel admin.
+              </p>
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs font-medium text-zinc-300">
+                Logo EntreGO no Fundo (Centralizado)
+              </div>
+              <SegmentedControl
+                layoutId="tv-ambient"
+                value={cfg.ambientIntensity}
+                onChange={(ambientIntensity) => setCfg((p) => ({ ...p, ambientIntensity }))}
+                options={[
+                  { value: 'highlight', label: 'Destaque' },
+                  { value: 'subtle', label: 'Sutil' },
+                  { value: 'off', label: 'Oculta' },
+                ]}
+              />
+              <p className="text-[11px] text-zinc-500">
+                Controla a marca d&apos;água centralizada atrás dos cards na TV e no painel admin.
+              </p>
+            </div>
+          </div>
+
+          {/* 4. LAYOUT, TIPOGRAFIA & COMPORTAMENTO */}
+          <div className="grid grid-cols-1 gap-5 border-t border-white/[0.07] pt-5 md:grid-cols-2 xl:grid-cols-3">
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs text-zinc-400">Formato dos KPIs</div>
+              <SegmentedControl
+                layoutId="tv-kpi-layout"
+                value={cfg.kpiLayout}
+                onChange={(kpiLayout) => setCfg((p) => ({ ...p, kpiLayout }))}
+                options={[
+                  { value: 'bento', label: 'Bento' },
+                  { value: 'strip', label: 'Faixa' },
+                  { value: 'hero-first', label: '1º Hero' },
+                  { value: 'minimal', label: 'Limpo' },
+                ]}
+              />
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs text-zinc-400">Posição dos KPIs</div>
+              <SegmentedControl
+                layoutId="tv-kpi-pos"
+                value={cfg.kpiPosition}
+                onChange={(kpiPosition) => setCfg((p) => ({ ...p, kpiPosition }))}
+                options={[
+                  { value: 'top', label: 'Topo' },
+                  { value: 'bottom', label: 'Rodapé' },
+                  { value: 'hidden', label: 'Oculto' },
+                ]}
+              />
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs text-zinc-400">Superfície dos Cards</div>
+              <SegmentedControl
+                layoutId="tv-surface"
+                value={cfg.surfaceStyle}
+                onChange={(surfaceStyle) => setCfg((p) => ({ ...p, surfaceStyle }))}
+                options={[
+                  { value: 'bezel', label: 'Moldura' },
+                  { value: 'glass', label: 'Translúcido' },
+                  { value: 'flat', label: 'Plano' },
+                ]}
+              />
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs text-zinc-400">Tamanho da Fonte na TV</div>
+              <SegmentedControl
+                layoutId="tv-font-scale"
+                value={cfg.fontScale}
+                onChange={(fontScale) => setCfg((p) => ({ ...p, fontScale }))}
+                options={[
+                  { value: 'normal', label: 'Padrão' },
+                  { value: 'large', label: 'Grande' },
+                  { value: 'xlarge', label: 'Extra (4K)' },
+                ]}
+              />
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs text-zinc-400">Cabeçalho da TV</div>
+              <SegmentedControl
+                layoutId="tv-header-style"
+                value={cfg.headerStyle}
+                onChange={(headerStyle) => setCfg((p) => ({ ...p, headerStyle }))}
+                options={[
+                  { value: 'editorial', label: 'Completo' },
+                  { value: 'compact', label: 'Compacto' },
+                  { value: 'minimal', label: 'Mínimo' },
+                ]}
+              />
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <div className="text-xs text-zinc-400">Espaçamento / Densidade</div>
+              <SegmentedControl
+                layoutId="tv-density"
+                value={cfg.density}
+                onChange={(density) => setCfg((p) => ({ ...p, density }))}
+                options={[
+                  { value: 'compact', label: 'Compacta' },
+                  { value: 'balanced', label: 'Normal' },
+                  { value: 'spacious', label: 'Ampla' },
+                ]}
+              />
+            </div>
+
+            <div className="min-w-0 space-y-2 md:col-span-2 xl:col-span-3">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0 space-y-2">
+                  <div className="text-xs text-zinc-400">Rotação de Slides</div>
+                  <div className="flex flex-wrap gap-2">
+                    <SegmentedControl
+                      layoutId="tv-mode"
+                      value={cfg.mode}
+                      onChange={(mode) => {
+                        if (mode === 'single') {
+                          setCfg((p) => ({ ...p, mode: 'single' }));
+                        } else {
+                          setCfg((p) => ({ ...p, mode: 'carousel' }));
+                          if (cfg.slide2Slots.length === 0) setActiveSlide(2);
+                        }
+                      }}
+                      options={[
+                        { value: 'single', label: 'Tela Única' },
+                        { value: 'carousel', label: '2 Slides' },
+                      ]}
+                    />
+                    {cfg.mode === 'carousel' && cfg.slide2Slots.length > 0 && (
+                      <SegmentedControl
+                        layoutId="tv-interval"
+                        value={String(cfg.carouselIntervalSec) as '15' | '25' | '40' | '60'}
+                        onChange={(v) =>
+                          setCfg((p) => ({
+                            ...p,
+                            carouselIntervalSec: Number(v) as 15 | 25 | 40 | 60,
+                          }))
+                        }
+                        options={[
+                          { value: '15', label: '15s' },
+                          { value: '25', label: '25s' },
+                          { value: '40', label: '40s' },
+                          { value: '60', label: '60s' },
+                        ]}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="min-w-0 space-y-2">
+                  <div className="text-xs text-zinc-400">Opções da Tela</div>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2 pt-0.5 text-xs text-zinc-300">
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={cfg.cardTopAccent}
+                        onChange={(e) => setCfg((p) => ({ ...p, cardTopAccent: e.target.checked }))}
+                        className="h-3.5 w-3.5 accent-[#0A66FF]"
+                      />
+                      <span>Linha colorida no topo dos cards</span>
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={cfg.celebrationVisual}
+                        onChange={(e) => setCfg((p) => ({ ...p, celebrationVisual: e.target.checked }))}
+                        className="h-3.5 w-3.5 accent-[#0A66FF]"
+                      />
+                      <span>Aviso ao liberar</span>
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={cfg.celebrationSound}
+                        onChange={(e) => setCfg((p) => ({ ...p, celebrationSound: e.target.checked }))}
+                        className="h-3.5 w-3.5 accent-[#0A66FF]"
+                      />
+                      <span>Som sutil</span>
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={cfg.showBottomTicker}
+                        onChange={(e) => setCfg((p) => ({ ...p, showBottomTicker: e.target.checked }))}
+                        className="h-3.5 w-3.5 accent-[#0A66FF]"
+                      />
+                      <span>Barra resumo no rodapé</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1303,7 +1569,7 @@ export function TvBuilder({
               Alterações pendentes no layout da TV
             </div>
             <div className="truncate text-[11px] text-zinc-400">
-              Salve para enviar em tempo real para todas as TVs abertas
+              Salve para aplicar instantaneamente em todas as TVs abertas
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">

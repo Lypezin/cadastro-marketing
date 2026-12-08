@@ -157,8 +157,8 @@ export function SyncTelemetryControl({
         : state === 'syncing'
           ? 'SINCRONIZANDO'
           : state === 'live'
-            ? 'LIVE STREAM'
-            : 'STANDBY';
+            ? 'AO VIVO'
+            : 'ATIVO';
 
     return (
       <div
@@ -355,24 +355,19 @@ export function SyncTelemetryControl({
             onClick={onSync}
             disabled={syncing}
             className={cn(
-              'mt-2 flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition',
+              'mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition',
               syncing
                 ? 'border-[#0A66FF]/30 bg-[#0A66FF]/10 text-[#60A5FA]'
                 : 'border-white/[0.07] bg-[#16161B] text-zinc-300 hover:border-white/[0.15] hover:bg-[#1B1B22] hover:text-white'
             )}
           >
-            <span className="flex min-w-0 items-center gap-1.5">
-              <RefreshCw
-                className={cn(
-                  'h-3 w-3 shrink-0 transition-transform duration-500',
-                  syncing ? 'animate-spin text-[#0A66FF]' : 'text-zinc-400'
-                )}
-              />
-              <span className="truncate">{syncing ? 'Sincronizando…' : 'Atualizar CRM'}</span>
-            </span>
-            <span className="shrink-0 font-mono text-[10px] text-zinc-600">
-              {syncing ? 'BUSY' : 'SYNC'}
-            </span>
+            <RefreshCw
+              className={cn(
+                'h-3 w-3 shrink-0 transition-transform duration-500',
+                syncing ? 'animate-spin text-[#0A66FF]' : 'text-zinc-400'
+              )}
+            />
+            <span className="truncate">{syncing ? 'Sincronizando…' : 'Atualizar CRM'}</span>
           </button>
         )}
       </div>
