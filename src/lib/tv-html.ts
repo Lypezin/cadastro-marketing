@@ -49,17 +49,17 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
   --tv-muted:#71717A;
   --tv-dim:#3F3F46;
   --tv-dot:rgba(255,255,255,0.07);
-  position:fixed;top:0;right:0;bottom:0;left:0;
+  position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;
   display:-webkit-box;display:-webkit-flex;display:flex;
   -webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;
-  overflow:hidden;background:var(--tv-bg);color:var(--tv-text)
+  overflow:hidden;background:transparent;color:var(--tv-text)
 }
 #tv-root.cursor-hidden{cursor:none}
 
 /* Ajustes específicos para o tema Claro (Dia) */
 #tv-root.theme-arctic-light .hdr-logo{filter:brightness(0) saturate(100%) invert(11%) sepia(56%) saturate(4200%) hue-rotate(214deg) brightness(95%) contrast(103%)}
-#tv-root.theme-arctic-light .ambient-wm{filter:invert(1);opacity:0.045}
-#tv-root.theme-arctic-light .ambient-wm.subtle{opacity:0.025}
+body.theme-arctic-light .ambient-wm,#tv-root.theme-arctic-light .ambient-wm{filter:invert(1);opacity:0.048}
+body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-wm.subtle{opacity:0.026}
 #tv-root.theme-arctic-light .tel-box,#tv-root.theme-arctic-light .tv-ticker{background:#FFFFFF;border-color:rgba(9,9,11,0.12)}
 #tv-root.theme-arctic-light .pill-nt{background:rgba(9,9,11,0.05);border-color:rgba(9,9,11,0.12);color:#09090B}
 #tv-root.theme-arctic-light .pill-am{background:rgba(217,119,6,0.1);border-color:rgba(217,119,6,0.3);color:#B45309}
@@ -69,26 +69,16 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 #tv-root.theme-arctic-light .sla-box.crit{background:rgba(245,158,11,0.1);border-color:rgba(217,119,6,0.3);color:#B45309}
 #tv-root.theme-arctic-light .hdr-slide-tag{background:rgba(9,9,11,0.05);border-color:rgba(9,9,11,0.12);color:#475569}
 
-/* Fundo limpo sem granulado com 8 estilos (4 estáticos + 4 animados GPU) */
+/* Fundo persistente fora de #tv-root (zero granulado, zero reset a cada 8s) */
 .ambient-layer{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:0;overflow:hidden}
 .ambient-gradient{position:absolute;top:0;right:0;bottom:0;left:0}
 .ambient-dots{position:absolute;top:0;right:0;bottom:0;left:0;background-image:radial-gradient(var(--tv-dot) 1px,transparent 1px);background-size:28px 28px;opacity:0.55}
 .ambient-grid{position:absolute;top:0;right:0;bottom:0;left:0;background-image:linear-gradient(var(--tv-dot) 1px,transparent 1px),linear-gradient(90deg,var(--tv-dot) 1px,transparent 1px);background-size:40px 40px;opacity:0.5}
-.ambient-aurora-a{position:absolute;top:-18%;left:-10%;width:74vw;height:78vh;will-change:transform,opacity}
-.ambient-aurora-b{position:absolute;right:-10%;bottom:-18%;width:70vw;height:74vh;will-change:transform,opacity}
-.ambient-grid-flow{position:absolute;top:0;right:0;bottom:0;left:0;background-size:40px 40px;opacity:0.6}
-.ambient-mesh{position:absolute;top:-18%;right:-18%;bottom:-18%;left:-18%;will-change:transform}
-.ambient-beams{position:absolute;top:-10%;bottom:-10%;left:-25%;right:-25%;will-change:transform}
-@-webkit-keyframes tvAuroraA{0%,100%{-webkit-transform:translate3d(-6%,-4%,0) scale(1);opacity:0.9}50%{-webkit-transform:translate3d(8%,6%,0) scale(1.12);opacity:1}}
-@keyframes tvAuroraA{0%,100%{transform:translate3d(-6%,-4%,0) scale(1);opacity:0.9}50%{transform:translate3d(8%,6%,0) scale(1.12);opacity:1}}
-@-webkit-keyframes tvAuroraB{0%,100%{-webkit-transform:translate3d(6%,5%,0) scale(1.06);opacity:0.85}50%{-webkit-transform:translate3d(-8%,-6%,0) scale(0.96);opacity:1}}
-@keyframes tvAuroraB{0%,100%{transform:translate3d(6%,5%,0) scale(1.06);opacity:0.85}50%{transform:translate3d(-8%,-6%,0) scale(0.96);opacity:1}}
-@-webkit-keyframes tvGridDrift{0%{background-position:0 0}100%{background-position:80px 80px}}
-@keyframes tvGridDrift{0%{background-position:0 0}100%{background-position:80px 80px}}
-@-webkit-keyframes tvMeshSweep{0%,100%{-webkit-transform:translate3d(-10%,-6%,0) rotate(-6deg) scale(1.1)}50%{-webkit-transform:translate3d(10%,6%,0) rotate(6deg) scale(1.18)}}
-@keyframes tvMeshSweep{0%,100%{transform:translate3d(-10%,-6%,0) rotate(-6deg) scale(1.1)}50%{transform:translate3d(10%,6%,0) rotate(6deg) scale(1.18)}}
-@-webkit-keyframes tvBeamsSlide{0%{-webkit-transform:translate3d(-22%,0,0) skewX(-24deg)}100%{-webkit-transform:translate3d(22%,0,0) skewX(-24deg)}}
-@keyframes tvBeamsSlide{0%{transform:translate3d(-22%,0,0) skewX(-24deg)}100%{transform:translate3d(22%,0,0) skewX(-24deg)}}
+.ambient-canvas{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+.ambient-svg{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+@-webkit-keyframes tvBeamDash{0%{stroke-dashoffset:1000}100%{stroke-dashoffset:0}}
+@keyframes tvBeamDash{0%{stroke-dashoffset:1000}100%{stroke-dashoffset:0}}
+.tv-beam-anim{-webkit-animation:tvBeamDash 12s linear infinite;animation:tvBeamDash 12s linear infinite}
 .ambient-wm{position:absolute;top:50%;left:50%;width:58vw;max-width:960px;height:auto;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);opacity:0.065;will-change:opacity}
 .ambient-wm.subtle{opacity:0.032}
 .ambient-wm.off{display:none}
@@ -385,7 +375,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     wsLastActivity: 0,
     wsRef: 1,
     lastConfigUpdatedAt: null,
+    lastPriorityConfigTs: 0,
     lastAppliedCss: '',
+    ambientSig: '',
+    ambientRaf: null,
+    ambientTimer: null,
+    ambientResizeFn: null,
     carouselTimer: null
   };
 
@@ -456,15 +451,53 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 
   var HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
-  function hexToRgba(hex, alpha) {
-    if (!hex || typeof hex !== 'string') return 'rgba(10,102,255,' + alpha + ')';
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string') return { r: 10, g: 102, b: 255 };
     var c = hex.replace('#', '');
-    if (c.length !== 6) return 'rgba(10,102,255,' + alpha + ')';
+    if (c.length !== 6) return { r: 10, g: 102, b: 255 };
     var r = parseInt(c.slice(0, 2), 16);
     var g = parseInt(c.slice(2, 4), 16);
     var b = parseInt(c.slice(4, 6), 16);
-    if (isNaN(r) || isNaN(g) || isNaN(b)) return 'rgba(10,102,255,' + alpha + ')';
-    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return { r: 10, g: 102, b: 255 };
+    return { r: r, g: g, b: b };
+  }
+
+  function mixRgb(a, b, t) {
+    return {
+      r: Math.round(a.r + (b.r - a.r) * t),
+      g: Math.round(a.g + (b.g - a.g) * t),
+      b: Math.round(a.b + (b.b - a.b) * t)
+    };
+  }
+
+  function rgbAlpha(c, alpha) {
+    var a = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a.toFixed(3) + ')';
+  }
+
+  function contrastText(hex) {
+    var rgb = hexToRgb(hex);
+    var lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+    return lum > 0.65 ? '#09090B' : '#FFFFFF';
+  }
+
+  function readableAccent(hex, isLight) {
+    var rgb = hexToRgb(hex);
+    var lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+    if (!isLight && lum < 0.45) {
+      var lifted = mixRgb(rgb, { r: 255, g: 255, b: 255 }, 0.42);
+      return 'rgb(' + lifted.r + ',' + lifted.g + ',' + lifted.b + ')';
+    }
+    if (isLight && lum > 0.62) {
+      var darkened = mixRgb(rgb, { r: 9, g: 9, b: 11 }, 0.42);
+      return 'rgb(' + darkened.r + ',' + darkened.g + ',' + darkened.b + ')';
+    }
+    return hex;
+  }
+
+  function hexToRgba(hex, alpha) {
+    var rgb = hexToRgb(hex);
+    return 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + alpha + ')';
   }
 
   function esc(v) {
@@ -565,8 +598,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       ? cfg.secondaryColor.toUpperCase()
       : (leg ? leg.secondary : base.defaultSecondary);
     var rawPat = cfg.bgPattern === 'glow' ? 'gradient' : (cfg.bgPattern || 'clean');
-    var bgPat = (rawPat === 'gradient' || rawPat === 'grid' || rawPat === 'dots' || rawPat === 'aurora' || rawPat === 'grid-flow' || rawPat === 'mesh-pulse' || rawPat === 'beams') ? rawPat : 'clean';
+    var bgPat = (
+      rawPat === 'gradient' ||
+      rawPat === 'grid' ||
+      rawPat === 'dots' ||
+      rawPat === 'silk' ||
+      rawPat === 'aurora' ||
+      rawPat === 'beams' ||
+      rawPat === 'constellation' ||
+      rawPat === 'grid-flow' ||
+      rawPat === 'mesh-pulse'
+    ) ? rawPat : 'clean';
     var bgMotion = (cfg.bgMotion === 'slow' || cfg.bgMotion === 'fast') ? cfg.bgMotion : 'normal';
+    var bgIntensity = (cfg.bgIntensity === 'subtle' || cfg.bgIntensity === 'vivid') ? cfg.bgIntensity : 'balanced';
     var cardRadius = (cfg.cardRadius === 'sharp' || cfg.cardRadius === 'pill') ? cfg.cardRadius : 'rounded';
     var borderStyle = (cfg.borderStyle === 'subtle' || cfg.borderStyle === 'strong' || cfg.borderStyle === 'accent') ? cfg.borderStyle : 'normal';
     var tvTitle = (typeof cfg.tvTitle === 'string' && cfg.tvTitle.trim()) ? cfg.tvTitle.trim().slice(0, 48) : 'Controle de Libera\\u00e7\\u00e3o';
@@ -584,6 +628,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       cardTopAccent: cfg.cardTopAccent !== false,
       bgPattern: bgPat,
       bgMotion: bgMotion,
+      bgIntensity: bgIntensity,
       cardRadius: cardRadius,
       borderStyle: borderStyle,
       tvTitle: tvTitle,
@@ -634,23 +679,26 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     var radOuter = cfg.cardRadius === 'sharp' ? '6px' : cfg.cardRadius === 'pill' ? '22px' : '16px';
     var radInner = cfg.cardRadius === 'sharp' ? '4px' : cfg.cardRadius === 'pill' ? '18px' : '13px';
     var radTile = cfg.cardRadius === 'sharp' ? '4px' : cfg.cardRadius === 'pill' ? '14px' : '10px';
-    var durSec = cfg.bgMotion === 'slow' ? 34 : cfg.bgMotion === 'fast' ? 13 : 22;
-    var durSecB = Math.round(durSec * 1.22);
     var glassBg = b.isLight ? 'rgba(255,255,255,0.82)' : hexToRgba(b.surfaceFlat, 0.64);
     var tileBg = b.isLight ? 'rgba(15,23,42,0.03)' : 'rgba(255,255,255,0.028)';
     var cardShadow = b.isLight ? '0 4px 18px rgba(15,23,42,0.06)' : '0 14px 34px rgba(0,0,0,0.42)';
     var kpiShadow = b.isLight ? '0 4px 14px rgba(15,23,42,0.05)' : '0 10px 26px rgba(0,0,0,0.34)';
     var insetSpec = b.isLight ? 'inset 0 1px 0 rgba(255,255,255,0.9)' : 'inset 0 1px 0 rgba(255,255,255,0.08)';
     var leaderRowBg = hexToRgba(p, b.isLight ? 0.08 : 0.11);
+    var primaryContrast = contrastText(p);
+    var pText = readableAccent(p, b.isLight);
+    var sText = readableAccent(s, b.isLight);
+    var staticMult = cfg.bgIntensity === 'subtle' ? 0.7 : cfg.bgIntensity === 'vivid' ? 1.38 : 1.0;
 
     var rules = '' +
       'html,body{background:' + b.bg + ' !important;color:' + b.text + ' !important}' +
+      '#carousel-bar{background:' + effBorderSoft + ' !important}' +
       '#tv-root{' +
       '--tv-bg:' + b.bg + ';--tv-surface:' + b.surface + ';--tv-surface-glass:' + glassBg + ';--tv-surface-flat:' + b.surfaceFlat + ';' +
       '--tv-bezel:' + b.bezel + ';--tv-border:' + effBorder + ';--tv-border-soft:' + effBorderSoft + ';--tv-border-strong:' + b.borderStrong + ';' +
       '--tv-row-hover:' + b.rowHover + ';--tv-track:' + b.track + ';--tv-primary:' + p + ';--tv-secondary:' + s + ';' +
       '--tv-text:' + b.text + ';--tv-text-2:' + b.text2 + ';--tv-muted:' + b.muted + ';--tv-dim:' + b.dim + ';--tv-dot:' + b.dot + ';' +
-      'background:' + b.bg + ' !important;color:' + b.text + ' !important}' +
+      'background:transparent !important;color:' + b.text + ' !important}' +
       '.tv-header{border-bottom-color:' + effBorder + ' !important}' +
       '.hdr-title,.card-title,.kpi-num,.month-val,.wow-val,.clock-hm,.list-name,.sla-box-val{color:' + b.text + ' !important}' +
       '.hdr-sub,.card-sub,.kpi-label,.kpi-foot,.tv-tbl th,.list-meta,.clock-sec,.clock-date,.tv-ticker,.tel-seg-right,.bar-val,.day-lbl,.day-rate,.hm-day,.wow-lbl,.sla-box-lbl,.conv-pct,.muted{color:' + b.muted + ' !important}' +
@@ -672,41 +720,38 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       '.metric-tile,.list-tile,.month-tile,.sla-box,.wow-card{background:' + tileBg + ' !important;border-color:' + effBorderSoft + ' !important;border-radius:' + radTile + ' !important}' +
       '.sla-box.crit{border-color:rgba(245,158,11,0.32) !important;border-top-color:#F59E0B !important;background:rgba(245,158,11,0.1) !important}' +
       '.metric-pct-pill,.delta-neu{border-color:' + effBorderSoft + ' !important;background:' + b.rowHover + ' !important;color:' + b.muted + ' !important}' +
-      '.delta-pos{background:' + hexToRgba(s, 0.14) + ' !important;border:1px solid ' + hexToRgba(s, 0.3) + ' !important;color:' + s + ' !important}' +
+      '.delta-pos{background:' + hexToRgba(s, 0.14) + ' !important;border:1px solid ' + hexToRgba(s, 0.3) + ' !important;color:' + sText + ' !important}' +
       '.day-col.is-today{background:' + hexToRgba(p, b.isLight ? 0.06 : 0.08) + ' !important;border-color:' + hexToRgba(p, 0.25) + ' !important}' +
       '.bars-gline{border-top-color:' + effBorderSoft + ' !important}' +
-      '.leader-tag{background:' + hexToRgba(p, 0.18) + ' !important;color:' + p + ' !important;border:1px solid ' + hexToRgba(p, 0.32) + ' !important}' +
+      '.leader-tag{background:' + hexToRgba(p, 0.2) + ' !important;color:' + pText + ' !important;border:1px solid ' + hexToRgba(p, 0.38) + ' !important}' +
       '.tel-box,.tv-ticker{background:' + b.surface + ' !important;border-color:' + effBorder + ' !important}' +
       '.tel-seg-right{border-left-color:' + effBorder + ' !important}' +
       '.bar-track,.conv-bar{background:' + b.track + ' !important}' +
       '.dim{color:' + b.dim + ' !important}' +
       '.wh{color:' + b.text + ' !important}' +
-      '.em{color:' + s + ' !important}' +
-      '.bl{color:' + p + ' !important}' +
-      '.pill-em{background:' + hexToRgba(s, 0.12) + ' !important;border-color:' + hexToRgba(s, 0.32) + ' !important;color:' + s + ' !important}' +
-      '.pill-bl{background:' + hexToRgba(p, 0.12) + ' !important;border-color:' + hexToRgba(p, 0.32) + ' !important;color:' + p + ' !important}' +
+      '.em{color:' + sText + ' !important}' +
+      '.bl{color:' + pText + ' !important}' +
+      '.pill-em{background:' + hexToRgba(s, 0.14) + ' !important;border-color:' + hexToRgba(s, 0.34) + ' !important;color:' + sText + ' !important}' +
+      '.pill-bl{background:' + hexToRgba(p, 0.16) + ' !important;border-color:' + hexToRgba(p, 0.38) + ' !important;color:' + pText + ' !important}' +
       '.acc-brand{background:linear-gradient(90deg,transparent,' + p + ',transparent) !important}' +
-      '.rank-badge.leader{border-color:' + p + ' !important;background:' + p + ' !important;color:#FFFFFF !important}' +
-      '.day-lbl.today{color:' + p + ' !important}' +
+      '.rank-badge.leader{border-color:' + p + ' !important;background:' + p + ' !important;color:' + primaryContrast + ' !important}' +
+      '.day-lbl.today{color:' + pText + ' !important}' +
       '.tel-bar{background:' + s + '}' +
-      '.tel-box.is-syncing .tel-bar,.tel-rail-fill,#carousel-bar-fill,.dock-btn.primary{background:' + p + ' !important}' +
+      '.tel-box.is-syncing .tel-bar,.tel-rail-fill,#carousel-bar-fill{background:' + p + ' !important}' +
+      '.dock-btn.primary{background:' + p + ' !important;color:' + primaryContrast + ' !important}' +
       '.empty-ico{border-color:' + hexToRgba(s, 0.75) + ';color:' + s + '}' +
-      '.ambient-dots{background-image:radial-gradient(' + b.dot + ' 1px,transparent 1px) !important}' +
-      '.ambient-grid{background-image:linear-gradient(' + b.dot + ' 1px,transparent 1px),linear-gradient(90deg,' + b.dot + ' 1px,transparent 1px) !important}' +
-      '.ambient-gradient{background:radial-gradient(ellipse 80% 52% at 50% 0%,' + hexToRgba(p, gradAlpha) + ' 0%,rgba(0,0,0,0) 72%) !important}' +
-      '.ambient-aurora-a{background:radial-gradient(circle at center,' + hexToRgba(p, gradAlpha) + ' 0%,' + hexToRgba(p, gradAlpha * 0.35) + ' 38%,rgba(0,0,0,0) 70%);-webkit-animation:tvAuroraA ' + durSec + 's ease-in-out infinite;animation:tvAuroraA ' + durSec + 's ease-in-out infinite}' +
-      '.ambient-aurora-b{background:radial-gradient(circle at center,' + hexToRgba(s, secAlpha) + ' 0%,' + hexToRgba(s, secAlpha * 0.35) + ' 38%,rgba(0,0,0,0) 70%);-webkit-animation:tvAuroraB ' + durSecB + 's ease-in-out infinite;animation:tvAuroraB ' + durSecB + 's ease-in-out infinite}' +
-      '.ambient-grid-flow{background-image:linear-gradient(' + hexToRgba(p, b.isLight ? 0.11 : 0.12) + ' 1px,transparent 1px),linear-gradient(90deg,' + hexToRgba(p, b.isLight ? 0.11 : 0.12) + ' 1px,transparent 1px);-webkit-animation:tvGridDrift ' + durSec + 's linear infinite;animation:tvGridDrift ' + durSec + 's linear infinite}' +
-      '.ambient-mesh{background:linear-gradient(125deg,rgba(0,0,0,0) 15%,' + hexToRgba(p, gradAlpha) + ' 38%,' + hexToRgba(s, secAlpha) + ' 58%,rgba(0,0,0,0) 82%);-webkit-animation:tvMeshSweep ' + durSec + 's ease-in-out infinite;animation:tvMeshSweep ' + durSec + 's ease-in-out infinite}' +
-      '.ambient-beams{background:linear-gradient(90deg,rgba(0,0,0,0) 0%,' + hexToRgba(p, gradAlpha * 0.65) + ' 16%,rgba(0,0,0,0) 32%,' + hexToRgba(s, secAlpha * 0.6) + ' 52%,rgba(0,0,0,0) 68%,' + hexToRgba(p, gradAlpha * 0.6) + ' 84%,rgba(0,0,0,0) 100%);-webkit-animation:tvBeamsSlide ' + durSec + 's ease-in-out infinite alternate;animation:tvBeamsSlide ' + durSec + 's ease-in-out infinite alternate}';
+      '.ambient-dots{background-image:radial-gradient(' + b.dot + ' 1px,transparent 1px) !important;opacity:' + Math.min(0.85, 0.55 * staticMult).toFixed(2) + ' !important}' +
+      '.ambient-grid{background-image:linear-gradient(' + b.dot + ' 1px,transparent 1px),linear-gradient(90deg,' + b.dot + ' 1px,transparent 1px) !important;opacity:' + Math.min(0.85, 0.5 * staticMult).toFixed(2) + ' !important}' +
+      '.ambient-gradient{background:radial-gradient(ellipse 80% 52% at 50% 0%,' + hexToRgba(p, Math.min(0.32, gradAlpha * staticMult)) + ' 0%,rgba(0,0,0,0) 72%) !important}';
 
     // Aplica diretamente no DOM + substitui nó <style> para forçar repaint imediato em qualquer Smart TV
     try {
       document.documentElement.style.backgroundColor = b.bg;
       document.body.style.backgroundColor = b.bg;
+      document.body.className = 'theme-' + cfg.themePreset;
       var rootEl = document.getElementById('tv-root');
       if (rootEl) {
-        rootEl.style.backgroundColor = b.bg;
+        rootEl.style.backgroundColor = 'transparent';
         rootEl.style.color = b.text;
       }
     } catch (e) {}
@@ -733,6 +778,461 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     applyThemeCss(cfg, theme);
     var barFill = document.getElementById('carousel-bar-fill');
     if (barFill) barFill.style.background = theme.primary;
+  }
+
+  var TV_BEAM_PATHS = [
+    { d: 'M-120 760 C 260 660, 520 340, 1560 120', dur: 11.5, delay: -1.8, sec: false, w: 1.8 },
+    { d: 'M-100 620 C 340 540, 620 260, 1560 40', dur: 13.8, delay: -6.2, sec: true, w: 1.5 },
+    { d: 'M-140 860 C 320 720, 740 480, 1580 260', dur: 12.6, delay: -4.1, sec: false, w: 1.6 },
+    { d: 'M-80 420 C 360 390, 760 220, 1560 -40', dur: 15.2, delay: -9.4, sec: true, w: 1.4 },
+    { d: 'M-120 220 C 300 320, 720 460, 1580 780', dur: 14.0, delay: -3.2, sec: false, w: 1.7 },
+    { d: 'M-100 80 C 380 220, 820 380, 1560 640', dur: 12.2, delay: -7.5, sec: true, w: 1.5 },
+    { d: 'M80 -80 C 360 260, 640 540, 1340 980', dur: 16.0, delay: -5.0, sec: false, w: 1.4 },
+    { d: 'M340 -80 C 600 220, 860 520, 1540 940', dur: 13.0, delay: -10.8, sec: true, w: 1.5 },
+    { d: 'M-120 510 C 420 470, 880 510, 1580 390', dur: 11.0, delay: -2.4, sec: false, w: 1.6 },
+    { d: 'M-100 920 C 420 790, 920 620, 1560 460', dur: 14.6, delay: -8.1, sec: true, w: 1.4 },
+    { d: 'M180 980 C 520 640, 860 340, 1360 -80', dur: 12.8, delay: -6.7, sec: false, w: 1.7 },
+    { d: 'M540 980 C 820 680, 1060 380, 1520 -60', dur: 15.6, delay: -11.3, sec: true, w: 1.3 }
+  ];
+
+  function buildTvBeamsSvg(primary, secondary, motion, intensity, isLight) {
+    var speed = motion === 'slow' ? 0.55 : motion === 'fast' ? 1.75 : 1.0;
+    var mult = intensity === 'subtle' ? 0.65 : intensity === 'vivid' ? 1.42 : 1.0;
+    var railOp = Math.min(0.24, (isLight ? 0.085 : 0.075) * mult).toFixed(3);
+    var pulseOp = Math.min(0.95, (isLight ? 0.55 : 0.72) * mult).toFixed(3);
+    var haloOp = Math.min(0.45, (isLight ? 0.18 : 0.24) * mult).toFixed(3);
+    var railCol = isLight ? '#0F172A' : '#FFFFFF';
+    var pRgb = hexToRgb(primary);
+    var glowBg = 'radial-gradient(ellipse 68% 48% at 50% 42%,' + rgbAlpha(pRgb, (isLight ? 0.06 : 0.11) * mult) + ' 0%,rgba(0,0,0,0) 72%)';
+    var rails = '';
+    var halos = '';
+    var beams = '';
+    for (var i = 0; i < TV_BEAM_PATHS.length; i++) {
+      var b = TV_BEAM_PATHS[i];
+      var dSec = (b.dur / speed).toFixed(2) + 's';
+      var dlSec = (b.delay / speed).toFixed(2) + 's';
+      var animCss = 'stroke-dasharray:145 855;-webkit-animation-duration:' + dSec + ';animation-duration:' + dSec + ';-webkit-animation-delay:' + dlSec + ';animation-delay:' + dlSec;
+      var col = b.sec ? secondary : primary;
+      var gradUrl = b.sec ? 'url(#tv-beam-gs)' : 'url(#tv-beam-gp)';
+      rails += '<path d="' + b.d + '" stroke="' + railCol + '" stroke-opacity="' + railOp + '" stroke-width="1"></path>';
+      halos += '<path d="' + b.d + '" stroke="' + col + '" stroke-opacity="' + haloOp + '" stroke-width="' + (b.w * 3.2).toFixed(1) + '" stroke-linecap="round" pathLength="1000" class="tv-beam-anim" style="' + animCss + '"></path>';
+      beams += '<path d="' + b.d + '" stroke="' + gradUrl + '" stroke-opacity="' + pulseOp + '" stroke-width="' + b.w + '" stroke-linecap="round" pathLength="1000" class="tv-beam-anim" style="' + animCss + '"></path>';
+    }
+    return '<div class="ambient-gradient" style="background:' + glowBg + '"></div>' +
+      '<svg class="ambient-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">' +
+      '<defs>' +
+      '<linearGradient id="tv-beam-gp" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="' + primary + '" stop-opacity="0.12"></stop><stop offset="50%" stop-color="' + primary + '" stop-opacity="1"></stop><stop offset="100%" stop-color="' + secondary + '" stop-opacity="0.4"></stop></linearGradient>' +
+      '<linearGradient id="tv-beam-gs" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="' + secondary + '" stop-opacity="0.12"></stop><stop offset="50%" stop-color="' + secondary + '" stop-opacity="1"></stop><stop offset="100%" stop-color="' + primary + '" stop-opacity="0.4"></stop></linearGradient>' +
+      '</defs>' + rails + halos + beams + '</svg>';
+  }
+
+  function cancelAmbientLoop() {
+    if (state.ambientRaf && window.cancelAnimationFrame) {
+      window.cancelAnimationFrame(state.ambientRaf);
+    }
+    state.ambientRaf = null;
+    if (state.ambientTimer) {
+      clearTimeout(state.ambientTimer);
+      state.ambientTimer = null;
+    }
+    if (state.ambientResizeFn) {
+      window.removeEventListener('resize', state.ambientResizeFn);
+      state.ambientResizeFn = null;
+    }
+  }
+
+  function startTvCanvasBg(canvas, pattern, primary, secondary, motion, intensity, isLight) {
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var pRgb = hexToRgb(primary);
+    var sRgb = hexToRgb(secondary);
+    var mRgb = mixRgb(pRgb, sRgb, 0.5);
+    var speed = motion === 'slow' ? 0.55 : motion === 'fast' ? 1.75 : 1.0;
+    var mult = intensity === 'subtle' ? 0.65 : intensity === 'vivid' ? 1.42 : 1.0;
+    var isFluid = (pattern === 'silk' || pattern === 'aurora' || pattern === 'mesh-pulse');
+    var width = 640;
+    var height = 360;
+
+    function resizeCanvas() {
+      var vw = window.innerWidth || 1280;
+      var vh = window.innerHeight || 720;
+      if (isFluid) {
+        var sFluid = Math.min(0.55, 960 / vw, 540 / vh);
+        width = Math.max(320, Math.round(vw * sFluid));
+        height = Math.max(180, Math.round(vh * sFluid));
+      } else {
+        var dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+        var sGeo = Math.min(dpr, 1280 / vw, 720 / vh);
+        width = Math.max(360, Math.round(vw * sGeo));
+        height = Math.max(240, Math.round(vh * sGeo));
+      }
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+    }
+
+    resizeCanvas();
+    state.ambientResizeFn = resizeCanvas;
+    window.addEventListener('resize', resizeCanvas);
+
+    // Partículas determinísticas para Rede Logística
+    var nodes = [];
+    if (pattern === 'constellation') {
+      var seed = 1337;
+      for (var ni = 0; ni < 46; ni++) {
+        seed = (seed * 16807) % 2147483647;
+        var r1 = (seed - 1) / 2147483646;
+        seed = (seed * 16807) % 2147483647;
+        var r2 = (seed - 1) / 2147483646;
+        seed = (seed * 16807) % 2147483647;
+        var r3 = (seed - 1) / 2147483646;
+        seed = (seed * 16807) % 2147483647;
+        var r4 = (seed - 1) / 2147483646;
+        var ang = r1 * Math.PI * 2;
+        var spd = 0.00018 + r2 * 0.00028;
+        nodes.push({
+          x: r3,
+          y: r4,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          rad: 1.5 + r1 * 2.1,
+          phase: r2 * Math.PI * 2,
+          sec: (ni % 3 === 1)
+        });
+      }
+    }
+
+    var orbs = [
+      { cx: 0.26, cy: 0.28, rx: 0.2, ry: 0.16, fx: 0.34, fy: 0.27, px: 0.2, py: 1.1, rad: 0.58, col: pRgb, a: 0.34 },
+      { cx: 0.74, cy: 0.72, rx: 0.22, ry: 0.18, fx: 0.29, fy: 0.38, px: 2.3, py: 0.4, rad: 0.62, col: sRgb, a: 0.30 },
+      { cx: 0.78, cy: 0.24, rx: 0.18, ry: 0.17, fx: 0.41, fy: 0.24, px: 4.1, py: 2.2, rad: 0.50, col: mRgb, a: 0.26 },
+      { cx: 0.22, cy: 0.78, rx: 0.17, ry: 0.15, fx: 0.26, fy: 0.33, px: 1.5, py: 3.8, rad: 0.52, col: sRgb, a: 0.22 },
+      { cx: 0.52, cy: 0.46, rx: 0.24, ry: 0.14, fx: 0.21, fy: 0.44, px: 3.1, py: 1.7, rad: 0.54, col: pRgb, a: 0.24 },
+      { cx: 0.48, cy: 0.16, rx: 0.26, ry: 0.12, fx: 0.36, fy: 0.19, px: 5.2, py: 0.9, rad: 0.46, col: mRgb, a: 0.20 }
+    ];
+
+    var lanes = [-5, -2, 0, 2, 5, 8];
+    var t = 12.5;
+    var lastTime = new Date().getTime();
+    var alive = true;
+
+    function drawFrame(time, dt) {
+      var i, j, k;
+      if (pattern === 'silk') {
+        ctx.clearRect(0, 0, width, height);
+        ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
+        var bgG = ctx.createRadialGradient(width * 0.5, height * 0.42, 0, width * 0.5, height * 0.5, Math.max(width, height) * 0.68);
+        bgG.addColorStop(0, rgbAlpha(pRgb, (isLight ? 0.08 : 0.14) * mult));
+        bgG.addColorStop(0.52, rgbAlpha(sRgb, (isLight ? 0.05 : 0.08) * mult));
+        bgG.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = bgG;
+        ctx.fillRect(0, 0, width, height);
+        var layers = 7;
+        var step = Math.max(8, Math.round(width / 76));
+        for (i = 0; i < layers; i++) {
+          var frac = i / (layers - 1);
+          var col = mixRgb(pRgb, sRgb, frac);
+          var baseY = height * (0.24 + frac * 0.58);
+          var amp1 = height * (0.065 + (i % 3) * 0.022);
+          var amp2 = height * (0.032 + ((i + 1) % 2) * 0.018);
+          var freq1 = 0.0026 + i * 0.00045;
+          var freq2 = 0.0052 - i * 0.00035;
+          var ph1 = time * (0.52 + i * 0.08) + i * 1.15;
+          var ph2 = -time * (0.38 + i * 0.06) + i * 2.1;
+          ctx.beginPath();
+          for (var x = -step; x <= width + step; x += step) {
+            var env = 0.55 + 0.45 * Math.sin((x / width) * Math.PI);
+            var y = baseY + (Math.sin(x * freq1 + ph1) * amp1 + Math.cos(x * freq2 + ph2) * amp2) * env;
+            if (x === -step) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.save();
+          ctx.lineTo(width + step, height + 20);
+          ctx.lineTo(-step, height + 20);
+          ctx.closePath();
+          var fg = ctx.createLinearGradient(0, baseY - amp1 * 1.4, 0, baseY + height * 0.36);
+          fg.addColorStop(0, rgbAlpha(col, (isLight ? 0.14 : 0.19) * mult));
+          fg.addColorStop(0.45, rgbAlpha(col, (isLight ? 0.05 : 0.065) * mult));
+          fg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = fg;
+          ctx.fill();
+          ctx.restore();
+          ctx.strokeStyle = rgbAlpha(col, (isLight ? 0.16 : 0.22) * mult);
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+          ctx.strokeStyle = rgbAlpha(col, (isLight ? 0.34 : 0.48) * mult);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+
+      if (pattern === 'aurora') {
+        ctx.clearRect(0, 0, width, height);
+        ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
+        var maxD = Math.max(width, height);
+        var lScale = isLight ? 0.62 : 1.0;
+        for (i = 0; i < orbs.length; i++) {
+          var o = orbs[i];
+          var ox = (o.cx + Math.sin(time * o.fx + o.px) * o.rx) * width;
+          var oy = (o.cy + Math.cos(time * o.fy + o.py) * o.ry) * height;
+          var or = maxD * o.rad;
+          var og = ctx.createRadialGradient(ox, oy, 0, ox, oy, or);
+          og.addColorStop(0, rgbAlpha(o.col, o.a * lScale * mult));
+          og.addColorStop(0.42, rgbAlpha(o.col, o.a * 0.42 * lScale * mult));
+          og.addColorStop(0.75, rgbAlpha(o.col, o.a * 0.1 * lScale * mult));
+          og.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = og;
+          ctx.fillRect(0, 0, width, height);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+
+      if (pattern === 'constellation') {
+        ctx.clearRect(0, 0, width, height);
+        var amb = ctx.createRadialGradient(width * 0.5, height * 0.45, 0, width * 0.5, height * 0.45, Math.max(width, height) * 0.65);
+        amb.addColorStop(0, rgbAlpha(pRgb, (isLight ? 0.06 : 0.095) * mult));
+        amb.addColorStop(0.55, rgbAlpha(sRgb, (isLight ? 0.03 : 0.05) * mult));
+        amb.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = amb;
+        ctx.fillRect(0, 0, width, height);
+
+        var ms = dt * 60 * speed;
+        for (i = 0; i < nodes.length; i++) {
+          var nd = nodes[i];
+          nd.x += nd.vx * ms;
+          nd.y += nd.vy * ms;
+          if (nd.x < -0.04) nd.x = 1.04;
+          if (nd.x > 1.04) nd.x = -0.04;
+          if (nd.y < -0.04) nd.y = 1.04;
+          if (nd.y > 1.04) nd.y = -0.04;
+        }
+        var maxDist = Math.min(width, height) * 0.3;
+        var maxSq = maxDist * maxDist;
+        var pSt = isLight ? pRgb : mixRgb(pRgb, { r: 255, g: 255, b: 255 }, 0.32);
+        var sSt = isLight ? sRgb : mixRgb(sRgb, { r: 255, g: 255, b: 255 }, 0.25);
+        var mSt = mixRgb(pSt, sSt, 0.5);
+        ctx.lineWidth = 1.25;
+        for (i = 0; i < nodes.length; i++) {
+          var na = nodes[i];
+          var ax = na.x * width;
+          var ay = na.y * height;
+          for (j = i + 1; j < nodes.length; j++) {
+            var nb = nodes[j];
+            var dx = ax - nb.x * width;
+            var dy = ay - nb.y * height;
+            var dSq = dx * dx + dy * dy;
+            if (dSq < maxSq) {
+              var rat = 1 - Math.sqrt(dSq) / maxDist;
+              var lCol = (na.sec && nb.sec) ? sSt : (na.sec || nb.sec) ? mSt : pSt;
+              ctx.strokeStyle = rgbAlpha(lCol, Math.pow(rat, 1.5) * (isLight ? 0.36 : 0.52) * mult);
+              ctx.beginPath();
+              ctx.moveTo(ax, ay);
+              ctx.lineTo(nb.x * width, nb.y * height);
+              ctx.stroke();
+            }
+          }
+        }
+        for (i = 0; i < nodes.length; i++) {
+          var nc = nodes[i];
+          var nx = nc.x * width;
+          var ny = nc.y * height;
+          var pls = 0.78 + 0.22 * Math.sin(time * 1.6 + nc.phase);
+          var nCol = nc.sec ? sSt : pSt;
+          var hg = ctx.createRadialGradient(nx, ny, 0, nx, ny, nc.rad * 5.8);
+          hg.addColorStop(0, rgbAlpha(nCol, (isLight ? 0.3 : 0.48) * pls * mult));
+          hg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(nx, ny, nc.rad * 5.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = rgbAlpha(nCol, (isLight ? 0.78 : 0.96) * pls * mult);
+          ctx.beginPath();
+          ctx.arc(nx, ny, nc.rad * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return;
+      }
+
+      if (pattern === 'grid-flow') {
+        ctx.clearRect(0, 0, width, height);
+        var hY = height * 0.36;
+        var vpX = width * 0.5;
+        var fH = height - hY;
+        var pLn = isLight ? pRgb : mixRgb(pRgb, { r: 255, g: 255, b: 255 }, 0.34);
+        var sLn = isLight ? sRgb : mixRgb(sRgb, { r: 255, g: 255, b: 255 }, 0.22);
+        var gg = ctx.createRadialGradient(vpX, hY, 0, vpX, hY, width * 0.65);
+        gg.addColorStop(0, rgbAlpha(pLn, (isLight ? 0.2 : 0.36) * mult));
+        gg.addColorStop(0.38, rgbAlpha(sLn, (isLight ? 0.1 : 0.16) * mult));
+        gg.addColorStop(0.75, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gg;
+        ctx.fillRect(0, 0, width, height);
+
+        var hl = ctx.createLinearGradient(0, hY, width, hY);
+        hl.addColorStop(0, 'rgba(0,0,0,0)');
+        hl.addColorStop(0.22, rgbAlpha(pLn, (isLight ? 0.28 : 0.48) * mult));
+        hl.addColorStop(0.5, rgbAlpha(sLn, (isLight ? 0.4 : 0.68) * mult));
+        hl.addColorStop(0.78, rgbAlpha(pLn, (isLight ? 0.28 : 0.48) * mult));
+        hl.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.strokeStyle = hl;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, hY);
+        ctx.lineTo(width, hY);
+        ctx.stroke();
+
+        var cols = 18;
+        ctx.lineWidth = 1.15;
+        for (i = -cols; i <= cols; i++) {
+          var bx = vpX + i * (width / 11);
+          var dfc = Math.abs(i) / cols;
+          var al = (1 - dfc * 0.52) * (isLight ? 0.28 : 0.44) * mult;
+          var mg = ctx.createLinearGradient(vpX, hY, bx, height);
+          mg.addColorStop(0, rgbAlpha(pLn, al * 0.22));
+          mg.addColorStop(0.35, rgbAlpha(pLn, al * 0.85));
+          mg.addColorStop(1, rgbAlpha(pLn, al));
+          ctx.strokeStyle = mg;
+          ctx.beginPath();
+          ctx.moveTo(vpX + i * (width / 120), hY);
+          ctx.lineTo(bx, height);
+          ctx.stroke();
+        }
+        var rows = 14;
+        var off = (time * 0.22) % 1;
+        for (i = 0; i < rows; i++) {
+          var raw = (i + off) / rows;
+          var dep = Math.pow(raw, 2.35);
+          var ry = hY + dep * fH;
+          ctx.strokeStyle = rgbAlpha(i % 4 === 0 ? sLn : pLn, Math.sin(raw * Math.PI) * (isLight ? 0.34 : 0.5) * mult);
+          ctx.lineWidth = 0.95 + dep * 1.25;
+          ctx.beginPath();
+          ctx.moveTo(0, ry);
+          ctx.lineTo(width, ry);
+          ctx.stroke();
+        }
+        for (k = 0; k < lanes.length; k++) {
+          var ln = lanes[k];
+          var prg = (time * (0.28 + (k % 3) * 0.06) + k * 0.19) % 1;
+          var ldep = Math.pow(prg, 2.35);
+          var lx0 = vpX + ln * (width / 120);
+          var lx1 = vpX + ln * (width / 11);
+          var lpx = lx0 + (lx1 - lx0) * ldep;
+          var lpy = hY + ldep * fH;
+          var lCol2 = k % 2 === 0 ? sLn : pLn;
+          var lpr = 2.4 + ldep * 3.6;
+          var lpg = ctx.createRadialGradient(lpx, lpy, 0, lpx, lpy, lpr * 5);
+          lpg.addColorStop(0, rgbAlpha(lCol2, (isLight ? 0.52 : 0.82) * mult));
+          lpg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = lpg;
+          ctx.beginPath();
+          ctx.arc(lpx, lpy, lpr * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return;
+      }
+
+      if (pattern === 'mesh-pulse') {
+        ctx.clearRect(0, 0, width, height);
+        ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
+        var ls = isLight ? 0.65 : 1.0;
+        var diag = Math.sqrt(width * width + height * height) * 1.25;
+        function cone(cx, cy, ang, spr, len, col, al) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang - spr) * len, cy + Math.sin(ang - spr) * len);
+          ctx.lineTo(cx + Math.cos(ang + spr) * len, cy + Math.sin(ang + spr) * len);
+          ctx.closePath();
+          var cg = ctx.createLinearGradient(cx, cy, cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+          cg.addColorStop(0, rgbAlpha(col, al * ls * mult));
+          cg.addColorStop(0.45, rgbAlpha(col, al * 0.48 * ls * mult));
+          cg.addColorStop(0.85, rgbAlpha(col, al * 0.08 * ls * mult));
+          cg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = cg;
+          ctx.fill();
+          ctx.restore();
+        }
+        var a1 = 0.66 + Math.sin(time * 0.42) * 0.22;
+        var a2 = Math.PI - 0.66 + Math.cos(time * 0.36 + 0.8) * 0.22;
+        var a3 = Math.PI * 0.5 + Math.sin(time * 0.28 + 1.9) * 0.32;
+        cone(width * 0.08, -height * 0.12, a1, 0.34, diag, pRgb, 0.28);
+        cone(width * 0.08, -height * 0.12, a1, 0.14, diag * 0.92, pRgb, 0.22);
+        cone(width * 0.92, -height * 0.12, a2, 0.34, diag, sRgb, 0.26);
+        cone(width * 0.92, -height * 0.12, a2, 0.14, diag * 0.92, sRgb, 0.20);
+        cone(width * 0.5, -height * 0.15, a3, 0.26, diag * 0.85, mRgb, 0.15);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    // Desenha frame inicial imediatamente (0ms)
+    drawFrame(t, 0.016);
+
+    function step() {
+      if (!alive || !canvas.parentNode) return;
+      var now = new Date().getTime();
+      if (!document.hidden) {
+        var dt = Math.min(0.05, Math.max(0.008, (now - lastTime) / 1000));
+        lastTime = now;
+        t += dt * speed;
+        drawFrame(t, dt);
+      } else {
+        lastTime = now;
+      }
+      if (window.requestAnimationFrame) {
+        state.ambientRaf = window.requestAnimationFrame(step);
+      } else {
+        state.ambientTimer = setTimeout(step, 33);
+      }
+    }
+
+    if (window.requestAnimationFrame) {
+      state.ambientRaf = window.requestAnimationFrame(step);
+    } else {
+      state.ambientTimer = setTimeout(step, 33);
+    }
+  }
+
+  function syncAmbientLayer(cfg, theme) {
+    var ambEl = document.getElementById('tv-ambient');
+    if (!ambEl) return;
+    var sig = [
+      cfg.bgPattern,
+      cfg.bgMotion,
+      cfg.bgIntensity,
+      cfg.themePreset,
+      theme.primary,
+      theme.secondary,
+      cfg.ambientIntensity
+    ].join('|');
+    if (state.ambientSig === sig) return;
+    state.ambientSig = sig;
+    cancelAmbientLoop();
+
+    var wmCls = 'ambient-wm ' + cfg.ambientIntensity;
+    var wmHtml = '<img src="/brand/entrego-watermark.png" alt="" class="' + wmCls + '" />';
+    var pat = cfg.bgPattern;
+    var isCanvasPat = (pat === 'silk' || pat === 'aurora' || pat === 'constellation' || pat === 'grid-flow' || pat === 'mesh-pulse');
+
+    if (pat === 'gradient') {
+      ambEl.innerHTML = '<div class="ambient-gradient"></div>' + wmHtml;
+    } else if (pat === 'grid') {
+      ambEl.innerHTML = '<div class="ambient-grid"></div>' + wmHtml;
+    } else if (pat === 'dots') {
+      ambEl.innerHTML = '<div class="ambient-dots"></div>' + wmHtml;
+    } else if (pat === 'beams') {
+      ambEl.innerHTML = buildTvBeamsSvg(theme.primary, theme.secondary, cfg.bgMotion, cfg.bgIntensity, theme.isLight) + wmHtml;
+    } else if (isCanvasPat) {
+      ambEl.innerHTML = '<canvas id="tv-bg-canvas" class="ambient-canvas"></canvas>' + wmHtml;
+      var cvs = document.getElementById('tv-bg-canvas');
+      startTvCanvasBg(cvs, pat, theme.primary, theme.secondary, cfg.bgMotion, cfg.bgIntensity, theme.isLight);
+    } else {
+      ambEl.innerHTML = wmHtml;
+    }
   }
 
   function renderSparkline(values, color) {
@@ -1283,7 +1783,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
             var v = cell.lib;
             var ratio = v / maxV;
             var bg = v <= 0 ? emptyCellBg : ratio < 0.25 ? hexToRgba(theme.secondary, 0.24) : ratio < 0.5 ? hexToRgba(theme.secondary, 0.48) : ratio < 0.78 ? hexToRgba(theme.secondary, 0.72) : theme.secondary;
-            hmHtml += '<div class="mono hm-cell" style="background:' + bg + '">' + (v > 0 ? v : '') + '</div>';
+            var cellTxt = (theme.isLight && ratio < 0.55) ? '#09090B' : 'rgba(255,255,255,0.95)';
+            hmHtml += '<div class="mono hm-cell" style="background:' + bg + ';color:' + cellTxt + '">' + (v > 0 ? v : '') + '</div>';
           }
         }
         hmHtml += '</div></div>';
@@ -1316,8 +1817,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     }
 
     if (!state.data) {
-      root.innerHTML = '<div class="ambient-layer"></div>' +
-        '<div style="position:relative;z-index:10;margin:auto;text-align:center">' +
+      root.innerHTML = '<div style="position:relative;z-index:10;margin:auto;text-align:center">' +
         '<img src="/brand/entrego-dark.png" alt="EntreGO" style="height:44px;width:auto;margin:0 auto 20px;display:block" />' +
         '<div class="mono" style="font-size:13px;letter-spacing:0.14em;text-transform:uppercase;color:#A1A1AA">' +
         (state.error ? 'Reconectando \\u00b7 ' + esc(state.error) : 'Carregando painel...') +
@@ -1328,6 +1828,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     var cfg = getConfig();
     var theme = getThemeMeta(cfg);
     applyRootClasses(cfg);
+    syncAmbientLayer(cfg, theme);
 
     var data = state.data;
     var sync = data.syncState || {};
@@ -1428,19 +1929,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
         '</footer>';
     }
 
-    var wmCls = 'ambient-wm ' + cfg.ambientIntensity;
     var bodyCls = 'tv-body density-' + cfg.density;
-    var patHtml = '';
-    if (cfg.bgPattern === 'gradient') patHtml = '<div class="ambient-gradient"></div>';
-    else if (cfg.bgPattern === 'grid') patHtml = '<div class="ambient-grid"></div>';
-    else if (cfg.bgPattern === 'dots') patHtml = '<div class="ambient-dots"></div>';
-    else if (cfg.bgPattern === 'aurora') patHtml = '<div class="ambient-aurora-a"></div><div class="ambient-aurora-b"></div>';
-    else if (cfg.bgPattern === 'grid-flow') patHtml = '<div class="ambient-grid-flow"></div><div class="ambient-gradient"></div>';
-    else if (cfg.bgPattern === 'mesh-pulse') patHtml = '<div class="ambient-mesh"></div>';
-    else if (cfg.bgPattern === 'beams') patHtml = '<div class="ambient-beams"></div>';
 
     root.innerHTML =
-      '<div class="ambient-layer">' + patHtml + '<img src="/brand/entrego-watermark.png" alt="" class="' + wmCls + '" /></div>' +
       headerHtml +
       '<div class="' + bodyCls + '">' +
       (cfg.kpiPosition === 'top' ? kpiHtml : '') +
@@ -1525,11 +2016,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     }, sec * 1000);
   }
 
-  function applyIncomingConfig(rawCfg) {
+  function applyIncomingConfig(rawCfg, isPriority) {
     if (typeof rawCfg === 'string') {
       try { rawCfg = JSON.parse(rawCfg); } catch (e) { return; }
     }
     if (!rawCfg || typeof rawCfg !== 'object') return;
+    if (isPriority) {
+      state.lastPriorityConfigTs = new Date().getTime();
+    }
     if (!state.data) {
       fetchDashboard();
       return;
@@ -1546,18 +2040,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     restartCarousel();
   }
 
-  function fetchTvConfigApiFallback() {
+  function fetchTvConfigApiFallback(reqStartTs) {
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/tv-config?_t=' + (new Date().getTime()), true);
     xhr.timeout = 8000;
     xhr.onreadystatechange = function() {
       if (xhr.readyState !== 4) return;
+      if (reqStartTs && reqStartTs < state.lastPriorityConfigTs) return;
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           var res = JSON.parse(xhr.responseText);
           if (res && res.updatedAt) state.lastConfigUpdatedAt = res.updatedAt;
           if (res && res.config) {
-            applyIncomingConfig(res.config);
+            applyIncomingConfig(res.config, false);
           }
         } catch (e) {}
       }
@@ -1567,8 +2062,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 
   // Consulta direta ao PostgREST do Supabase (zero consumo Vercel, zero cache CDN, ~600 bytes)
   function fetchTvConfigOnly() {
+    var reqStartTs = new Date().getTime();
     if (!BOOT.supabaseUrl || !BOOT.supabaseAnonKey) {
-      fetchTvConfigApiFallback();
+      fetchTvConfigApiFallback(reqStartTs);
       return;
     }
     try {
@@ -1584,6 +2080,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       xhr.timeout = 7000;
       xhr.onreadystatechange = function() {
         if (xhr.readyState !== 4) return;
+        if (reqStartTs < state.lastPriorityConfigTs) return;
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             var rows = JSON.parse(xhr.responseText);
@@ -1592,18 +2089,18 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
               if (!state.lastConfigUpdatedAt || row.updated_at !== state.lastConfigUpdatedAt) {
                 state.lastConfigUpdatedAt = row.updated_at || null;
               }
-              applyIncomingConfig(row.config);
+              applyIncomingConfig(row.config, false);
             }
           } catch (e) {}
         } else {
-          fetchTvConfigApiFallback();
+          fetchTvConfigApiFallback(reqStartTs);
         }
       };
-      xhr.onerror = function() { fetchTvConfigApiFallback(); };
-      xhr.ontimeout = function() { fetchTvConfigApiFallback(); };
+      xhr.onerror = function() { fetchTvConfigApiFallback(reqStartTs); };
+      xhr.ontimeout = function() { fetchTvConfigApiFallback(reqStartTs); };
       xhr.send();
     } catch (e) {
-      fetchTvConfigApiFallback();
+      fetchTvConfigApiFallback(reqStartTs);
     }
   }
 
@@ -1743,7 +2240,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
             renderApp();
           } else if (msg.event === 'broadcast' && msg.payload && msg.payload.event === 'tv_config') {
             var bcCfg = msg.payload.payload ? (msg.payload.payload.config || msg.payload.payload) : null;
-            if (bcCfg) applyIncomingConfig(bcCfg);
+            if (bcCfg) applyIncomingConfig(bcCfg, true);
             else fetchTvConfigOnly();
           } else if (msg.event === 'postgres_changes' || msg.event === 'UPDATE' || msg.event === 'INSERT') {
             var pgData = (msg.payload && msg.payload.data) ? msg.payload.data : msg.payload;
@@ -1751,7 +2248,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
             var pgRecord = (pgData && pgData.record) ? pgData.record : null;
             if (pgTable === 'tv_layout_config') {
               if (pgRecord && pgRecord.config) {
-                applyIncomingConfig(pgRecord.config);
+                applyIncomingConfig(pgRecord.config, true);
               } else {
                 fetchTvConfigOnly();
               }
@@ -1778,16 +2275,27 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
     }
   }
 
+  function setCursorHiddenClass(hidden) {
+    state.cursorHidden = hidden;
+    var root = document.getElementById('tv-root');
+    if (!root) return;
+    var cur = root.className || '';
+    var hasCls = cur.indexOf('cursor-hidden') >= 0;
+    if (hidden && !hasCls) {
+      root.className = (cur ? cur + ' ' : '') + 'cursor-hidden';
+    } else if (!hidden && hasCls) {
+      root.className = cur.replace('cursor-hidden', '').replace('  ', ' ').trim();
+    }
+  }
+
   function showDockTemporarily() {
     var dock = document.getElementById('tv-dock');
-    state.cursorHidden = false;
-    applyRootClasses(getConfig());
+    setCursorHiddenClass(false);
     if (dock) dock.className = 'visible';
     if (state.dockTimer) clearTimeout(state.dockTimer);
     state.dockTimer = setTimeout(function() {
       if (dock) dock.className = '';
-      state.cursorHidden = true;
-      applyRootClasses(getConfig());
+      setCursorHiddenClass(true);
     }, 4000);
   }
 
@@ -1843,7 +2351,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       var tvChannel = new BroadcastChannel('entrego-tv-config');
       tvChannel.onmessage = function(ev) {
         if (ev && ev.data && ev.data.type === 'tv_config' && ev.data.config) {
-          applyIncomingConfig(ev.data.config);
+          applyIncomingConfig(ev.data.config, true);
         }
       };
     }
@@ -1854,7 +2362,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       if (ev && ev.key === 'entrego_tv_cfg_ping' && ev.newValue) {
         try {
           var ping = JSON.parse(ev.newValue);
-          if (ping && ping.config) applyIncomingConfig(ping.config);
+          if (ping && ping.config) applyIncomingConfig(ping.config, true);
         } catch (err) {}
       }
     });
@@ -1865,6 +2373,27 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
       fetchTvConfigOnly();
     }
   });
+
+  function activeSlideHasPagination() {
+    if (!state.data) return false;
+    var cfg = getConfig();
+    var hasSecond = cfg.mode === 'carousel' && cfg.slide2Slots.length > 0;
+    var slots = (hasSecond && state.slide === 1) ? cfg.slide2Slots : cfg.slide1Slots;
+    for (var i = 0; i < slots.length; i++) {
+      var sl = slots[i];
+      var v = sl.variant || 'default';
+      if (sl.id === 'panel_fila') {
+        var fila = (state.data.daySummary && state.data.daySummary.filaAguardando) ? state.data.daySummary.filaAguardando : [];
+        var perP = v === 'expanded' ? 8 : v === 'compact' ? 4 : 6;
+        if (fila.length > perP) return true;
+      } else if (sl.id === 'panel_sla_radar') {
+        var items = (state.data.slaRadar && state.data.slaRadar.items) ? state.data.slaRadar.items : [];
+        var sp = v === 'expanded' ? 7 : v === 'compact' ? 3 : 5;
+        if (items.length > sp) return true;
+      }
+    }
+    return false;
+  }
 
   // Inicialização imediata com dados pré-carregados pelo servidor (0ms tela branca!)
   renderApp();
@@ -1880,8 +2409,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 
   setInterval(updateClockOnly, 1000);
   setInterval(function() {
-    state.queuePage++;
-    if (state.data) renderApp();
+    if (!document.hidden && activeSlideHasPagination()) {
+      state.queuePage++;
+      renderApp();
+    }
   }, 8000);
 
   // Watcher ultra-rápido direto no Supabase PostgREST (a cada 3.5s, 0 custo Vercel -> garantia absoluta zero F5)
@@ -1916,6 +2447,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#09090B;color:#FAFAF
 <style id="tv-dynamic-theme"></style>
 </head>
 <body>
+<div id="tv-ambient" class="ambient-layer"></div>
 <div id="carousel-bar"><div id="carousel-bar-fill"></div></div>
 <div id="error-bar"></div>
 <div id="celebration"></div>

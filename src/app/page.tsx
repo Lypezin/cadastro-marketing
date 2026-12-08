@@ -764,6 +764,7 @@ export default function DashboardPage() {
         accentColor={data.tvConfig.primaryColor}
         secondaryColor={data.tvConfig.secondaryColor}
         motion={data.tvConfig.bgMotion}
+        bgIntensity={data.tvConfig.bgIntensity}
       />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />
@@ -1022,7 +1023,7 @@ export default function DashboardPage() {
                     onInspectRegion={(name) => openRegionDrilldown(name, activeStart, activeEnd)}
                     onInspectAttendant={(name) => openAttendantDrilldown(name, activeStart, activeEnd)}
                     onInspectStage={(stageName) => openStageDrilldown(stageName)}
-                    onOpenPerformance={() => setTab('performance')}
+                    onOpenPerformance={() => handleSelectTab('performance')}
                   />
                 )}
 
@@ -1254,7 +1255,7 @@ export default function DashboardPage() {
                   onSelectDate={(iso) => {
                     setRangeStart(iso);
                     setRangeEnd(iso);
-                    setTab('geral');
+                    handleSelectTab('geral');
                   }}
                   onInspectMatrixCell={openMatrixCellDrilldown}
                   onInspectSubpraca={openSubpracaDrilldown}

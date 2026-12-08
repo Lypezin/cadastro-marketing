@@ -57,12 +57,15 @@ export type TvBgPattern =
   | 'gradient'
   | 'grid'
   | 'dots'
+  | 'silk'
   | 'aurora'
+  | 'beams'
+  | 'constellation'
   | 'grid-flow'
-  | 'mesh-pulse'
-  | 'beams';
+  | 'mesh-pulse';
 
 export type TvBgMotion = 'slow' | 'normal' | 'fast';
+export type TvBgIntensity = 'subtle' | 'balanced' | 'vivid';
 export type TvCardRadius = 'sharp' | 'rounded' | 'pill';
 export type TvBorderStyle = 'subtle' | 'normal' | 'strong' | 'accent';
 export type TvFontScale = 'normal' | 'large' | 'xlarge';
@@ -77,12 +80,14 @@ export interface TvBgPatternMeta {
 export const TV_BG_PATTERNS: TvBgPatternMeta[] = [
   { id: 'clean', label: 'Liso', animated: false, description: 'Fundo sólido limpo sem distrações' },
   { id: 'gradient', label: 'Degradê', animated: false, description: 'Luz radial suave no topo na cor principal' },
-  { id: 'grid', label: 'Linhas', animated: false, description: 'Grade fina arquitetônica fixa' },
-  { id: 'dots', label: 'Pontos', animated: false, description: 'Matriz sutil de pontos geométricos' },
-  { id: 'aurora', label: 'Aurora Suave', animated: true, description: 'Brilho atmosférico lento combinando as duas cores' },
-  { id: 'grid-flow', label: 'Grade Viva', animated: true, description: 'Grade arquitetônica deslizando em câmera lenta' },
-  { id: 'mesh-pulse', label: 'Ondas de Luz', animated: true, description: 'Ondas diagonais suaves na cor principal e secundária' },
-  { id: 'beams', label: 'Feixes Diagonais', animated: true, description: 'Faixas translúcidas inclinadas cruzando o fundo' },
+  { id: 'grid', label: 'Grade Fina', animated: false, description: 'Malha arquitetônica discreta e estática' },
+  { id: 'dots', label: 'Pontos', animated: false, description: 'Matriz geométrica limpa de pontos' },
+  { id: 'silk', label: 'Ondas de Seda', animated: true, description: 'Faixas senoidais fluidas em camadas luminosas' },
+  { id: 'aurora', label: 'Malha Fluida', animated: true, description: 'Gradiente orgânico multicamadas em movimento contínuo' },
+  { id: 'beams', label: 'Feixes Curvos', animated: true, description: 'Trajetórias vetoriais com pulsos luminosos suaves' },
+  { id: 'constellation', label: 'Rede Logística', animated: true, description: 'Nós conectados dinamicamente por vetores sutis' },
+  { id: 'grid-flow', label: 'Horizonte 3D', animated: true, description: 'Grade em perspectiva avançando com brilho no horizonte' },
+  { id: 'mesh-pulse', label: 'Holofotes', animated: true, description: 'Duplos feixes volumétricos cruzando o plano de fundo' },
 ];
 
 export interface TvThemeMeta {
@@ -250,6 +255,7 @@ export interface TvConfig {
   cardTopAccent: boolean;
   bgPattern: TvBgPattern;
   bgMotion: TvBgMotion;
+  bgIntensity: TvBgIntensity;
   cardRadius: TvCardRadius;
   borderStyle: TvBorderStyle;
   tvTitle: string;
@@ -502,6 +508,7 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   cardTopAccent: true,
   bgPattern: 'clean',
   bgMotion: 'normal',
+  bgIntensity: 'balanced',
   cardRadius: 'rounded',
   borderStyle: 'normal',
   tvTitle: 'Controle de Liberação',
@@ -710,6 +717,7 @@ const VALID_VARIANTS = new Set<string>(['default', 'compact', 'expanded']);
 const VALID_THEMES = new Set<string>(TV_THEME_CATALOG.map((t) => t.id));
 const VALID_PATTERNS = new Set<string>(TV_BG_PATTERNS.map((p) => p.id));
 const VALID_MOTIONS = new Set<string>(['slow', 'normal', 'fast']);
+const VALID_BG_INTENSITIES = new Set<string>(['subtle', 'balanced', 'vivid']);
 const VALID_RADII = new Set<string>(['sharp', 'rounded', 'pill']);
 const VALID_BORDERS = new Set<string>(['subtle', 'normal', 'strong', 'accent']);
 const VALID_FONT_SCALES = new Set<string>(['normal', 'large', 'xlarge']);
@@ -786,6 +794,12 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
     typeof obj.bgMotion === 'string' && VALID_MOTIONS.has(obj.bgMotion) ? obj.bgMotion : 'normal'
   ) as TvBgMotion;
 
+  const bgIntensity = (
+    typeof obj.bgIntensity === 'string' && VALID_BG_INTENSITIES.has(obj.bgIntensity)
+      ? obj.bgIntensity
+      : 'balanced'
+  ) as TvBgIntensity;
+
   const cardRadius = (
     typeof obj.cardRadius === 'string' && VALID_RADII.has(obj.cardRadius) ? obj.cardRadius : 'rounded'
   ) as TvCardRadius;
@@ -857,6 +871,7 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
     cardTopAccent: obj.cardTopAccent !== false,
     bgPattern,
     bgMotion,
+    bgIntensity,
     cardRadius,
     borderStyle,
     tvTitle,

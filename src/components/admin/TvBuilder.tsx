@@ -34,6 +34,7 @@ import {
   TV_SECONDARY_SWATCHES,
   TV_SPAN_OPTIONS,
   TV_THEME_CATALOG,
+  type TvBgIntensity,
   type TvBgMotion,
   type TvBgPattern,
   type TvBorderStyle,
@@ -106,6 +107,16 @@ function broadcastTvConfig(savedCfg: TvConfig) {
   }
 }
 
+function isLightColor(hex: string): boolean {
+  const clean = (hex || '').replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.68;
+}
+
 function buildPatternStyle(
   pattern: TvBgPattern,
   primaryColor: string,
@@ -116,59 +127,231 @@ function buildPatternStyle(
     return {
       backgroundImage: `radial-gradient(ellipse 80% 55% at 50% 0%, ${hexToRgba(
         primaryColor,
-        isLight ? 0.12 : 0.18
+        isLight ? 0.14 : 0.22
       )} 0%, transparent 72%)`,
+    };
+  }
+  if (pattern === 'silk') {
+    return {
+      backgroundImage: `radial-gradient(ellipse 90% 50% at 30% 68%, ${hexToRgba(
+        primaryColor,
+        isLight ? 0.18 : 0.28
+      )} 0%, transparent 62%), radial-gradient(ellipse 85% 48% at 74% 38%, ${hexToRgba(
+        secondaryColor,
+        isLight ? 0.15 : 0.24
+      )} 0%, transparent 60%)`,
     };
   }
   if (pattern === 'aurora') {
     return {
-      backgroundImage: `radial-gradient(circle at 20% 20%, ${hexToRgba(
+      backgroundImage: `radial-gradient(circle at 22% 24%, ${hexToRgba(
         primaryColor,
-        isLight ? 0.16 : 0.24
-      )} 0%, transparent 55%), radial-gradient(circle at 82% 82%, ${hexToRgba(
+        isLight ? 0.18 : 0.3
+      )} 0%, transparent 56%), radial-gradient(circle at 80% 78%, ${hexToRgba(
         secondaryColor,
-        isLight ? 0.14 : 0.22
-      )} 0%, transparent 55%)`,
+        isLight ? 0.16 : 0.26
+      )} 0%, transparent 56%)`,
+    };
+  }
+  if (pattern === 'constellation') {
+    return {
+      backgroundImage: `radial-gradient(${hexToRgba(
+        primaryColor,
+        isLight ? 0.25 : 0.34
+      )} 1.5px, transparent 1.5px), radial-gradient(circle at 50% 45%, ${hexToRgba(
+        secondaryColor,
+        isLight ? 0.08 : 0.14
+      )} 0%, transparent 68%)`,
+      backgroundSize: '26px 26px, 100% 100%',
     };
   }
   if (pattern === 'mesh-pulse') {
     return {
-      backgroundImage: `linear-gradient(125deg, transparent 15%, ${hexToRgba(
+      backgroundImage: `linear-gradient(128deg, ${hexToRgba(
         primaryColor,
-        isLight ? 0.16 : 0.22
-      )} 42%, ${hexToRgba(secondaryColor, isLight ? 0.14 : 0.2)} 64%, transparent 88%)`,
+        isLight ? 0.16 : 0.26
+      )} 0%, transparent 45%, ${hexToRgba(
+        secondaryColor,
+        isLight ? 0.14 : 0.24
+      )} 100%)`,
     };
   }
   if (pattern === 'beams') {
     return {
-      backgroundImage: `linear-gradient(110deg, transparent 10%, ${hexToRgba(
+      backgroundImage: `linear-gradient(112deg, transparent 12%, ${hexToRgba(
         primaryColor,
-        isLight ? 0.14 : 0.18
-      )} 24%, transparent 38%, ${hexToRgba(
+        isLight ? 0.15 : 0.22
+      )} 28%, transparent 42%, ${hexToRgba(
         secondaryColor,
-        isLight ? 0.12 : 0.16
-      )} 56%, transparent 70%, ${hexToRgba(primaryColor, isLight ? 0.12 : 0.16)} 84%, transparent 96%)`,
+        isLight ? 0.14 : 0.2
+      )} 60%, transparent 76%)`,
     };
   }
-  const stroke =
-    pattern === 'grid-flow'
-      ? hexToRgba(primaryColor, isLight ? 0.16 : 0.22)
-      : isLight
-        ? 'rgba(9,9,11,0.09)'
-        : 'rgba(255,255,255,0.07)';
-  if (pattern === 'grid' || pattern === 'grid-flow') {
+  if (pattern === 'grid-flow') {
+    const stroke = hexToRgba(primaryColor, isLight ? 0.2 : 0.28);
+    return {
+      backgroundImage: `radial-gradient(ellipse 80% 40% at 50% 35%, ${hexToRgba(
+        primaryColor,
+        isLight ? 0.18 : 0.28
+      )} 0%, transparent 65%), linear-gradient(${stroke} 1px, transparent 1px), linear-gradient(90deg, ${stroke} 1px, transparent 1px)`,
+      backgroundSize: '100% 100%, 22px 22px, 22px 22px',
+    };
+  }
+  const stroke = isLight ? 'rgba(9,9,11,0.1)' : 'rgba(255,255,255,0.08)';
+  if (pattern === 'grid') {
     return {
       backgroundImage: `linear-gradient(${stroke} 1px, transparent 1px), linear-gradient(90deg, ${stroke} 1px, transparent 1px)`,
-      backgroundSize: '22px 22px',
+      backgroundSize: '20px 20px',
     };
   }
   if (pattern === 'dots') {
     return {
-      backgroundImage: `radial-gradient(${stroke} 1px, transparent 1px)`,
-      backgroundSize: '18px 18px',
+      backgroundImage: `radial-gradient(${stroke} 1.2px, transparent 1.2px)`,
+      backgroundSize: '14px 14px',
     };
   }
   return {};
+}
+
+function BgThumbnail({
+  pattern,
+  primaryColor,
+  secondaryColor,
+  theme,
+  animated,
+}: {
+  pattern: TvBgPattern;
+  primaryColor: string;
+  secondaryColor: string;
+  theme: TvThemeMeta;
+  animated: boolean;
+}) {
+  return (
+    <div
+      className="relative h-12 w-full overflow-hidden rounded-lg border"
+      style={{
+        backgroundColor: theme.bg,
+        borderColor: theme.border,
+        ...(animated ? {} : buildPatternStyle(pattern, primaryColor, secondaryColor, theme.isLight)),
+      }}
+    >
+      {pattern === 'silk' && (
+        <svg viewBox="0 0 160 56" preserveAspectRatio="none" className="h-full w-full">
+          <defs>
+            <linearGradient id="th-silk-1" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={primaryColor} stopOpacity="0.85" />
+              <stop offset="100%" stopColor={secondaryColor} stopOpacity="0.85" />
+            </linearGradient>
+            <linearGradient id="th-silk-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={primaryColor} stopOpacity="0.34" />
+              <stop offset="100%" stopColor={primaryColor} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 32 C 38 14, 72 44, 114 22 C 134 12, 148 22, 160 18 L 160 56 L 0 56 Z" fill="url(#th-silk-fill)" />
+          <path d="M0 32 C 38 14, 72 44, 114 22 C 134 12, 148 22, 160 18" fill="none" stroke="url(#th-silk-1)" strokeWidth="1.6" />
+          <path d="M0 40 C 44 26, 84 48, 126 30 C 142 23, 152 30, 160 28" fill="none" stroke={secondaryColor} strokeOpacity="0.72" strokeWidth="1.2" />
+          <path d="M0 24 C 34 36, 78 14, 120 34 C 138 42, 150 34, 160 36" fill="none" stroke={primaryColor} strokeOpacity="0.65" strokeWidth="1.2" />
+        </svg>
+      )}
+
+      {pattern === 'aurora' && (
+        <div
+          className="h-full w-full"
+          style={{
+            backgroundImage: `radial-gradient(circle at 26% 30%, ${hexToRgba(
+              primaryColor,
+              theme.isLight ? 0.34 : 0.56
+            )} 0%, transparent 56%), radial-gradient(circle at 76% 74%, ${hexToRgba(
+              secondaryColor,
+              theme.isLight ? 0.3 : 0.5
+            )} 0%, transparent 58%), radial-gradient(circle at 68% 24%, ${hexToRgba(
+              primaryColor,
+              theme.isLight ? 0.2 : 0.32
+            )} 0%, transparent 50%)`,
+          }}
+        />
+      )}
+
+      {pattern === 'beams' && (
+        <svg viewBox="0 0 160 56" preserveAspectRatio="none" className="h-full w-full">
+          <path d="M-10 48 C 40 42, 76 18, 170 4" fill="none" stroke={theme.isLight ? '#0F172A' : '#FFFFFF'} strokeOpacity="0.14" strokeWidth="1" />
+          <path d="M-10 14 C 48 22, 92 34, 170 52" fill="none" stroke={theme.isLight ? '#0F172A' : '#FFFFFF'} strokeOpacity="0.14" strokeWidth="1" />
+          <path d="M18 62 C 58 34, 96 14, 148 -6" fill="none" stroke={theme.isLight ? '#0F172A' : '#FFFFFF'} strokeOpacity="0.12" strokeWidth="1" />
+          <path d="M26 39 C 56 31, 82 18, 118 11" fill="none" stroke={primaryColor} strokeWidth="2.1" strokeLinecap="round" />
+          <path d="M44 22 C 74 28, 102 36, 134 44" fill="none" stroke={secondaryColor} strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M54 38 C 76 24, 96 14, 122 4" fill="none" stroke={primaryColor} strokeOpacity="0.7" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      )}
+
+      {pattern === 'constellation' && (
+        <svg viewBox="0 0 160 56" preserveAspectRatio="none" className="h-full w-full">
+          <g stroke={primaryColor} strokeOpacity="0.42" strokeWidth="0.9">
+            <line x1="22" y1="36" x2="56" y2="16" />
+            <line x1="56" y1="16" x2="94" y2="30" />
+            <line x1="22" y1="36" x2="66" y2="44" />
+            <line x1="66" y1="44" x2="94" y2="30" />
+            <line x1="94" y1="30" x2="132" y2="14" />
+            <line x1="94" y1="30" x2="138" y2="42" />
+            <line x1="132" y1="14" x2="138" y2="42" />
+          </g>
+          <circle cx="22" cy="36" r="2.6" fill={primaryColor} />
+          <circle cx="56" cy="16" r="2.8" fill={secondaryColor} />
+          <circle cx="66" cy="44" r="2.2" fill={primaryColor} />
+          <circle cx="94" cy="30" r="3" fill={primaryColor} />
+          <circle cx="132" cy="14" r="2.4" fill={secondaryColor} />
+          <circle cx="138" cy="42" r="2.2" fill={primaryColor} />
+        </svg>
+      )}
+
+      {pattern === 'grid-flow' && (
+        <svg viewBox="0 0 160 56" preserveAspectRatio="none" className="h-full w-full">
+          <defs>
+            <radialGradient id="th-hor-g" cx="50%" cy="36%" r="55%">
+              <stop offset="0%" stopColor={primaryColor} stopOpacity="0.52" />
+              <stop offset="100%" stopColor={primaryColor} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="160" height="56" fill="url(#th-hor-g)" />
+          <line x1="0" y1="22" x2="160" y2="22" stroke={secondaryColor} strokeOpacity="0.65" strokeWidth="1" />
+          <g stroke={primaryColor} strokeOpacity="0.5" strokeWidth="0.9">
+            <line x1="80" y1="22" x2="4" y2="56" />
+            <line x1="80" y1="22" x2="36" y2="56" />
+            <line x1="80" y1="22" x2="64" y2="56" />
+            <line x1="80" y1="22" x2="96" y2="56" />
+            <line x1="80" y1="22" x2="124" y2="56" />
+            <line x1="80" y1="22" x2="156" y2="56" />
+            <line x1="0" y1="29" x2="160" y2="29" strokeOpacity="0.35" />
+            <line x1="0" y1="38" x2="160" y2="38" strokeOpacity="0.48" />
+            <line x1="0" y1="49" x2="160" y2="49" strokeOpacity="0.62" />
+          </g>
+        </svg>
+      )}
+
+      {pattern === 'mesh-pulse' && (
+        <svg viewBox="0 0 160 56" preserveAspectRatio="none" className="h-full w-full">
+          <defs>
+            <linearGradient id="th-sp-1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={primaryColor} stopOpacity="0.6" />
+              <stop offset="100%" stopColor={primaryColor} stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="th-sp-2" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={secondaryColor} stopOpacity="0.55" />
+              <stop offset="100%" stopColor={secondaryColor} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon points="10,-4 96,56 32,56" fill="url(#th-sp-1)" />
+          <polygon points="150,-4 128,56 64,56" fill="url(#th-sp-2)" />
+        </svg>
+      )}
+
+      {animated && (
+        <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[8.5px] font-medium text-white">
+          <Play className="h-2 w-2 fill-current" />
+          ANIMADO
+        </span>
+      )}
+    </div>
+  );
 }
 
 function previewBorderColor(
@@ -296,6 +479,7 @@ export function TvBuilder({
   const lastServerJsonRef = useRef<string>(JSON.stringify(initialConfig));
   const cfgRef = useRef<TvConfig>(cfg);
   const saveSeqRef = useRef<number>(0);
+  const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     cfgRef.current = cfg;
@@ -350,6 +534,10 @@ export function TvBuilder({
 
   const handleSave = useCallback(
     async (configToSave?: TvConfig, opts?: { silent?: boolean }) => {
+      if (autoTimerRef.current) {
+        clearTimeout(autoTimerRef.current);
+        autoTimerRef.current = null;
+      }
       const seq = ++saveSeqRef.current;
       const targetCfg = configToSave ?? cfgRef.current;
       setSaving(true);
@@ -368,8 +556,11 @@ export function TvBuilder({
           const savedCfg = json.config as TvConfig;
           const savedJson = JSON.stringify(savedCfg);
           lastServerJsonRef.current = savedJson;
-          // Só sincroniza o state local se o usuário não fez uma edição ainda mais recente
-          if (JSON.stringify(syncMirrorPanels(cfgRef.current)) === JSON.stringify(clean)) {
+          const activeEl =
+            typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+          const editingText = activeEl?.dataset?.tvTextInput === 'true';
+          // Só sincroniza o state local se o usuário não fez edição mais recente e não está digitando título/subtítulo
+          if (!editingText && JSON.stringify(syncMirrorPanels(cfgRef.current)) === JSON.stringify(clean)) {
             setCfg(savedCfg);
           }
           broadcastTvConfig(savedCfg);
@@ -397,10 +588,17 @@ export function TvBuilder({
   // Envio automático com debounce de 450ms (cores, fundo e layout vão na hora para a TV sem F5!)
   useEffect(() => {
     if (!autoApply || !isDirty) return;
-    const timer = setTimeout(() => {
+    if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
+    autoTimerRef.current = setTimeout(() => {
+      autoTimerRef.current = null;
       handleSave(cfgRef.current, { silent: true });
     }, 450);
-    return () => clearTimeout(timer);
+    return () => {
+      if (autoTimerRef.current) {
+        clearTimeout(autoTimerRef.current);
+        autoTimerRef.current = null;
+      }
+    };
   }, [autoApply, currentCfgJson, handleSave, isDirty]);
 
   const updateSlideSlots = (slide: 1 | 2, updater: (prev: TvPanelSlot[]) => TvPanelSlot[]) => {
@@ -536,13 +734,18 @@ export function TvBuilder({
     setSaveError(null);
     setCfg((prev) => {
       const nextPrimary =
-        theme.isLight && prev.primaryColor.toUpperCase() === '#FAFAFA'
+        theme.isLight && isLightColor(prev.primaryColor)
           ? theme.defaultPrimary
           : prev.primaryColor;
+      const nextSecondary =
+        theme.isLight && isLightColor(prev.secondaryColor)
+          ? theme.defaultSecondary
+          : prev.secondaryColor;
       return {
         ...prev,
         themePreset: theme.id,
         primaryColor: nextPrimary,
+        secondaryColor: nextSecondary,
       };
     });
   };
@@ -832,7 +1035,7 @@ export function TvBuilder({
                         <Check
                           className={cn(
                             'h-3.5 w-3.5',
-                            sw.hex === '#FAFAFA' ? 'text-black' : 'text-white'
+                            isLightColor(sw.hex) ? 'text-black' : 'text-white'
                           )}
                         />
                       )}
@@ -885,7 +1088,7 @@ export function TvBuilder({
                         <Check
                           className={cn(
                             'h-3.5 w-3.5',
-                            sw.hex === '#D4D4D8' ? 'text-black' : 'text-white'
+                            isLightColor(sw.hex) ? 'text-black' : 'text-white'
                           )}
                         />
                       )}
@@ -901,15 +1104,15 @@ export function TvBuilder({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-                  3. Fundo da Tela (4 Estáticos + 4 Animados — TV e Painel Admin)
+                  3. Fundo da Tela (4 Estáticos + 6 Animados Premium — TV e Painel Admin)
                 </div>
                 <p className="mt-0.5 text-[11px] text-zinc-500">
-                  Fundos animados suaves com aceleração GPU (compatíveis até com Smart TVs antigas e sem granulado).
+                  Componentes animados em Canvas 2D e SVG vetorial contínuo — sem reinício a cada atualização e compatíveis com Smart TVs.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
               {TV_BG_PATTERNS.map((bg) => {
                 const active = cfg.bgPattern === bg.id;
                 return (
@@ -925,26 +1128,13 @@ export function TvBuilder({
                         : 'border-white/[0.08] bg-[#0D0D11] hover:border-white/[0.18]'
                     )}
                   >
-                    <div
-                      className="relative h-10 w-full overflow-hidden rounded-lg border"
-                      style={{
-                        backgroundColor: activeTheme.bg,
-                        borderColor: activeTheme.border,
-                        ...buildPatternStyle(
-                          bg.id,
-                          cfg.primaryColor,
-                          cfg.secondaryColor,
-                          activeTheme.isLight
-                        ),
-                      }}
-                    >
-                      {bg.animated && (
-                        <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-black/65 px-1.5 py-0.5 font-mono text-[9px] font-medium text-white">
-                          <Play className="h-2 w-2 fill-current" />
-                          ANIMADO
-                        </span>
-                      )}
-                    </div>
+                    <BgThumbnail
+                      pattern={bg.id}
+                      primaryColor={cfg.primaryColor}
+                      secondaryColor={cfg.secondaryColor}
+                      theme={activeTheme}
+                      animated={bg.animated}
+                    />
                     <div className="min-w-0">
                       <div className="truncate text-xs font-semibold text-white">{bg.label}</div>
                       <div className="truncate text-[10px] text-zinc-500">{bg.description}</div>
@@ -954,10 +1144,26 @@ export function TvBuilder({
               })}
             </div>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
               <div className="min-w-0 space-y-2">
                 <div className="text-xs font-medium text-zinc-300">
-                  Velocidade da Animação do Fundo
+                  Intensidade do Fundo
+                </div>
+                <SegmentedControl
+                  layoutId="tv-bg-intensity"
+                  value={cfg.bgIntensity}
+                  onChange={(bgIntensity: TvBgIntensity) => setCfg((p) => ({ ...p, bgIntensity }))}
+                  options={[
+                    { value: 'subtle', label: 'Discreto' },
+                    { value: 'balanced', label: 'Equilibrado' },
+                    { value: 'vivid', label: 'Marcante' },
+                  ]}
+                />
+              </div>
+
+              <div className="min-w-0 space-y-2">
+                <div className="text-xs font-medium text-zinc-300">
+                  Velocidade da Animação
                 </div>
                 <SegmentedControl
                   layoutId="tv-bg-motion"
@@ -973,7 +1179,7 @@ export function TvBuilder({
 
               <div className="min-w-0 space-y-2">
                 <div className="text-xs font-medium text-zinc-300">
-                  Logo EntreGO no Fundo (Centralizado)
+                  Logo EntreGO no Fundo
                 </div>
                 <SegmentedControl
                   layoutId="tv-ambient"
@@ -1120,8 +1326,45 @@ export function TvBuilder({
                       if (mode === 'single') {
                         setCfg((p) => ({ ...p, mode: 'single' }));
                       } else {
-                        setCfg((p) => ({ ...p, mode: 'carousel' }));
-                        if (cfg.slide2Slots.length === 0) setActiveSlide(2);
+                        setCfg((p) => {
+                          if (p.slide2Slots.length > 0) {
+                            return syncMirrorPanels({ ...p, mode: 'carousel' });
+                          }
+                          const used = new Set(p.slide1Slots.map((s) => s.id));
+                          const preferred: TvPanelSlot[] = [];
+                          const defaults: TvPanelSlot[] = [
+                            { id: 'panel_evolucao_7d', colSpan: 8, rowSpan: 1, variant: 'default', accent: 'brand' },
+                            { id: 'panel_leadtime', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' },
+                          ];
+                          for (const d of defaults) {
+                            if (!used.has(d.id)) preferred.push(d);
+                          }
+                          if (preferred.length < 2) {
+                            for (const m of TV_PANEL_CATALOG) {
+                              if (!used.has(m.id) && !preferred.some((s) => s.id === m.id)) {
+                                preferred.push({
+                                  id: m.id,
+                                  colSpan: preferred.length === 0 ? 6 : 6,
+                                  rowSpan: 1,
+                                  variant: 'default',
+                                  accent: 'brand',
+                                });
+                              }
+                              if (preferred.length >= 2) break;
+                            }
+                          }
+                          if (preferred.length === 2 && preferred[0].colSpan + preferred[1].colSpan !== 12) {
+                            preferred[0].colSpan = 6;
+                            preferred[1].colSpan = 6;
+                          }
+                          const nextSlide2 = preferred.length > 0 ? preferred : defaults;
+                          return syncMirrorPanels({
+                            ...p,
+                            mode: 'carousel',
+                            slide2Slots: nextSlide2,
+                          });
+                        });
+                        setActiveSlide(2);
                       }
                     }}
                     options={[
@@ -1157,6 +1400,7 @@ export function TvBuilder({
                 <span className="text-xs text-zinc-400">Título exibido no topo da TV</span>
                 <input
                   type="text"
+                  data-tv-text-input="true"
                   maxLength={48}
                   value={cfg.tvTitle}
                   onChange={(e) => setCfg((p) => ({ ...p, tvTitle: e.target.value }))}
@@ -1168,6 +1412,7 @@ export function TvBuilder({
                 <span className="text-xs text-zinc-400">Subtítulo / Unidade</span>
                 <input
                   type="text"
+                  data-tv-text-input="true"
                   maxLength={64}
                   value={cfg.tvSubtitle}
                   onChange={(e) => setCfg((p) => ({ ...p, tvSubtitle: e.target.value }))}
@@ -1525,16 +1770,30 @@ export function TvBuilder({
             {cfg.kpiPosition === 'bottom' && cfg.kpis.length > 0 && (
               <div
                 className="mt-3 grid gap-1.5"
-                style={{ gridTemplateColumns: `repeat(${cfg.kpis.length}, minmax(0, 1fr))` }}
+                style={{
+                  gridTemplateColumns:
+                    cfg.kpiLayout === 'hero-first' && cfg.kpis.length >= 2
+                      ? `1.55fr repeat(${cfg.kpis.length - 1}, 1fr)`
+                      : `repeat(${cfg.kpis.length}, minmax(0, 1fr))`,
+                }}
               >
-                {cfg.kpis.map((k) => (
+                {cfg.kpis.map((k, idx) => (
                   <div
                     key={k}
-                    className="truncate border px-2 py-1.5 text-center font-mono text-[10px]"
+                    className={cn(
+                      'truncate border px-2 text-center font-mono text-[10px]',
+                      cfg.kpiLayout === 'strip' ? 'py-1.5' : 'py-2.5'
+                    )}
                     style={{
                       borderRadius: `${Math.max(4, canvasRadius - 2)}px`,
-                      backgroundColor: activeTheme.surface,
-                      borderColor: canvasBorder,
+                      backgroundColor:
+                        idx === 0 && cfg.kpiLayout === 'hero-first'
+                          ? hexToRgba(cfg.primaryColor, 0.16)
+                          : activeTheme.surface,
+                      borderColor:
+                        idx === 0 && cfg.kpiLayout === 'hero-first'
+                          ? cfg.primaryColor
+                          : canvasBorder,
                       color: activeTheme.text,
                     }}
                   >
@@ -1670,8 +1929,11 @@ export function TvBuilder({
               </div>
 
               <div className="min-w-0 space-y-1.5">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Linha Superior no Card
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  <span>Linha Superior no Card</span>
+                  {!cfg.cardTopAccent && (
+                    <span className="normal-case text-amber-400">Desativada globalmente</span>
+                  )}
                 </div>
                 <SegmentedControl
                   layoutId="slot-accent"

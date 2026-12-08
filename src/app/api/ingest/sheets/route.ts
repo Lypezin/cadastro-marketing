@@ -24,16 +24,24 @@ export async function GET() {
       sb.from('sync_state').select('*').eq('id', 'main').maybeSingle(),
     ]);
 
-    return NextResponse.json({
-      mapping: mappingRes.data as SheetMapping | null,
-      logs: logsRes.data || [],
-      webhookEvents: webhooksRes.data || [],
-      syncState: syncRes.data || null,
-      secrets: {
-        datacrazyWebhookSecret: process.env.DATACRAZY_WEBHOOK_SECRET || '',
-        sheetsIngestSecret: process.env.SHEETS_INGEST_SECRET || '',
+    return NextResponse.json(
+      {
+        mapping: mappingRes.data as SheetMapping | null,
+        logs: logsRes.data || [],
+        webhookEvents: webhooksRes.data || [],
+        syncState: syncRes.data || null,
+        secrets: {
+          datacrazyWebhookSecret: process.env.DATACRAZY_WEBHOOK_SECRET || '',
+          sheetsIngestSecret: process.env.SHEETS_INGEST_SECRET || '',
+        },
       },
-    });
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          Pragma: 'no-cache',
+        },
+      }
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 500 });

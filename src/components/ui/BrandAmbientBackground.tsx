@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import type { TvBgMotion, TvBgPattern } from '@/lib/tv-config';
+import { PremiumAnimatedBg } from '@/components/ui/PremiumAnimatedBg';
+import type { TvBgIntensity, TvBgMotion, TvBgPattern } from '@/lib/tv-config';
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
@@ -15,10 +16,19 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-const MOTION_DURATION: Record<TvBgMotion, string> = {
-  slow: '34s',
-  normal: '22s',
-  fast: '13s',
+const ANIMATED_PATTERNS = new Set<TvBgPattern>([
+  'silk',
+  'aurora',
+  'beams',
+  'constellation',
+  'grid-flow',
+  'mesh-pulse',
+]);
+
+const STATIC_INTENSITY: Record<TvBgIntensity, number> = {
+  subtle: 0.7,
+  balanced: 1.0,
+  vivid: 1.38,
 };
 
 export function BrandAmbientBackground({
@@ -28,6 +38,7 @@ export function BrandAmbientBackground({
   accentColor = '#0A66FF',
   secondaryColor = '#10B981',
   motion = 'normal',
+  bgIntensity = 'balanced',
   hasSidebar,
 }: {
   variant?: 'tv' | 'admin';
@@ -36,21 +47,18 @@ export function BrandAmbientBackground({
   accentColor?: string;
   secondaryColor?: string;
   motion?: TvBgMotion;
+  bgIntensity?: TvBgIntensity;
   hasSidebar?: boolean;
 }) {
   const isTv = variant === 'tv';
   const mode = intensity ?? (isTv ? 'highlight' : 'subtle');
   const offsetSidebar = hasSidebar ?? variant === 'admin';
-  const duration = MOTION_DURATION[motion] || '22s';
-
-  const motionStyle = {
-    '--bg-motion-duration': duration,
-  } as React.CSSProperties;
+  const isAnimated = ANIMATED_PATTERNS.has(pattern);
+  const staticScale = STATIC_INTENSITY[bgIntensity] || 1.0;
 
   return (
     <div
       aria-hidden="true"
-      style={motionStyle}
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     >
       {/* Fundos estáticos opcionais */}
@@ -58,9 +66,9 @@ export function BrandAmbientBackground({
         <div
           className="absolute inset-0"
           style={{
-            background: `radial-gradient(ellipse 75% 48% at 50% 0%, ${hexToRgba(
+            background: `radial-gradient(ellipse 78% 52% at 50% 0%, ${hexToRgba(
               accentColor,
-              0.12
+              Math.min(0.28, 0.14 * staticScale)
             )} 0%, transparent 72%)`,
           }}
         />
@@ -74,7 +82,7 @@ export function BrandAmbientBackground({
               'radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%)',
             WebkitMaskImage:
               'radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%)',
-            opacity: 0.45,
+            opacity: Math.min(0.85, 0.48 * staticScale),
           }}
         />
       )}
@@ -87,83 +95,20 @@ export function BrandAmbientBackground({
               'radial-gradient(ellipse 78% 68% at 50% 45%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%)',
             WebkitMaskImage:
               'radial-gradient(ellipse 78% 68% at 50% 45%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%)',
-            opacity: 0.35,
+            opacity: Math.min(0.8, 0.38 * staticScale),
           }}
         />
       )}
 
-      {/* Fundos animados GPU-suaves */}
-      {pattern === 'aurora' && (
-        <>
-          <div
-            className="animate-bg-aurora-a absolute -top-[18%] -left-[10%] h-[78vh] w-[72vw]"
-            style={{
-              background: `radial-gradient(circle at center, ${hexToRgba(
-                accentColor,
-                0.15
-              )} 0%, ${hexToRgba(accentColor, 0.05)} 38%, transparent 70%)`,
-            }}
-          />
-          <div
-            className="animate-bg-aurora-b absolute -right-[10%] -bottom-[18%] h-[74vh] w-[68vw]"
-            style={{
-              background: `radial-gradient(circle at center, ${hexToRgba(
-                secondaryColor,
-                0.13
-              )} 0%, ${hexToRgba(secondaryColor, 0.04)} 38%, transparent 70%)`,
-            }}
-          />
-        </>
-      )}
-
-      {pattern === 'grid-flow' && (
-        <>
-          <div
-            className="line-grid animate-bg-grid-flow absolute inset-0"
-            style={{
-              maskImage:
-                'radial-gradient(ellipse 84% 76% at 50% 45%, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0) 100%)',
-              WebkitMaskImage:
-                'radial-gradient(ellipse 84% 76% at 50% 45%, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0) 100%)',
-              opacity: 0.55,
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background: `radial-gradient(ellipse 70% 42% at 50% 0%, ${hexToRgba(
-                accentColor,
-                0.1
-              )} 0%, transparent 70%)`,
-            }}
-          />
-        </>
-      )}
-
-      {pattern === 'mesh-pulse' && (
-        <div
-          className="animate-bg-mesh absolute -inset-[18%]"
-          style={{
-            background: `linear-gradient(125deg, transparent 15%, ${hexToRgba(
-              accentColor,
-              0.12
-            )} 38%, ${hexToRgba(secondaryColor, 0.1)} 58%, transparent 82%)`,
-          }}
-        />
-      )}
-
-      {pattern === 'beams' && (
-        <div
-          className="animate-bg-beams absolute -inset-y-[10%] -inset-x-[25%]"
-          style={{
-            background: `linear-gradient(90deg, transparent 0%, ${hexToRgba(
-              accentColor,
-              0.085
-            )} 16%, transparent 32%, ${hexToRgba(
-              secondaryColor,
-              0.07
-            )} 52%, transparent 68%, ${hexToRgba(accentColor, 0.08)} 84%, transparent 100%)`,
-          }}
+      {/* Fundos animados premium (Canvas 2D GPU-suave + SVG vetorial) */}
+      {isAnimated && (
+        <PremiumAnimatedBg
+          pattern={pattern}
+          primaryColor={accentColor}
+          secondaryColor={secondaryColor}
+          motion={motion}
+          bgIntensity={bgIntensity}
+          isLight={false}
         />
       )}
 

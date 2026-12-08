@@ -41,8 +41,8 @@ export async function buildDashboardPayload(
   const [leads, syncRes, costsRes, periodCostsRes, stagesRes, tvCfgRes] = await Promise.all([
     fetchAllPipelineLeadsFromDB(),
     sb.from('sync_state').select('*').eq('id', 'main').maybeSingle(),
-    sb.from('daily_costs').select('ref_date, custo'),
-    sb.from('period_costs').select('period_key, custo'),
+    mode === 'tv' ? Promise.resolve({ data: [] }) : sb.from('daily_costs').select('ref_date, custo'),
+    mode === 'tv' ? Promise.resolve({ data: [] }) : sb.from('period_costs').select('period_key, custo'),
     sb.from('pipeline_stages').select('*').order('stage_index', { ascending: true }),
     sb.from('tv_layout_config').select('config').eq('id', 'default').maybeSingle(),
   ]);

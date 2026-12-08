@@ -19,7 +19,10 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json(payload, {
-      headers: { 'Cache-Control': 'no-store' },
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        Pragma: 'no-cache',
+      },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

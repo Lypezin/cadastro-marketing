@@ -20,7 +20,12 @@ import { CommandPalette, type CommandItem } from '@/components/ui/CommandPalette
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { SyncTelemetryControl } from '@/components/ui/SyncTelemetryControl';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
-import { sanitizeTvConfig, type TvBgMotion, type TvBgPattern } from '@/lib/tv-config';
+import {
+  sanitizeTvConfig,
+  type TvBgIntensity,
+  type TvBgMotion,
+  type TvBgPattern,
+} from '@/lib/tv-config';
 import type { SheetIngestLog, SheetMapping, SyncState, WebhookEventLog } from '@/lib/types';
 
 interface IntegrationsPayload {
@@ -71,6 +76,7 @@ export default function IntegracoesPage() {
   const [bgAccent, setBgAccent] = useState<string>('#0A66FF');
   const [bgSecondary, setBgSecondary] = useState<string>('#10B981');
   const [bgMotion, setBgMotion] = useState<TvBgMotion>('normal');
+  const [bgStrength, setBgStrength] = useState<TvBgIntensity>('balanced');
 
   const [pipelineId, setPipelineId] = useState('7fee98d6-7ee1-4bf3-a974-9ba9c73a661f');
   const [stageId, setStageId] = useState('');
@@ -118,23 +124,26 @@ export default function IntegracoesPage() {
     }
   }, []);
 
+  const applyBgFromConfig = useCallback((rawCfg: unknown) => {
+    const cfg = sanitizeTvConfig(rawCfg);
+    setBgPattern(cfg.bgPattern);
+    setBgIntensity(cfg.ambientIntensity);
+    setBgAccent(cfg.primaryColor);
+    setBgSecondary(cfg.secondaryColor);
+    setBgMotion(cfg.bgMotion);
+    setBgStrength(cfg.bgIntensity);
+  }, []);
+
   useEffect(() => {
     if (typeof window !== 'undefined') setOrigin(window.location.origin);
     loadAll();
     fetch('/api/tv-config', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (j?.config) {
-          const cfg = sanitizeTvConfig(j.config);
-          setBgPattern(cfg.bgPattern);
-          setBgIntensity(cfg.ambientIntensity);
-          setBgAccent(cfg.primaryColor);
-          setBgSecondary(cfg.secondaryColor);
-          setBgMotion(cfg.bgMotion);
-        }
+        if (j?.config) applyBgFromConfig(j.config);
       })
       .catch(() => {});
-  }, [loadAll]);
+  }, [applyBgFromConfig, loadAll]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -154,21 +163,42 @@ export default function IntegracoesPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_layout_config' }, (payload) => {
         const rec = (payload as { new?: { config?: unknown } })?.new;
-        if (rec?.config) {
-          const cfg = sanitizeTvConfig(rec.config);
-          setBgPattern(cfg.bgPattern);
-          setBgIntensity(cfg.ambientIntensity);
-          setBgAccent(cfg.primaryColor);
-          setBgSecondary(cfg.secondaryColor);
-          setBgMotion(cfg.bgMotion);
-        }
+        if (rec?.config) applyBgFromConfig(rec.config);
       })
       .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
 
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('entrego-tv-config');
+        bc.onmessage = (ev) => {
+          if (ev?.data?.type === 'tv_config' && ev.data.config) {
+            applyBgFromConfig(ev.data.config);
+          }
+        };
+      }
+    } catch {
+      // ignorar se BroadcastChannel não estiver disponível
+    }
+
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === 'entrego_tv_cfg_ping' && ev.newValue) {
+        try {
+          const ping = JSON.parse(ev.newValue);
+          if (ping?.config) applyBgFromConfig(ping.config);
+        } catch {
+          // ignorar JSON malformado
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
     return () => {
       sb.removeChannel(channel);
+      if (bc) bc.close();
+      window.removeEventListener('storage', onStorage);
     };
-  }, [loadAll]);
+  }, [applyBgFromConfig, loadAll]);
 
   useEffect(() => {
     if (pipelineId) loadMetadata(pipelineId);
@@ -330,6 +360,7 @@ function enviarNovasLinhasParaDataCrazy() {
         accentColor={bgAccent}
         secondaryColor={bgSecondary}
         motion={bgMotion}
+        bgIntensity={bgStrength}
       />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
 
