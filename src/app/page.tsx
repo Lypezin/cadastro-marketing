@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -19,28 +18,22 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
-  BarChart3,
-  CalendarRange,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Command,
   Copy,
-  Database,
   Download,
-  ExternalLink,
-  Gauge,
   Layers,
-  LayoutGrid,
-  Plug,
-  RefreshCw,
   Search,
   SlidersHorizontal,
-  Tv,
-  Utensils,
   X,
 } from 'lucide-react';
+import {
+  AdminMobileHeader,
+  AdminSidebar,
+  type DashboardTabKey,
+} from '@/components/admin/AdminSidebar';
 import { PerformanceView } from '@/components/admin/PerformanceView';
 import { TvBuilder } from '@/components/admin/TvBuilder';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -55,7 +48,6 @@ import { RadialGauge } from '@/components/ui/RadialGauge';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
-import { SyncTelemetryControl } from '@/components/ui/SyncTelemetryControl';
 import { TrendBadge } from '@/components/ui/TrendBadge';
 import { ATENDENTES, CATEGORIAS_IFOOD, CORES_IFOOD, REGIOES, SEM_REGIAO } from '@/lib/constants';
 import {
@@ -75,7 +67,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase-client';
 import { sanitizeTvConfig, type TvConfig } from '@/lib/tv-config';
 import type { DashboardFullPayload, RowMetric } from '@/lib/types';
 
-type TabKey = 'geral' | 'performance' | '7dias' | 'mensal' | 'ifood' | 'base' | 'tv-builder';
+type TabKey = DashboardTabKey;
 type ChartKind = 'area' | 'bar';
 
 function shiftMonth(monthKey: string, delta: number): string {
@@ -306,6 +298,14 @@ export default function DashboardPage() {
   const flash = useCallback((msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(null), 4000);
+  }, []);
+
+  const handleSelectTab = useCallback((nextTab: TabKey) => {
+    setTab(nextTab);
+    if (typeof window !== 'undefined') {
+      const nextUrl = nextTab === 'geral' ? '/' : `/?tab=${nextTab}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
   }, []);
 
   useEffect(() => {
@@ -693,36 +693,36 @@ export default function DashboardPage() {
     if (!data) return [];
     const ontem = addDaysISO(data.hoje, -1);
     return [
-      { id: 'tab-geral', group: 'Navegar', label: 'Visão Geral (Dia / Intervalo)', onSelect: () => setTab('geral') },
-      { id: 'tab-perf', group: 'Navegar', label: 'Performance (Heatmap, Lead Time & Matriz)', onSelect: () => setTab('performance') },
-      { id: 'tab-7d', group: 'Navegar', label: 'Últimos 7 Dias', onSelect: () => setTab('7dias') },
-      { id: 'tab-mes', group: 'Navegar', label: 'Consolidado Mensal', onSelect: () => setTab('mensal') },
-      { id: 'tab-ifood', group: 'Navegar', label: 'Situação iFood', onSelect: () => setTab('ifood') },
-      { id: 'tab-base', group: 'Navegar', label: 'Base de Leads', onSelect: () => setTab('base') },
-      { id: 'tab-tvb', group: 'Modo TV', label: 'Configurar Módulos da TV', onSelect: () => setTab('tv-builder') },
-      { id: 'go-tv', group: 'Modo TV', label: 'Abrir Tela da TV (/tv)', onSelect: () => { window.location.href = '/tv'; } },
+      { id: 'tab-geral', group: 'Navegar', label: 'Visão Geral (Dia / Intervalo)', onSelect: () => handleSelectTab('geral') },
+      { id: 'tab-perf', group: 'Navegar', label: 'Performance (Heatmap, Lead Time & Matriz)', onSelect: () => handleSelectTab('performance') },
+      { id: 'tab-7d', group: 'Navegar', label: 'Últimos 7 Dias', onSelect: () => handleSelectTab('7dias') },
+      { id: 'tab-mes', group: 'Navegar', label: 'Consolidado Mensal', onSelect: () => handleSelectTab('mensal') },
+      { id: 'tab-ifood', group: 'Navegar', label: 'Situação iFood', onSelect: () => handleSelectTab('ifood') },
+      { id: 'tab-base', group: 'Navegar', label: 'Base de Leads', onSelect: () => handleSelectTab('base') },
+      { id: 'tab-tvb', group: 'Modo TV', label: 'Configurar Módulos da TV', onSelect: () => handleSelectTab('tv-builder') },
+      { id: 'go-tv', group: 'Modo TV', label: 'Abrir Tela da TV (/tv)', onSelect: () => { window.open('/tv', '_blank', 'noopener,noreferrer'); } },
       { id: 'go-int', group: 'Sistema', label: 'Central de Integrações', onSelect: () => router.push('/integracoes') },
       {
         id: 'p-hoje',
         group: 'Período',
         label: 'Filtrar: Hoje',
-        onSelect: () => { setTab('geral'); setRangeStart(data.hoje); setRangeEnd(data.hoje); },
+        onSelect: () => { handleSelectTab('geral'); setRangeStart(data.hoje); setRangeEnd(data.hoje); },
       },
       {
         id: 'p-ontem',
         group: 'Período',
         label: 'Filtrar: Ontem',
-        onSelect: () => { setTab('geral'); setRangeStart(ontem); setRangeEnd(ontem); },
+        onSelect: () => { handleSelectTab('geral'); setRangeStart(ontem); setRangeEnd(ontem); },
       },
       {
         id: 'p-7d',
         group: 'Período',
         label: 'Filtrar: Últimos 7 dias',
-        onSelect: () => { setTab('geral'); setRangeStart(addDaysISO(data.hoje, -6)); setRangeEnd(data.hoje); },
+        onSelect: () => { handleSelectTab('geral'); setRangeStart(addDaysISO(data.hoje, -6)); setRangeEnd(data.hoje); },
       },
       { id: 'act-sync', group: 'Ação', label: 'Sincronizar DataCrazy agora', onSelect: () => handleSync() },
     ];
-  }, [data, handleSync, router]);
+  }, [data, handleSelectTab, handleSync, router]);
 
   if (loading || !data || !rangeSummary || !sevenDays || !monthly || !ifood) {
     return (
@@ -742,15 +742,6 @@ export default function DashboardPage() {
   const ontemIso = addDaysISO(data.hoje, -1);
   const maxStageCount = Math.max(1, ...stageFunnel.map((s) => s.count));
 
-  const navItems: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
-    { key: 'geral', label: 'Visão Geral', icon: LayoutGrid },
-    { key: 'performance', label: 'Performance', icon: Gauge },
-    { key: '7dias', label: '7 Dias', icon: BarChart3 },
-    { key: 'mensal', label: 'Mensal', icon: CalendarRange },
-    { key: 'ifood', label: 'Leads iFood', icon: Utensils },
-    { key: 'base', label: 'Base de Leads', icon: Database, badge: data.leads.length },
-  ];
-
   const handleTvConfigSaved = (nextCfg: TvConfig) => {
     setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
     flash('Layout da TV aplicado em tempo real!');
@@ -768,120 +759,23 @@ export default function DashboardPage() {
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />
 
-      {/* ================= SIDEBAR EXECUTIVA (DESKTOP) ================= */}
-      <aside className="sticky top-0 z-30 hidden h-screen w-[240px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#0B0B0E]/92 px-3.5 py-5 backdrop-blur-md lg:flex">
-        <div className="space-y-6">
-          <div className="px-2">
-            <EntregoLogo variant="full" className="h-6" />
-            <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-              Marketing · Entrego Itaim
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setCmdOpen(true)}
-            className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-2 text-xs text-zinc-500 transition hover:border-white/[0.15] hover:text-zinc-300"
-          >
-            <span className="flex items-center gap-2">
-              <Search className="h-3.5 w-3.5" />
-              <span>Acesso rápido…</span>
-            </span>
-            <kbd className="inline-flex items-center gap-0.5 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-              <Command className="h-2.5 w-2.5" />K
-            </kbd>
-          </button>
-
-          <div className="space-y-1">
-            <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
-              Operação
-            </div>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setTab(item.key)}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-                    active
-                      ? 'bg-white/[0.085] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 ${active ? 'text-[#0A66FF]' : 'text-zinc-500'}`} />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span className="font-mono text-[10px] text-zinc-500">{item.badge}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-1">
-            <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
-              Operação TV
-            </div>
-            <button
-              type="button"
-              onClick={() => setTab('tv-builder')}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-                tab === 'tv-builder'
-                  ? 'bg-white/[0.085] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                  : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
-              }`}
-            >
-              <SlidersHorizontal
-                className={`h-4 w-4 ${tab === 'tv-builder' ? 'text-[#0A66FF]' : 'text-zinc-500'}`}
-              />
-              <span>Configurar TV</span>
-            </button>
-            <a
-              href="/tv"
-              className="group flex w-full items-center justify-between rounded-lg bg-[#0A66FF]/15 px-2.5 py-2 text-xs font-semibold text-[#60A5FA] ring-1 ring-[#0A66FF]/30 transition hover:bg-[#0A66FF]/25 hover:text-white"
-            >
-              <span className="flex items-center gap-2.5">
-                <Tv className="h-4 w-4" />
-                <span>Abrir Modo TV</span>
-              </span>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0A66FF]/20 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                <ExternalLink className="h-2.5 w-2.5" />
-              </span>
-            </a>
-          </div>
-
-          <div className="space-y-1">
-            <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
-              Sistema
-            </div>
-            <Link
-              href="/integracoes"
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.04] hover:text-zinc-200"
-            >
-              <Plug className="h-4 w-4 text-zinc-500" />
-              <span>Integrações</span>
-            </Link>
-          </div>
-        </div>
-
-        <div className="border-t border-white/[0.07] pt-4">
-          <SyncTelemetryControl
-            variant="sidebar"
-            connected={realtimeOk}
-            syncing={syncing || syncState.in_progress}
-            error={syncState.last_error}
-            lastSyncIso={syncState.last_full_sync_at}
-            lastWebhookIso={syncState.last_webhook_at}
-            totalLeads={data.leads.length}
-            rateLimitRemaining={syncState.rate_limit_remaining}
-            onSync={handleSync}
-          />
-        </div>
-      </aside>
+      {/* ================= SIDEBAR EXECUTIVA COMPARTILHADA ================= */}
+      <AdminSidebar
+        activeSection={tab}
+        totalLeads={data.leads.length}
+        onSelectTab={handleSelectTab}
+        onOpenCommandPalette={() => setCmdOpen(true)}
+        syncState={{
+          connected: realtimeOk,
+          syncing: syncing || syncState.in_progress,
+          error: syncState.last_error,
+          lastSyncIso: syncState.last_full_sync_at,
+          lastWebhookIso: syncState.last_webhook_at,
+          totalLeads: data.leads.length,
+          rateLimitRemaining: syncState.rate_limit_remaining,
+        }}
+        onSync={handleSync}
+      />
 
       {/* ================= CONTEÚDO PRINCIPAL ================= */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-x-clip">
@@ -929,7 +823,7 @@ export default function DashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => setTab('tv-builder')}
+              onClick={() => handleSelectTab('tv-builder')}
               className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#101014] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/[0.16] hover:text-white"
             >
               <SlidersHorizontal className="h-3 w-3 text-[#0A66FF]" />
@@ -937,50 +831,12 @@ export default function DashboardPage() {
             </button>
           </div>
         </div>
-        <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/90 px-4 py-3 backdrop-blur-md lg:hidden">
-          <div className="flex items-center justify-between gap-2">
-            <EntregoLogo variant="full" className="h-5" />
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={handleSync}
-                disabled={syncing}
-                className="rounded-lg border border-white/[0.08] bg-[#111114] p-2 text-zinc-300"
-                title="Sincronizar"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : ''}`} />
-              </button>
-              <Link
-                href="/integracoes"
-                className="rounded-lg border border-white/[0.08] bg-[#111114] p-2 text-zinc-300"
-                title="Integrações"
-              >
-                <Plug className="h-3.5 w-3.5" />
-              </Link>
-              <a
-                href="/tv"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3 py-1.5 text-xs font-semibold text-white"
-              >
-                <Tv className="h-3.5 w-3.5" /> TV
-              </a>
-            </div>
-          </div>
-          <div className="mt-3 overflow-x-auto pb-0.5">
-            <SegmentedControl
-              layoutId="mobile-tabs"
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'geral', label: 'Geral' },
-                { value: 'performance', label: 'Performance' },
-                { value: '7dias', label: '7 Dias' },
-                { value: 'mensal', label: 'Mensal' },
-                { value: 'ifood', label: 'iFood' },
-                { value: 'base', label: 'Base' },
-                { value: 'tv-builder', label: 'TV' },
-              ]}
-            />
-          </div>
-        </header>
+        <AdminMobileHeader
+          activeSection={tab}
+          syncing={syncing || syncState.in_progress}
+          onSync={handleSync}
+          onSelectTab={handleSelectTab}
+        />
 
         <AnimatePresence>
           {notice && (

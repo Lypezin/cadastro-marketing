@@ -2,23 +2,25 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
-  ArrowUpRight,
   Check,
   Copy,
   FileSpreadsheet,
   RefreshCw,
   RotateCcw,
   Save,
-  Tv,
+  Search,
+  SlidersHorizontal,
   Zap,
 } from 'lucide-react';
+import { AdminMobileHeader, AdminSidebar } from '@/components/admin/AdminSidebar';
 import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
-import { EntregoLogo } from '@/components/ui/EntregoLogo';
+import { CommandPalette, type CommandItem } from '@/components/ui/CommandPalette';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { SyncTelemetryControl } from '@/components/ui/SyncTelemetryControl';
-import type { TvBgPattern } from '@/lib/tv-config';
+import { getSupabaseBrowserClient } from '@/lib/supabase-client';
+import { sanitizeTvConfig, type TvBgPattern } from '@/lib/tv-config';
 import type { SheetIngestLog, SheetMapping, SyncState, WebhookEventLog } from '@/lib/types';
 
 interface IntegrationsPayload {
@@ -53,6 +55,7 @@ function formatDateTimeSP(iso: string | null | undefined): string {
 }
 
 export default function IntegracoesPage() {
+  const router = useRouter();
   const [data, setData] = useState<IntegrationsPayload | null>(null);
   const [meta, setMeta] = useState<MetadataPayload | null>(null);
   const [origin, setOrigin] = useState('https://seu-dominio.vercel.app');
@@ -61,6 +64,8 @@ export default function IntegracoesPage() {
   const [savingMap, setSavingMap] = useState(false);
   const [retryingId, setRetryingId] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [realtimeOk, setRealtimeOk] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [bgPattern, setBgPattern] = useState<TvBgPattern>('clean');
   const [bgIntensity, setBgIntensity] = useState<'highlight' | 'subtle' | 'off'>('subtle');
   const [bgAccent, setBgAccent] = useState<string>('#0A66FF');
@@ -124,6 +129,38 @@ export default function IntegracoesPage() {
         }
       })
       .catch(() => {});
+  }, [loadAll]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    const sb = getSupabaseBrowserClient();
+    const channel = sb
+      .channel('integracoes-realtime-v1')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_layout_config' }, (payload) => {
+        const rec = (payload as { new?: { config?: unknown } })?.new;
+        if (rec?.config) {
+          const cfg = sanitizeTvConfig(rec.config);
+          setBgPattern(cfg.bgPattern);
+          setBgIntensity(cfg.ambientIntensity);
+          setBgAccent(cfg.primaryColor);
+        }
+      })
+      .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
+
+    return () => {
+      sb.removeChannel(channel);
+    };
   }, [loadAll]);
 
   useEffect(() => {
@@ -201,7 +238,7 @@ function enviarNovasLinhasParaDataCrazy() {
 }`;
   }, [data?.secrets.sheetsIngestSecret, sheetsEndpointUrl]);
 
-  const handleSyncNow = async () => {
+  const handleSyncNow = useCallback(async () => {
     setSyncing(true);
     try {
       const res = await fetch('/api/sync', {
@@ -219,7 +256,22 @@ function enviarNovasLinhasParaDataCrazy() {
     } finally {
       setSyncing(false);
     }
-  };
+  }, [loadAll]);
+
+  const commandItems: CommandItem[] = useMemo(
+    () => [
+      { id: 'tab-geral', group: 'Navegar', label: 'Visão Geral (Dia / Intervalo)', onSelect: () => router.push('/') },
+      { id: 'tab-perf', group: 'Navegar', label: 'Performance (Heatmap, Lead Time & Matriz)', onSelect: () => router.push('/?tab=performance') },
+      { id: 'tab-7d', group: 'Navegar', label: 'Últimos 7 Dias', onSelect: () => router.push('/?tab=7dias') },
+      { id: 'tab-mes', group: 'Navegar', label: 'Consolidado Mensal', onSelect: () => router.push('/?tab=mensal') },
+      { id: 'tab-ifood', group: 'Navegar', label: 'Situação iFood', onSelect: () => router.push('/?tab=ifood') },
+      { id: 'tab-base', group: 'Navegar', label: 'Base de Leads', onSelect: () => router.push('/?tab=base') },
+      { id: 'tab-tvb', group: 'Modo TV', label: 'Configurar Módulos da TV', onSelect: () => router.push('/?tab=tv-builder') },
+      { id: 'go-tv', group: 'Modo TV', label: 'Abrir Tela da TV (/tv)', onSelect: () => { window.open('/tv', '_blank', 'noopener,noreferrer'); } },
+      { id: 'act-sync', group: 'Ação', label: 'Sincronizar DataCrazy agora', onSelect: () => handleSyncNow() },
+    ],
+    [handleSyncNow, router]
+  );
 
   const handleSaveMapping = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,55 +314,84 @@ function enviarNovasLinhasParaDataCrazy() {
   const sync = data?.syncState;
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#09090B] pb-16">
+    <div className="relative flex min-h-screen overflow-x-clip bg-[#09090B]">
       <BrandAmbientBackground
         variant="admin"
-        hasSidebar={false}
+        hasSidebar={true}
         pattern={bgPattern}
         intensity={bgIntensity}
         accentColor={bgAccent}
       />
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
 
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
-          <div className="flex items-center gap-4">
-            <EntregoLogo variant="full" className="h-6" />
-            <div className="h-5 w-px bg-white/[0.1]" />
-            <div>
-              <h1 className="text-sm font-semibold text-white">Central de Integrações</h1>
-              <p className="text-[11px] text-zinc-500">Tempo Real DataCrazy · Google Sheets → DataCrazy</p>
-            </div>
+      <AdminSidebar
+        activeSection="integracoes"
+        totalLeads={sync?.total_leads}
+        onOpenCommandPalette={() => setCmdOpen(true)}
+        syncState={{
+          connected: realtimeOk,
+          syncing: syncing || Boolean(sync?.in_progress),
+          error: sync?.last_error,
+          lastSyncIso: sync?.last_full_sync_at,
+          lastWebhookIso: sync?.last_webhook_at,
+          totalLeads: sync?.total_leads,
+          rateLimitRemaining: sync?.rate_limit_remaining,
+        }}
+        onSync={handleSyncNow}
+      />
+
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-x-clip">
+        {/* Barra Superior Executiva (Desktop) */}
+        <div className="sticky top-0 z-20 hidden min-w-0 items-center justify-between gap-3 border-b border-white/[0.06] bg-[#09090B]/82 px-6 py-2.5 backdrop-blur-md lg:flex xl:px-8">
+          <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-zinc-500">
+            <span className="shrink-0 text-zinc-400">EntreGO</span>
+            <span className="shrink-0">/</span>
+            <span className="truncate text-white">Integrações</span>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#101014] px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-white/[0.16] hover:text-zinc-200"
+            >
+              <Search className="h-3 w-3" />
+              <span>Buscar</span>
+              <kbd className="font-mono text-[10px] text-zinc-500">⌘K</kbd>
+            </button>
             <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/[0.16]"
+              href="/?tab=tv-builder"
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#101014] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/[0.16] hover:text-white"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-zinc-400" /> Painel
+              <SlidersHorizontal className="h-3 w-3 text-[#0A66FF]" />
+              <span>Configurar TV</span>
             </Link>
-            <a
-              href="/tv"
-              className="group inline-flex items-center gap-2 rounded-lg bg-[#0A66FF] py-1.5 pl-3 pr-1.5 text-xs font-semibold text-white transition-all hover:brightness-110"
-            >
-              <Tv className="h-3.5 w-3.5" />
-              <span>Modo TV</span>
-              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/15 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                <ArrowUpRight className="h-3 w-3" />
-              </span>
-            </a>
           </div>
         </div>
-      </header>
 
-      {toast && (
-        <div className="relative z-10 mx-auto mt-4 max-w-6xl px-5">
-          <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-[#111114] px-3.5 py-2 text-xs text-emerald-400">
+        <AdminMobileHeader
+          activeSection="integracoes"
+          syncing={syncing || Boolean(sync?.in_progress)}
+          onSync={handleSyncNow}
+        />
+
+        {toast && (
+          <div className="fixed right-6 top-5 z-50 inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-[#111114]/95 px-4 py-2.5 text-xs font-medium text-emerald-400 shadow-2xl">
             <Check className="h-3.5 w-3.5" /> {toast}
           </div>
-        </div>
-      )}
+        )}
 
-      <main className="relative z-10 mx-auto mt-6 max-w-6xl space-y-6 px-5">
+        <main className="mx-auto w-full min-w-0 max-w-[1360px] flex-1 overflow-x-clip px-4 py-6 pb-16 sm:px-5 lg:px-6 xl:px-8">
+          <div className="mb-6">
+            <h1 className="text-xl font-semibold tracking-tight text-white">
+              Central de Integrações
+            </h1>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Tempo Real DataCrazy · Google Sheets → DataCrazy
+            </p>
+          </div>
+
+          <div className="space-y-6">
         {/* BLOCO 1: TEMPO REAL DATACRAZY */}
         <SpotlightCard bezel className="p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -325,7 +406,7 @@ function enviarNovasLinhasParaDataCrazy() {
                   </h2>
                   <SyncTelemetryControl
                     variant="inline"
-                    connected={true}
+                    connected={realtimeOk}
                     syncing={syncing || sync?.in_progress}
                     lastSyncIso={sync?.last_full_sync_at}
                     lastWebhookIso={sync?.last_webhook_at}
@@ -615,7 +696,9 @@ function enviarNovasLinhasParaDataCrazy() {
             )}
           </div>
         </SpotlightCard>
-      </main>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

@@ -257,7 +257,7 @@ export function SyncTelemetryControl({
           ? 'Base atualizada'
           : state === 'live'
             ? 'Realtime ativo'
-            : 'Conectando stream';
+            : 'Conectando…';
 
   return (
     <div
@@ -322,7 +322,7 @@ export function SyncTelemetryControl({
             <div className="flex items-center justify-between">
               <span>WebSocket</span>
               <span className={connected ? 'text-emerald-400' : 'text-zinc-400'}>
-                {connected ? 'SUBSCRIBED' : 'RECONNECT'}
+                {connected ? 'Conectado' : 'Reconectando'}
               </span>
             </div>
             {typeof totalLeads === 'number' && (
