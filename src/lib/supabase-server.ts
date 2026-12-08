@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PipelineLead, PipelineStage } from './types';
+import type { TvConfig } from './tv-config';
 
 function getServerSupabase(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -248,6 +249,15 @@ export async function rpcUpdateSheetIngestLog(params: {
     p_dc_business_id: params.dc_business_id,
     p_status: params.status,
     p_error: params.error,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function rpcSaveTvConfig(config: TvConfig) {
+  const sb = getServerSupabase();
+  const { error } = await sb.rpc('rpc_save_tv_config', {
+    p_secret: getInternalSecret(),
+    p_config: config,
   });
   if (error) throw new Error(error.message);
 }

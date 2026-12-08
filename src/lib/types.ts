@@ -1,3 +1,5 @@
+import type { TvConfig } from './tv-config';
+
 export interface PipelineStage {
   id: string;
   pipeline_id: string;
@@ -139,6 +141,52 @@ export interface IfoodSummary {
   porAtendente: Array<{ atendente: string; cor: string; total: number; porCat: Record<string, number> }>;
 }
 
+export interface RangeSummary {
+  startDate: string;
+  endDate: string;
+  daysCount: number;
+  isSingleDay: boolean;
+  ontem: string;
+  totais: {
+    env: number;
+    lib: number;
+    rod: number;
+    aguardando: number;
+    taxaLib: number;
+  };
+  comparativoAnterior: {
+    label: string;
+    env: number;
+    lib: number;
+    rod: number;
+  };
+  serieDiaria: DailySeriesPoint[];
+  porRegiao: RowMetric[];
+  porAtendente: RowMetric[];
+  filaAguardando: PipelineLead[];
+}
+
+export interface StageFunnelItem {
+  stage_id: string;
+  name: string;
+  stage_index: number;
+  count: number;
+  abertos: number;
+  pct: number;
+}
+
+export interface RecentActivityItem {
+  lead_id: string;
+  lead_name: string;
+  attendant: string;
+  regiao: string;
+  etapa: string;
+  liberado_dia: string | null;
+  dt_enviar: string | null;
+  last_moved_at: string | null;
+  isLiberadoHoje: boolean;
+}
+
 export interface DashboardTVPayload {
   hoje: string;
   serverTime: string;
@@ -146,6 +194,9 @@ export interface DashboardTVPayload {
   sevenDays: SevenDaysSummary;
   monthly: MonthlySummary;
   ifood: IfoodSummary;
+  stageFunnel: StageFunnelItem[];
+  recentActivity: RecentActivityItem[];
+  tvConfig: TvConfig;
   custoDia: number;
   custoSemana: number;
   syncState: SyncState;

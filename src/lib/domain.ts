@@ -17,8 +17,12 @@ import type {
   IfoodSummary,
   MonthlySummary,
   PipelineLead,
+  PipelineStage,
+  RangeSummary,
+  RecentActivityItem,
   RowMetric,
   SevenDaysSummary,
+  StageFunnelItem,
 } from './types';
 
 // ============================================================
@@ -576,6 +580,204 @@ export function computeIfoodSummary(leads: PipelineLead[], dateRef: string, days
     porRegiao: Object.values(regMap),
     porAtendente: atList,
   };
+}
+
+// ============================================================
+// INTERVALO PERSONALIZADO (DE -> ATÉ), FUNIL E FEED RECENTE
+// ============================================================
+
+export function diffDaysISO(startIso: string, endIso: string): number {
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const [ey, em, ed] = endIso.split('-').map(Number);
+  const a = Date.UTC(sy, sm - 1, sd);
+  const b = Date.UTC(ey, em - 1, ed);
+  return Math.max(1, Math.round((b - a) / 86400000) + 1);
+}
+
+export function computeRangeSummary(
+  leads: PipelineLead[],
+  rawStart: string,
+  rawEnd: string
+): RangeSummary {
+  const startDate = rawStart <= rawEnd ? rawStart : rawEnd;
+  const endDate = rawStart <= rawEnd ? rawEnd : rawStart;
+  const isSingleDay = startDate === endDate;
+
+  if (isSingleDay) {
+    const day = computeDaySummary(leads, startDate);
+    return {
+      startDate,
+      endDate,
+      daysCount: 1,
+      isSingleDay: true,
+      ontem: day.ontem,
+      totais: day.totais,
+      comparativoAnterior: {
+        label: 'vs ontem',
+        env: day.comparativoOntem.env,
+        lib: day.comparativoOntem.lib,
+        rod: day.comparativoOntem.rod,
+      },
+      serieDiaria: [
+        {
+          date: startDate,
+          label: formatShortBR(startDate),
+          env: day.totais.env,
+          lib: day.totais.lib,
+          rod: day.totais.rod,
+        },
+      ],
+      porRegiao: day.porRegiao,
+      porAtendente: day.porAtendente,
+      filaAguardando: day.filaAguardando,
+    };
+  }
+
+  const daysCount = Math.min(diffDaysISO(startDate, endDate), 120);
+  const prevEnd = addDaysISO(startDate, -1);
+  const prevStart = addDaysISO(prevEnd, -(daysCount - 1));
+
+  const regs = initRegioes();
+  const ats = initAtendentes();
+  const serieMap: Record<string, DailySeriesPoint> = {};
+
+  for (let i = 0; i < daysCount; i++) {
+    const d = addDaysISO(startDate, i);
+    serieMap[d] = { date: d, label: formatShortBR(d), env: 0, lib: 0, rod: 0 };
+  }
+
+  let env = 0;
+  let lib = 0;
+  let rod = 0;
+  let prevEnv = 0;
+  let prevLib = 0;
+  let prevRod = 0;
+  const filaAguardando: PipelineLead[] = [];
+
+  for (const r of leads) {
+    // Período anterior equivalente
+    if (r.dt_enviar && r.dt_enviar >= prevStart && r.dt_enviar <= prevEnd) prevEnv++;
+    if (r.liberado_dia && r.liberado_dia >= prevStart && r.liberado_dia <= prevEnd) prevLib++;
+    if (r.rodou_dia && r.rodou_dia >= prevStart && r.rodou_dia <= prevEnd) prevRod++;
+
+    const mEnv = !!r.dt_enviar && r.dt_enviar >= startDate && r.dt_enviar <= endDate;
+    const mLib = !!r.liberado_dia && r.liberado_dia >= startDate && r.liberado_dia <= endDate;
+    const mRod = !!r.rodou_dia && r.rodou_dia >= startDate && r.rodou_dia <= endDate;
+
+    if (!mEnv && !mLib && !mRod) continue;
+
+    const reg = findRegiaoRow(regs, r.regiao);
+    const at = ats[findAtendenteIndex(r.attendant)];
+
+    if (mEnv) {
+      env++;
+      reg.env++;
+      at.env++;
+      if (r.dt_enviar && serieMap[r.dt_enviar]) serieMap[r.dt_enviar].env++;
+    }
+    if (mLib) {
+      lib++;
+      reg.lib++;
+      at.lib++;
+      if (r.liberado_dia && serieMap[r.liberado_dia]) serieMap[r.liberado_dia].lib++;
+    }
+    if (mRod) {
+      rod++;
+      reg.rod++;
+      at.rod++;
+      if (r.rodou_dia && serieMap[r.rodou_dia]) serieMap[r.rodou_dia].rod++;
+    }
+
+    if (mEnv && !r.liberado_dia && r.lead_name && etapaNaFila(r.etapa)) {
+      filaAguardando.push(r);
+    }
+  }
+
+  filaAguardando.sort(
+    (a, b) =>
+      a.ordem_etapa - b.ordem_etapa ||
+      a.attendant.localeCompare(b.attendant) ||
+      a.lead_name.localeCompare(b.lead_name)
+  );
+
+  return {
+    startDate,
+    endDate,
+    daysCount,
+    isSingleDay: false,
+    ontem: addDaysISO(endDate, -1),
+    totais: {
+      env,
+      lib,
+      rod,
+      aguardando: filaAguardando.length,
+      taxaLib: env > 0 ? Math.round((lib / env) * 100) : 0,
+    },
+    comparativoAnterior: {
+      label: `vs ${daysCount}d ant.`,
+      env: prevEnv,
+      lib: prevLib,
+      rod: prevRod,
+    },
+    serieDiaria: Object.values(serieMap),
+    porRegiao: regs,
+    porAtendente: ats,
+    filaAguardando,
+  };
+}
+
+export function computeStageFunnel(
+  leads: PipelineLead[],
+  stages: PipelineStage[]
+): StageFunnelItem[] {
+  const byStage: Record<string, { name: string; stage_index: number; count: number; abertos: number }> = {};
+
+  for (const s of stages) {
+    byStage[s.id] = { name: s.name, stage_index: s.stage_index, count: 0, abertos: 0 };
+  }
+
+  for (const l of leads) {
+    const key = l.stage_id || l.etapa || 'outro';
+    if (!byStage[key]) {
+      byStage[key] = { name: l.etapa || 'Sem etapa', stage_index: l.ordem_etapa ?? 99, count: 0, abertos: 0 };
+    }
+    byStage[key].count++;
+    if (l.aberto) byStage[key].abertos++;
+  }
+
+  const list = Object.entries(byStage)
+    .map(([stage_id, v]) => ({ stage_id, ...v }))
+    .filter((s) => s.count > 0)
+    .sort((a, b) => a.stage_index - b.stage_index);
+
+  const total = Math.max(1, list.reduce((acc, s) => acc + s.count, 0));
+
+  return list.map((s) => ({
+    ...s,
+    pct: Math.round((s.count / total) * 100),
+  }));
+}
+
+export function computeRecentActivity(
+  leads: PipelineLead[],
+  todayIso: string,
+  limit = 14
+): RecentActivityItem[] {
+  return leads
+    .filter((l) => l.lead_name && (l.last_moved_at || l.liberado_dia === todayIso || l.dt_enviar === todayIso))
+    .sort((a, b) => (b.last_moved_at || '').localeCompare(a.last_moved_at || ''))
+    .slice(0, limit)
+    .map((l) => ({
+      lead_id: l.lead_id,
+      lead_name: l.lead_name,
+      attendant: l.attendant,
+      regiao: l.regiao,
+      etapa: l.etapa,
+      liberado_dia: l.liberado_dia,
+      dt_enviar: l.dt_enviar,
+      last_moved_at: l.last_moved_at,
+      isLiberadoHoje: l.liberado_dia === todayIso,
+    }));
 }
 
 // ============================================================

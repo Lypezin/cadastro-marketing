@@ -37,22 +37,55 @@ option {
   -webkit-backdrop-filter: blur(4px);
 }
 
+/* SpotlightCard: micro-iluminação de precisão seguindo o cursor (estilo Linear/Raycast) */
+.spotlight-card {
+  position: relative;
+  background: var(--surface-1);
+  border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: border-color 0.25s ease;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.045),
+    transparent 65%
+  );
+}
+
+.spotlight-card:hover {
+  border-color: rgba(255, 255, 255, 0.135);
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
 /* Fundo arquitetônico: grade de pontos ultrafina */
 .dot-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
 /* Animação GPU suave da marca EntreGO no fundo */
-@keyframes entregoBreath {
+@keyframes entregoBreathHighlight {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.058;
+    opacity: 0.06;
   }
   50% {
     transform: translate3d(0, -10px, 0) scale(1.03);
-    opacity: 0.095;
+    opacity: 0.098;
   }
 }
 
@@ -60,33 +93,50 @@ option {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.032;
+    opacity: 0.03;
   }
   50% {
     transform: translate3d(0, -6px, 0) scale(1.018);
-    opacity: 0.052;
+    opacity: 0.05;
   }
 }
 
 @keyframes lightSweep {
   0% {
-    transform: translate3d(-120%, -15%, 0) rotate(-18deg);
+    transform: translate3d(-130%, -15%, 0) rotate(-18deg);
   }
   100% {
-    transform: translate3d(160%, 15%, 0) rotate(-18deg);
+    transform: translate3d(170%, 15%, 0) rotate(-18deg);
   }
 }
 
-.animate-entrego-tv {
-  animation: entregoBreath 16s ease-in-out infinite;
+@keyframes orbitSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.animate-entrego-admin {
+.animate-entrego-highlight {
+  animation: entregoBreathHighlight 16s ease-in-out infinite;
+}
+
+.animate-entrego-subtle {
   animation: entregoBreathSubtle 20s ease-in-out infinite;
 }
 
 .animate-light-sweep {
   animation: lightSweep 14s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-orbit-slow {
+  animation: orbitSlow 90s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbitSlow 130s linear infinite reverse;
 }
 
 /* Scrollbar minimalista */

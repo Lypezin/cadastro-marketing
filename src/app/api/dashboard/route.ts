@@ -3,10 +3,13 @@ import {
   computeDaySummary,
   computeIfoodSummary,
   computeMonthlySummary,
+  computeRecentActivity,
   computeSevenDaysSummary,
+  computeStageFunnel,
   todaySP,
 } from '@/lib/domain';
 import { createServerReadClient, fetchAllPipelineLeadsFromDB } from '@/lib/supabase-server';
+import { sanitizeTvConfig } from '@/lib/tv-config';
 import type { DashboardFullPayload, DashboardTVPayload, PipelineStage, SyncState } from '@/lib/types';
 
 export async function GET(request: Request) {
@@ -21,12 +24,13 @@ export async function GET(request: Request) {
 
     const sb = createServerReadClient();
 
-    const [leads, syncRes, costsRes, periodCostsRes, stagesRes] = await Promise.all([
+    const [leads, syncRes, costsRes, periodCostsRes, stagesRes, tvCfgRes] = await Promise.all([
       fetchAllPipelineLeadsFromDB(),
       sb.from('sync_state').select('*').eq('id', 'main').maybeSingle(),
       sb.from('daily_costs').select('ref_date, custo'),
       sb.from('period_costs').select('period_key, custo'),
       sb.from('pipeline_stages').select('*').order('stage_index', { ascending: true }),
+      sb.from('tv_layout_config').select('config').eq('id', 'default').maybeSingle(),
     ]);
 
     const dailyCosts: Record<string, number> = {};
@@ -56,6 +60,9 @@ export async function GET(request: Request) {
       updated_at: new Date().toISOString(),
     };
 
+    const stages = (stagesRes.data || []) as PipelineStage[];
+    const tvConfig = sanitizeTvConfig(tvCfgRes.data?.config);
+
     const custoDia = dailyCosts[refDate] || 0;
     const custoSemana = periodCosts['week:current'] || 0;
     const custoMensal = periodCosts[`month:${monthKey}`] || 0;
@@ -64,6 +71,8 @@ export async function GET(request: Request) {
     const sevenDays = computeSevenDaysSummary(leads, hoje);
     const monthly = computeMonthlySummary(leads, monthKey, hoje, custoMensal, useDt1);
     const ifood = computeIfoodSummary(leads, hoje, ifoodDays);
+    const stageFunnel = computeStageFunnel(leads, stages);
+    const recentActivity = computeRecentActivity(leads, hoje, 14);
 
     if (mode === 'tv') {
       const payload: DashboardTVPayload = {
@@ -73,6 +82,9 @@ export async function GET(request: Request) {
         sevenDays,
         monthly,
         ifood,
+        stageFunnel,
+        recentActivity,
+        tvConfig,
         custoDia,
         custoSemana,
         syncState,
@@ -89,12 +101,15 @@ export async function GET(request: Request) {
       sevenDays,
       monthly,
       ifood,
+      stageFunnel,
+      recentActivity,
+      tvConfig,
       custoDia,
       custoSemana,
       syncState,
       dailyCosts,
       periodCosts,
-      stages: (stagesRes.data || []) as PipelineStage[],
+      stages,
       leads,
     };
 

@@ -2,8 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -13,45 +16,58 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  Activity,
   ArrowRight,
-  Calendar,
+  BarChart3,
+  CalendarRange,
   Check,
   ChevronLeft,
   ChevronRight,
+  Command,
   Copy,
+  Database,
   Download,
+  ExternalLink,
+  Layers,
+  LayoutGrid,
   Plug,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Tv,
+  Utensils,
   X,
 } from 'lucide-react';
+import { TvBuilder } from '@/components/admin/TvBuilder';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
+import { CommandPalette, type CommandItem } from '@/components/ui/CommandPalette';
 import { ConversionBar } from '@/components/ui/ConversionBar';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { EntregoLogo } from '@/components/ui/EntregoLogo';
 import { LiveStatusPill } from '@/components/ui/LiveStatusPill';
+import { RadialGauge } from '@/components/ui/RadialGauge';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Sparkline } from '@/components/ui/Sparkline';
+import { SpotlightCard } from '@/components/ui/SpotlightCard';
+import { TrendBadge } from '@/components/ui/TrendBadge';
 import { CATEGORIAS_IFOOD, CORES_IFOOD } from '@/lib/constants';
 import {
   addDaysISO,
-  computeDaySummary,
   computeIfoodSummary,
   computeMonthlySummary,
+  computeRangeSummary,
   computeSevenDaysSummary,
   formatDateBR,
 } from '@/lib/domain';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
+import type { TvConfig } from '@/lib/tv-config';
 import type { DashboardFullPayload, RowMetric } from '@/lib/types';
 
-type TabKey = 'hoje' | '7dias' | 'mensal' | 'ifood' | 'base';
+type TabKey = 'geral' | '7dias' | 'mensal' | 'ifood' | 'base' | 'tv-builder';
+type ChartKind = 'area' | 'bar';
 
-function formatBRL(v: number): string {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0);
-}
-
-function formatDateTimeSP(iso: string | null | undefined): string {
+function formatTimeSP(iso: string | null | undefined): string {
   if (!iso) return 'Nunca';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
@@ -68,13 +84,13 @@ function shiftMonth(monthKey: string, delta: number): string {
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function DeltaLabel({ atual, ontem }: { atual: number; ontem: number }) {
-  const diff = atual - ontem;
-  if (diff > 0) {
-    return <span className="font-mono text-[11px] text-emerald-400">+{diff} vs ontem</span>;
-  }
-  return <span className="font-mono text-[11px] text-zinc-500">ontem: {ontem}</span>;
-}
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: '#111114',
+  border: '1px solid rgba(255,255,255,0.1)',
+  borderRadius: '10px',
+  fontSize: '12px',
+  color: '#FAFAFA',
+};
 
 function PrecisionTable({
   title,
@@ -92,7 +108,7 @@ function PrecisionTable({
   showAvatar?: boolean;
 }) {
   return (
-    <div className="surface-card rounded-xl p-5">
+    <SpotlightCard className="p-5">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-sm font-semibold tracking-tight text-white">{title}</h3>
         <span className="font-mono text-[11px] text-zinc-500">{totais.taxaLib}% conv.</span>
@@ -157,36 +173,136 @@ function PrecisionTable({
           </tbody>
         </table>
       </div>
-    </div>
+    </SpotlightCard>
   );
 }
 
-const CHART_TOOLTIP_STYLE = {
-  backgroundColor: '#111114',
-  border: '1px solid rgba(255,255,255,0.1)',
-  borderRadius: '10px',
-  fontSize: '12px',
-  color: '#FAFAFA',
-};
+function TelemetryChart({
+  title,
+  subtitle,
+  data,
+  kind,
+  onKindChange,
+  layoutId,
+  height = 270,
+}: {
+  title: string;
+  subtitle?: string;
+  data: Array<{ date: string; label: string; env: number; lib: number; rod: number }>;
+  kind: ChartKind;
+  onKindChange: (k: ChartKind) => void;
+  layoutId: string;
+  height?: number;
+}) {
+  return (
+    <SpotlightCard className="p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight text-white">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>}
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="hidden items-center gap-3 text-xs text-zinc-400 sm:flex">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-sm bg-zinc-500" /> Rodou
+            </span>
+          </div>
+          <SegmentedControl
+            layoutId={layoutId}
+            value={kind}
+            onChange={onKindChange}
+            options={[
+              { value: 'area', label: 'Área' },
+              { value: 'bar', label: 'Barras' },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div style={{ height }} className="w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          {kind === 'area' ? (
+            <AreaChart data={data} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
+              <defs>
+                <linearGradient id={`${layoutId}-env`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0A66FF" stopOpacity={0.28} />
+                  <stop offset="100%" stopColor="#0A66FF" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id={`${layoutId}-lib`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10B981" stopOpacity={0.24} />
+                  <stop offset="100%" stopColor="#10B981" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+              <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+              <Area
+                type="monotone"
+                dataKey="env"
+                name="Enviados"
+                stroke="#0A66FF"
+                strokeWidth={2}
+                fill={`url(#${layoutId}-env)`}
+              />
+              <Area
+                type="monotone"
+                dataKey="lib"
+                name="Liberados"
+                stroke="#10B981"
+                strokeWidth={2}
+                fill={`url(#${layoutId}-lib)`}
+              />
+              <Area
+                type="monotone"
+                dataKey="rod"
+                name="Rodou"
+                stroke="#71717A"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+                fill="none"
+              />
+            </AreaChart>
+          ) : (
+            <BarChart data={data} barGap={4} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+              <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
+              <Bar dataKey="env" name="Enviados" fill="#0A66FF" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="lib" name="Liberados" fill="#10B981" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="rod" name="Rodou" fill="#52525B" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          )}
+        </ResponsiveContainer>
+      </div>
+    </SpotlightCard>
+  );
+}
 
 export default function DashboardPage() {
-  const [tab, setTab] = useState<TabKey>('hoje');
+  const router = useRouter();
+  const [tab, setTab] = useState<TabKey>('geral');
   const [data, setData] = useState<DashboardFullPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [realtimeOk, setRealtimeOk] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
 
-  // Filtros 100% client-side (zero chamadas extras na Vercel ao trocar data/mês/toggle!)
-  const [selectedDate, setSelectedDate] = useState<string>('');
+  // Intervalo (Dia Único ou De -> Até) 100% client-side
+  const [rangeStart, setRangeStart] = useState<string>('');
+  const [rangeEnd, setRangeEnd] = useState<string>('');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [useDt1, setUseDt1] = useState(false);
   const [ifoodDays, setIfoodDays] = useState<'14' | '30'>('14');
-
-  // Custos editáveis (atualizados imediatamente no estado local)
-  const [custoDiaInput, setCustoDiaInput] = useState('0');
-  const [custoSemanaInput, setCustoSemanaInput] = useState('0');
-  const [custoMesInput, setCustoMesInput] = useState('0');
+  const [chartKind, setChartKind] = useState<ChartKind>('area');
 
   // Filtros da Base de Leads
   const [search, setSearch] = useState('');
@@ -197,19 +313,41 @@ export default function DashboardPage() {
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
-  const flash = (msg: string) => {
+  const flash = useCallback((msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(null), 4000);
-  };
+  }, []);
 
-  // Busca dados completos apenas na carga inicial, no Sync manual ou em eventos Realtime
+  // Ler ?tab=tv-builder da URL (ex: vindo do dock da TV)
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const t = sp.get('tab') as TabKey | null;
+    if (t && ['geral', '7dias', 'mensal', 'ifood', 'base', 'tv-builder'].includes(t)) {
+      setTab(t);
+    }
+  }, []);
+
+  // Atalho global Ctrl+K / Cmd+K
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Carga única + Realtime (troca de datas não bate na Vercel!)
   const loadData = useCallback(async () => {
     try {
       const res = await fetch('/api/dashboard?mode=full', { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as DashboardFullPayload;
       setData(json);
-      setSelectedDate((prev) => prev || json.hoje);
+      setRangeStart((prev) => prev || json.hoje);
+      setRangeEnd((prev) => prev || json.hoje);
       setSelectedMonth((prev) => prev || json.hoje.slice(0, 7));
     } catch (e) {
       console.error(e);
@@ -225,10 +363,9 @@ export default function DashboardPage() {
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
     const channel = sb
-      .channel('admin-telemetry')
+      .channel('admin-telemetry-v2')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_costs' }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'period_costs' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_layout_config' }, () => loadData())
       .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
 
     return () => {
@@ -236,39 +373,14 @@ export default function DashboardPage() {
     };
   }, [loadData]);
 
-  const activeDate = selectedDate || data?.hoje || '';
+  const activeStart = rangeStart || data?.hoje || '';
+  const activeEnd = rangeEnd || data?.hoje || '';
   const activeMonth = selectedMonth || (data?.hoje ? data.hoje.slice(0, 7) : '');
 
-  // Recálculo instantâneo (<2ms) em memória ao mudar data/mês/toggle — ZERO invocations extras na Vercel!
-  const custoDiaAtual = useMemo(
-    () => (activeDate ? data?.dailyCosts[activeDate] || 0 : 0),
-    [activeDate, data?.dailyCosts]
-  );
-  const custoSemanaAtual = useMemo(
-    () => data?.periodCosts['week:current'] || 0,
-    [data?.periodCosts]
-  );
-  const custoMesAtual = useMemo(
-    () => (activeMonth ? data?.periodCosts[`month:${activeMonth}`] || 0 : 0),
-    [activeMonth, data?.periodCosts]
-  );
-
-  useEffect(() => {
-    setCustoDiaInput(String(custoDiaAtual));
-  }, [custoDiaAtual]);
-
-  useEffect(() => {
-    setCustoSemanaInput(String(custoSemanaAtual));
-  }, [custoSemanaAtual]);
-
-  useEffect(() => {
-    setCustoMesInput(String(custoMesAtual));
-  }, [custoMesAtual]);
-
-  const daySummary = useMemo(() => {
-    if (!data || !activeDate) return null;
-    return computeDaySummary(data.leads, activeDate);
-  }, [data, activeDate]);
+  const rangeSummary = useMemo(() => {
+    if (!data || !activeStart || !activeEnd) return null;
+    return computeRangeSummary(data.leads, activeStart, activeEnd);
+  }, [data, activeStart, activeEnd]);
 
   const sevenDays = useMemo(() => {
     if (!data) return null;
@@ -277,15 +389,15 @@ export default function DashboardPage() {
 
   const monthly = useMemo(() => {
     if (!data || !activeMonth) return null;
-    return computeMonthlySummary(data.leads, activeMonth, data.hoje, custoMesAtual, useDt1);
-  }, [data, activeMonth, custoMesAtual, useDt1]);
+    return computeMonthlySummary(data.leads, activeMonth, data.hoje, 0, useDt1);
+  }, [data, activeMonth, useDt1]);
 
   const ifood = useMemo(() => {
     if (!data) return null;
     return computeIfoodSummary(data.leads, data.hoje, Number(ifoodDays));
   }, [data, ifoodDays]);
 
-  const handleSync = async () => {
+  const handleSync = useCallback(async () => {
     if (syncing) return;
     setSyncing(true);
     setNotice('Sincronizando DataCrazy…');
@@ -311,50 +423,7 @@ export default function DashboardPage() {
     } finally {
       setSyncing(false);
     }
-  };
-
-  const saveDailyCost = async () => {
-    if (!activeDate) return;
-    const val = Math.max(0, Number(custoDiaInput) || 0);
-    await fetch('/api/costs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'daily', refDate: activeDate, custo: val }),
-    });
-    setData((prev) =>
-      prev ? { ...prev, dailyCosts: { ...prev.dailyCosts, [activeDate]: val } } : prev
-    );
-    flash('Custo do dia salvo.');
-  };
-
-  const saveWeekCost = async () => {
-    const val = Math.max(0, Number(custoSemanaInput) || 0);
-    await fetch('/api/costs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'period', periodKey: 'week:current', custo: val }),
-    });
-    setData((prev) =>
-      prev ? { ...prev, periodCosts: { ...prev.periodCosts, 'week:current': val } } : prev
-    );
-    flash('Custo de 7 dias salvo.');
-  };
-
-  const saveMonthCost = async () => {
-    if (!activeMonth) return;
-    const val = Math.max(0, Number(custoMesInput) || 0);
-    await fetch('/api/costs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'period', periodKey: `month:${activeMonth}`, custo: val }),
-    });
-    setData((prev) =>
-      prev
-        ? { ...prev, periodCosts: { ...prev.periodCosts, [`month:${activeMonth}`]: val } }
-        : prev
-    );
-    flash('Custo mensal salvo.');
-  };
+  }, [flash, loadData, syncing]);
 
   const activeFiltersCount = [search, filterEtapa, filterRegiao, filterAtendente, filterIfood].filter(
     Boolean
@@ -435,938 +504,1030 @@ export default function DashboardPage() {
     URL.revokeObjectURL(url);
   };
 
-  if (loading || !data || !daySummary || !sevenDays || !monthly || !ifood) {
+  // Comandos da paleta Ctrl+K
+  const commandItems: CommandItem[] = useMemo(() => {
+    if (!data) return [];
+    const ontem = addDaysISO(data.hoje, -1);
+    return [
+      { id: 'tab-geral', group: 'Navegar', label: 'Visão Geral (Dia / Intervalo)', onSelect: () => setTab('geral') },
+      { id: 'tab-7d', group: 'Navegar', label: 'Últimos 7 Dias', onSelect: () => setTab('7dias') },
+      { id: 'tab-mes', group: 'Navegar', label: 'Consolidado Mensal', onSelect: () => setTab('mensal') },
+      { id: 'tab-ifood', group: 'Navegar', label: 'Situação iFood', onSelect: () => setTab('ifood') },
+      { id: 'tab-base', group: 'Navegar', label: 'Base de Leads', onSelect: () => setTab('base') },
+      { id: 'tab-tvb', group: 'Modo TV', label: 'Configurar Módulos da TV', onSelect: () => setTab('tv-builder') },
+      { id: 'go-tv', group: 'Modo TV', label: 'Abrir Tela da TV (/tv)', onSelect: () => router.push('/tv') },
+      { id: 'go-int', group: 'Sistema', label: 'Central de Integrações', onSelect: () => router.push('/integracoes') },
+      {
+        id: 'p-hoje',
+        group: 'Período',
+        label: 'Filtrar: Hoje',
+        onSelect: () => { setTab('geral'); setRangeStart(data.hoje); setRangeEnd(data.hoje); },
+      },
+      {
+        id: 'p-ontem',
+        group: 'Período',
+        label: 'Filtrar: Ontem',
+        onSelect: () => { setTab('geral'); setRangeStart(ontem); setRangeEnd(ontem); },
+      },
+      {
+        id: 'p-7d',
+        group: 'Período',
+        label: 'Filtrar: Últimos 7 dias',
+        onSelect: () => { setTab('geral'); setRangeStart(addDaysISO(data.hoje, -6)); setRangeEnd(data.hoje); },
+      },
+      { id: 'act-sync', group: 'Ação', label: 'Sincronizar DataCrazy agora', onSelect: () => handleSync() },
+    ];
+  }, [data, handleSync, router]);
+
+  if (loading || !data || !rangeSummary || !sevenDays || !monthly || !ifood) {
     return (
       <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 bg-[#09090B]">
         <BrandAmbientBackground variant="admin" />
         <EntregoLogo variant="full" className="relative z-10 h-8" />
         <p className="relative z-10 font-mono text-xs tracking-widest text-zinc-500 uppercase">
-          Carregando painel…
+          Carregando telemetria…
         </p>
       </div>
     );
   }
 
-  const { syncState } = data;
+  const { syncState, stageFunnel } = data;
   const lastSyncIso = syncState.last_webhook_at || syncState.last_full_sync_at;
   const sparkEnv = sevenDays.serieDiaria.map((d) => d.env);
   const sparkRod = sevenDays.serieDiaria.map((d) => d.rod);
   const ontemIso = addDaysISO(data.hoje, -1);
+  const maxStageCount = Math.max(1, ...stageFunnel.map((s) => s.count));
 
-  const custoPorEnvDia = daySummary.totais.env > 0 ? custoDiaAtual / daySummary.totais.env : 0;
-  const custoPorLibDia = daySummary.totais.lib > 0 ? custoDiaAtual / daySummary.totais.lib : 0;
-  const custoPorEnvSem = sevenDays.totais.env > 0 ? custoSemanaAtual / sevenDays.totais.env : 0;
-  const custoPorEnvMes = monthly.totais.env > 0 ? custoMesAtual / monthly.totais.env : 0;
-  const custoPorLibMes = monthly.totais.lib > 0 ? custoMesAtual / monthly.totais.lib : 0;
+  const navItems: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
+    { key: 'geral', label: 'Visão Geral', icon: LayoutGrid },
+    { key: '7dias', label: '7 Dias', icon: BarChart3 },
+    { key: 'mensal', label: 'Mensal', icon: CalendarRange },
+    { key: 'ifood', label: 'Leads iFood', icon: Utensils },
+    { key: 'base', label: 'Base de Leads', icon: Database, badge: data.leads.length },
+  ];
 
-  const isDiaCostDirty = Number(custoDiaInput || 0) !== custoDiaAtual;
-  const isSemCostDirty = Number(custoSemanaInput || 0) !== custoSemanaAtual;
-  const isMesCostDirty = Number(custoMesInput || 0) !== custoMesAtual;
+  const handleTvConfigSaved = (nextCfg: TvConfig) => {
+    setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
+    flash('Layout da TV aplicado em tempo real!');
+  };
 
   return (
-    <div className="relative min-h-screen bg-[#09090B] pb-16">
+    <div className="relative flex min-h-screen bg-[#09090B]">
       <BrandAmbientBackground variant="admin" />
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
 
-      {/* TOPBAR MINIMALISTA */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
-          <div className="flex items-center gap-4">
+      {/* ================= SIDEBAR EXECUTIVA (DESKTOP) ================= */}
+      <aside className="sticky top-0 z-30 hidden h-screen w-[240px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#0B0B0E]/92 px-3.5 py-5 backdrop-blur-md lg:flex">
+        <div className="space-y-6">
+          {/* Marca */}
+          <div className="px-2">
             <EntregoLogo variant="full" className="h-6" />
-            <div className="hidden h-5 w-px bg-white/[0.1] sm:block" />
-            <div className="hidden sm:block">
-              <div className="text-sm font-semibold tracking-tight text-white">
-                Controle de Liberação
-              </div>
-              <div className="text-[11px] text-zinc-500">Marketing · Entrego Itaim</div>
-            </div>
+            <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+              Marketing · Entrego Itaim
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <LiveStatusPill
-              connected={realtimeOk}
-              syncing={syncing || syncState.in_progress}
-              updatedLabel={formatDateTimeSP(lastSyncIso)}
-            />
+          {/* Botão Ctrl+K */}
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-2 text-xs text-zinc-500 transition hover:border-white/[0.15] hover:text-zinc-300"
+          >
+            <span className="flex items-center gap-2">
+              <Search className="h-3.5 w-3.5" />
+              <span>Acesso rápido…</span>
+            </span>
+            <kbd className="inline-flex items-center gap-0.5 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+              <Command className="h-2.5 w-2.5" />K
+            </kbd>
+          </button>
+
+          {/* Navegação Telemetria */}
+          <div className="space-y-1">
+            <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
+              Telemetria
+            </div>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+                    active
+                      ? 'bg-white/[0.08] text-white'
+                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className={`h-4 w-4 ${active ? 'text-[#0A66FF]' : 'text-zinc-500'}`} />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span className="font-mono text-[10px] text-zinc-500">{item.badge}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Operação TV */}
+          <div className="space-y-1">
+            <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
+              Operação TV
+            </div>
             <button
-              onClick={handleSync}
-              disabled={syncing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:text-white disabled:opacity-40"
+              type="button"
+              onClick={() => setTab('tv-builder')}
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+                tab === 'tv-builder'
+                  ? 'bg-white/[0.08] text-white'
+                  : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
+              }`}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : 'text-zinc-400'}`} />
-              <span>{syncing ? 'Sincronizando…' : 'Sincronizar'}</span>
+              <SlidersHorizontal
+                className={`h-4 w-4 ${tab === 'tv-builder' ? 'text-[#0A66FF]' : 'text-zinc-500'}`}
+              />
+              <span>Configurar TV</span>
             </button>
             <Link
-              href="/integracoes"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:text-white"
-            >
-              <Plug className="h-3.5 w-3.5 text-zinc-400" />
-              <span>Integrações</span>
-            </Link>
-            <Link
               href="/tv"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+              className="flex w-full items-center justify-between rounded-lg bg-[#0A66FF]/15 px-2.5 py-2 text-xs font-semibold text-[#60A5FA] ring-1 ring-[#0A66FF]/30 transition hover:bg-[#0A66FF]/25 hover:text-white"
             >
-              <Tv className="h-3.5 w-3.5" />
-              <span>Modo TV</span>
+              <span className="flex items-center gap-2.5">
+                <Tv className="h-4 w-4" />
+                <span>Abrir Modo TV</span>
+              </span>
+              <ExternalLink className="h-3 w-3 opacity-70" />
+            </Link>
+          </div>
+
+          {/* Sistema */}
+          <div className="space-y-1">
+            <div className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">
+              Sistema
+            </div>
+            <Link
+              href="/integracoes"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.04] hover:text-zinc-200"
+            >
+              <Plug className="h-4 w-4 text-zinc-500" />
+              <span>Integrações</span>
             </Link>
           </div>
         </div>
 
-        {/* NAVEGAÇÃO POR ABAS */}
-        <div className="mx-auto flex max-w-7xl items-center justify-between overflow-x-auto px-5 pb-3">
-          <SegmentedControl
-            layoutId="main-tabs"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'hoje', label: 'Hoje' },
-              { value: '7dias', label: '7 Dias' },
-              { value: 'mensal', label: 'Mensal' },
-              { value: 'ifood', label: 'Leads iFood' },
-              { value: 'base', label: 'Base de Leads', badge: data.leads.length },
-            ]}
+        {/* Rodapé da Sidebar: Status Realtime + Sync */}
+        <div className="space-y-2.5 border-t border-white/[0.07] pt-4">
+          <LiveStatusPill
+            connected={realtimeOk}
+            syncing={syncing || syncState.in_progress}
+            updatedLabel={formatTimeSP(lastSyncIso)}
+            className="w-full justify-center py-1.5"
           />
-        </div>
-      </header>
-
-      {/* TOAST */}
-      <AnimatePresence>
-        {notice && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="relative z-20 mx-auto mt-4 max-w-7xl px-5"
+          <button
+            onClick={handleSync}
+            disabled={syncing}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:text-white disabled:opacity-40"
           >
-            <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-[#111114] px-3.5 py-2 text-xs text-emerald-400">
+            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : 'text-zinc-400'}`} />
+            <span>{syncing ? 'Sincronizando…' : 'Sincronizar CRM'}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ================= CONTEÚDO PRINCIPAL ================= */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        {/* Topbar Mobile/Tablet */}
+        <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/90 px-4 py-3 backdrop-blur-md lg:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <EntregoLogo variant="full" className="h-5" />
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={handleSync}
+                disabled={syncing}
+                className="rounded-lg border border-white/[0.08] bg-[#111114] p-2 text-zinc-300"
+                title="Sincronizar"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : ''}`} />
+              </button>
+              <Link
+                href="/integracoes"
+                className="rounded-lg border border-white/[0.08] bg-[#111114] p-2 text-zinc-300"
+                title="Integrações"
+              >
+                <Plug className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/tv"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                <Tv className="h-3.5 w-3.5" /> TV
+              </Link>
+            </div>
+          </div>
+          <div className="mt-3 overflow-x-auto pb-0.5">
+            <SegmentedControl
+              layoutId="mobile-tabs"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'geral', label: 'Visão Geral' },
+                { value: '7dias', label: '7 Dias' },
+                { value: 'mensal', label: 'Mensal' },
+                { value: 'ifood', label: 'iFood' },
+                { value: 'base', label: 'Base' },
+                { value: 'tv-builder', label: 'Config TV' },
+              ]}
+            />
+          </div>
+        </header>
+
+        {/* Toast */}
+        <AnimatePresence>
+          {notice && (
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              className="fixed right-6 top-5 z-50 inline-flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-[#111114]/95 px-4 py-2.5 text-xs font-medium text-emerald-400 shadow-2xl"
+            >
               <Check className="h-3.5 w-3.5" />
               <span>{notice}</span>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      <main className="relative z-10 mx-auto mt-6 max-w-7xl px-5">
-        <AnimatePresence mode="wait">
-          {/* ================= ABA HOJE ================= */}
-          {tab === 'hoje' && (
-            <motion.div
-              key="tab-hoje"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="space-y-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#111114] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(addDaysISO(activeDate, -1))}
-                      className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-                      title="Dia anterior"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </button>
-                    <div className="flex items-center gap-1.5 px-2">
-                      <Calendar className="h-3.5 w-3.5 text-zinc-500" />
-                      <input
-                        type="date"
-                        value={activeDate}
-                        onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                        className="bg-transparent font-mono text-xs text-white focus:outline-none"
+        <main className="mx-auto w-full max-w-[1340px] flex-1 px-5 py-6 lg:px-8">
+          <AnimatePresence mode="wait">
+            {/* ================= ABA VISÃO GERAL (DIA ÚNICO OU INTERVALO DE -> ATÉ) ================= */}
+            {tab === 'geral' && (
+              <motion.div
+                key="tab-geral"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="space-y-6"
+              >
+                {/* Header da página + Seletor de Intervalo */}
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <h1 className="text-xl font-semibold tracking-tight text-white">
+                        {rangeSummary.isSingleDay
+                          ? activeStart === data.hoje
+                            ? 'Operação de Hoje'
+                            : `Operação · ${formatDateBR(activeStart)}`
+                          : `Período · ${formatDateBR(rangeSummary.startDate)} até ${formatDateBR(rangeSummary.endDate)}`}
+                      </h1>
+                      <p className="mt-0.5 text-xs text-zinc-500">
+                        {rangeSummary.isSingleDay
+                          ? 'Enviados = DT A ENVIAR na data · Liberados = LIBERADO DIA na data · Começou Ontem = RODOU DIA na véspera'
+                          : `Consolidado de ${rangeSummary.daysCount} dias com comparativo automático contra os ${rangeSummary.daysCount} dias anteriores`}
+                      </p>
+                    </div>
+
+                    {rangeSummary.isSingleDay && rangeSummary.totais.env === 0 && activeStart === data.hoje && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRangeStart(ontemIso);
+                          setRangeEnd(ontemIso);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#0A66FF]/30 bg-[#0A66FF]/10 px-3 py-1.5 text-xs font-medium text-[#60A5FA] hover:bg-[#0A66FF]/20"
+                      >
+                        <span>Ver ontem ({formatDateBR(ontemIso)})</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <DateRangePicker
+                    todayIso={data.hoje}
+                    startDate={activeStart}
+                    endDate={activeEnd}
+                    onChange={(s, e) => {
+                      setRangeStart(s);
+                      setRangeEnd(e);
+                    }}
+                  />
+                </div>
+
+                {/* 4 KPIs Simétricos com SpotlightCard & RadialGauge */}
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <SpotlightCard className="p-5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" /> Enviados
+                      </span>
+                      <Sparkline values={sparkEnv} color="#0A66FF" className="h-6 w-16" />
+                    </div>
+                    <div className="mt-3 font-mono text-4xl font-semibold tracking-tight tabular-nums text-white">
+                      <AnimatedNumber value={rangeSummary.totais.env} />
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-[11px] text-zinc-500">DT a enviar</span>
+                      <TrendBadge
+                        atual={rangeSummary.totais.env}
+                        anterior={rangeSummary.comparativoAnterior.env}
+                        label={rangeSummary.comparativoAnterior.label}
                       />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(addDaysISO(activeDate, 1))}
-                      disabled={activeDate >= data.hoje}
-                      className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
-                      title="Próximo dia"
-                    >
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  </SpotlightCard>
 
-                  <div className="inline-flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(data.hoje)}
-                      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-                        activeDate === data.hoje
-                          ? 'bg-white/[0.1] text-white'
-                          : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
-                      }`}
-                    >
-                      Hoje
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(ontemIso)}
-                      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-                        activeDate === ontemIso
-                          ? 'bg-white/[0.1] text-white'
-                          : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
-                      }`}
-                    >
-                      Ontem
-                    </button>
-                  </div>
-
-                  {daySummary.totais.env === 0 && activeDate === data.hoje && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(ontemIso)}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#0A66FF]/30 bg-[#0A66FF]/10 px-2.5 py-1 text-xs font-medium text-[#60A5FA] hover:bg-[#0A66FF]/20"
-                    >
-                      <span>Ver ontem ({formatDateBR(ontemIso)})</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5">
-                  <span className="text-xs text-zinc-400">Custo do dia (R$)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={custoDiaInput}
-                    onChange={(e) => setCustoDiaInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && saveDailyCost()}
-                    className="w-24 rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-1 text-right font-mono text-xs text-white focus:border-[#0A66FF] focus:outline-none"
-                  />
-                  <button
-                    onClick={saveDailyCost}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                      isDiaCostDirty
-                        ? 'bg-[#0A66FF] text-white hover:brightness-110'
-                        : 'bg-white/[0.07] text-zinc-300 hover:bg-white/[0.12]'
-                    }`}
-                  >
-                    Salvar
-                  </button>
-                </div>
-              </div>
-
-              {/* 5 KPIs em Bento Hairline */}
-              <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
-                <div className="p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" /> Enviados
-                    </span>
-                    <Sparkline values={sparkEnv} color="#0A66FF" className="h-5 w-14" />
-                  </div>
-                  <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
-                    <AnimatedNumber value={daySummary.totais.env} />
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500">{formatDateBR(daySummary.dataRef)}</span>
-                    <DeltaLabel atual={daySummary.totais.env} ontem={daySummary.comparativoOntem.env} />
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Liberados
-                    </span>
-                    <span className="font-mono text-xs font-medium text-emerald-400">
-                      {daySummary.totais.taxaLib}%
-                    </span>
-                  </div>
-                  <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
-                    <AnimatedNumber value={daySummary.totais.lib} />
-                  </div>
-                  <ConversionBar percent={daySummary.totais.taxaLib} color="#10B981" className="mt-2.5" />
-                  <div className="mt-1 text-right">
-                    <DeltaLabel atual={daySummary.totais.lib} ontem={daySummary.comparativoOntem.lib} />
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" /> Começou Ontem
-                    </span>
-                    <Sparkline values={sparkRod} color="#71717A" className="h-5 w-14" />
-                  </div>
-                  <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
-                    <AnimatedNumber value={daySummary.totais.rod} />
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500">{formatDateBR(daySummary.ontem)}</span>
-                    <DeltaLabel atual={daySummary.totais.rod} ontem={daySummary.comparativoOntem.rod} />
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          daySummary.totais.aguardando > 0 ? 'bg-amber-400' : 'bg-emerald-500'
-                        }`}
-                      />
-                      Aguardando
-                    </span>
-                  </div>
-                  <div className="mt-3 font-mono text-3xl font-semibold tabular-nums text-white">
-                    <AnimatedNumber value={daySummary.totais.aguardando} />
-                  </div>
-                  <div className="mt-1.5 text-[11px] text-zinc-500">Na fila de liberação</div>
-                </div>
-
-                <div className="p-5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                    Custo / Enviado
-                  </div>
-                  <div className="mt-3 font-mono text-2xl font-semibold tabular-nums text-white">
-                    {formatBRL(custoPorEnvDia)}
-                  </div>
-                  <div className="mt-1.5 text-[11px] text-zinc-500">
-                    Por liberado: <span className="font-mono text-zinc-300">{formatBRL(custoPorLibDia)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-5 lg:grid-cols-2">
-                <PrecisionTable
-                  title="Por Região"
-                  colLabel="Região"
-                  rows={daySummary.porRegiao}
-                  totais={daySummary.totais}
-                  rodLabel="Ontem"
-                />
-                <PrecisionTable
-                  title="Por Atendente"
-                  colLabel="Atendente"
-                  rows={daySummary.porAtendente}
-                  totais={daySummary.totais}
-                  rodLabel="Ontem"
-                  showAvatar
-                />
-              </div>
-
-              <div className="surface-card rounded-xl p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold tracking-tight text-white">
-                    Aguardando Liberação
-                  </h3>
-                  <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-zinc-300">
-                    {daySummary.filaAguardando.length}
-                  </span>
-                </div>
-                {daySummary.filaAguardando.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-zinc-500">
-                    Fila zerada para esta data.
-                  </p>
-                ) : (
-                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {daySummary.filaAguardando.map((l) => (
-                      <div
-                        key={l.lead_id}
-                        className="rounded-lg border border-white/[0.07] bg-[#0D0D10] px-3.5 py-2.5"
-                      >
-                        <div className="truncate text-sm font-medium text-zinc-100">{l.lead_name}</div>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
-                          <span className="truncate">
-                            {l.attendant} · {l.regiao}
-                          </span>
-                          <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-                            {l.etapa}
-                          </span>
+                  <SpotlightCard className="p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Liberados
+                        </span>
+                        <div className="mt-3 font-mono text-4xl font-semibold tracking-tight tabular-nums text-white">
+                          <AnimatedNumber value={rangeSummary.totais.lib} />
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
+                      <RadialGauge percent={rangeSummary.totais.taxaLib} size={62} strokeWidth={5} color="#10B981" />
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-[11px] text-zinc-500">Taxa de liberação</span>
+                      <TrendBadge
+                        atual={rangeSummary.totais.lib}
+                        anterior={rangeSummary.comparativoAnterior.lib}
+                        label={rangeSummary.comparativoAnterior.label}
+                      />
+                    </div>
+                  </SpotlightCard>
 
-          {/* ================= ABA 7 DIAS ================= */}
-          {tab === '7dias' && (
-            <motion.div
-              key="tab-7dias"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="space-y-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
+                  <SpotlightCard className="p-5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+                        {rangeSummary.isSingleDay ? 'Começou Ontem' : 'Rodou no Período'}
+                      </span>
+                      <Sparkline values={sparkRod} color="#71717A" className="h-6 w-16" />
+                    </div>
+                    <div className="mt-3 font-mono text-4xl font-semibold tracking-tight tabular-nums text-white">
+                      <AnimatedNumber value={rangeSummary.totais.rod} />
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-[11px] text-zinc-500">
+                        {rangeSummary.isSingleDay ? formatDateBR(rangeSummary.ontem) : 'Rodou dia'}
+                      </span>
+                      <TrendBadge
+                        atual={rangeSummary.totais.rod}
+                        anterior={rangeSummary.comparativoAnterior.rod}
+                        label={rangeSummary.comparativoAnterior.label}
+                      />
+                    </div>
+                  </SpotlightCard>
+
+                  <SpotlightCard className="p-5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            rangeSummary.totais.aguardando > 0 ? 'bg-amber-400' : 'bg-emerald-500'
+                          }`}
+                        />
+                        Aguardando Fila
+                      </span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-mono text-[11px] ${
+                          rangeSummary.totais.aguardando > 0
+                            ? 'border border-amber-500/20 bg-amber-500/10 text-amber-300'
+                            : 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                        }`}
+                      >
+                        {rangeSummary.totais.aguardando > 0 ? 'Em fila' : 'Zerada'}
+                      </span>
+                    </div>
+                    <div className="mt-3 font-mono text-4xl font-semibold tracking-tight tabular-nums text-white">
+                      <AnimatedNumber value={rangeSummary.totais.aguardando} />
+                    </div>
+                    <div className="mt-3 text-[11px] text-zinc-500">
+                      {rangeSummary.totais.aguardando === 0
+                        ? 'Todos os enviados liberados'
+                        : 'Pendentes nas etapas de fila'}
+                    </div>
+                  </SpotlightCard>
+                </div>
+
+                {/* Gráfico automático quando filtrado por intervalo (ex: dia 4 até dia 7) */}
+                {!rangeSummary.isSingleDay && (
+                  <TelemetryChart
+                    title={`Evolução Diária (${formatDateBR(rangeSummary.startDate)} → ${formatDateBR(rangeSummary.endDate)})`}
+                    subtitle={`${rangeSummary.daysCount} dias selecionados`}
+                    data={rangeSummary.serieDiaria}
+                    kind={chartKind}
+                    onKindChange={setChartKind}
+                    layoutId="range-chart-kind"
+                    height={260}
+                  />
+                )}
+
+                {/* Tabelas por Região e Atendente */}
+                <div className="grid gap-5 xl:grid-cols-2">
+                  <PrecisionTable
+                    title="Por Região"
+                    colLabel="Região"
+                    rows={rangeSummary.porRegiao}
+                    totais={rangeSummary.totais}
+                    rodLabel={rangeSummary.isSingleDay ? 'Ontem' : 'Rodou'}
+                  />
+                  <PrecisionTable
+                    title="Por Atendente"
+                    colLabel="Atendente"
+                    rows={rangeSummary.porAtendente}
+                    totais={rangeSummary.totais}
+                    rodLabel={rangeSummary.isSingleDay ? 'Ontem' : 'Rodou'}
+                    showAvatar
+                  />
+                </div>
+
+                {/* Bento inferior: Fila Aguardando + Funil Pipeline Status */}
+                <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
+                  <SpotlightCard className="p-5">
+                    <div className="mb-4 flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                        <Activity className="h-4 w-4 text-zinc-400" />
+                        Aguardando Liberação
+                      </h3>
+                      <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-zinc-300">
+                        {rangeSummary.filaAguardando.length}
+                      </span>
+                    </div>
+                    {rangeSummary.filaAguardando.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-zinc-500">
+                        Fila zerada neste período.
+                      </p>
+                    ) : (
+                      <div className="grid max-h-72 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                        {rangeSummary.filaAguardando.map((l) => (
+                          <div
+                            key={l.lead_id}
+                            className="rounded-lg border border-white/[0.07] bg-[#0D0D10] px-3.5 py-2.5"
+                          >
+                            <div className="truncate text-sm font-medium text-zinc-100">{l.lead_name}</div>
+                            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
+                              <span className="truncate">
+                                {l.attendant} · {l.regiao}
+                              </span>
+                              <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                                {l.etapa}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </SpotlightCard>
+
+                  <SpotlightCard className="p-5">
+                    <div className="mb-4 flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                        <Layers className="h-4 w-4 text-zinc-400" />
+                        Funil Pipeline Status
+                      </h3>
+                      <span className="font-mono text-xs text-zinc-500">{data.leads.length} leads</span>
+                    </div>
+                    <div className="space-y-3">
+                      {stageFunnel.slice(0, 8).map((s) => {
+                        const pctBar = Math.max(3, Math.round((s.count / maxStageCount) * 100));
+                        const isLib = s.name.toLowerCase().includes('liberado');
+                        return (
+                          <div key={s.stage_id} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="truncate pr-2 text-zinc-300">{s.name}</span>
+                              <span className="font-mono tabular-nums text-white">
+                                {s.count} <span className="text-zinc-500">({s.pct}%)</span>
+                              </span>
+                            </div>
+                            <ConversionBar percent={pctBar} color={isLib ? '#10B981' : '#0A66FF'} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </SpotlightCard>
+                </div>
+              </motion.div>
+            )}
+
+            {/* ================= ABA 7 DIAS ================= */}
+            {tab === '7dias' && (
+              <motion.div
+                key="tab-7dias"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="space-y-6"
+              >
                 <div>
-                  <h2 className="text-base font-semibold tracking-tight text-white">
+                  <h1 className="text-xl font-semibold tracking-tight text-white">
                     Últimos 7 Dias · {formatDateBR(sevenDays.inicio)} a {formatDateBR(sevenDays.fim)}
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    Enviados = DT A ENVIAR · Liberados = LIBERADO DIA · Rodou = RODOU DIA
+                  </h1>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    Consolidado semanal da pipeline Status
                   </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5">
-                  <span className="text-xs text-zinc-400">Custo 7 dias (R$)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={custoSemanaInput}
-                    onChange={(e) => setCustoSemanaInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && saveWeekCost()}
-                    className="w-24 rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-1 text-right font-mono text-xs text-white"
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <SpotlightCard className="p-5">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Enviados (7d)</div>
+                    <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.env}</div>
+                  </SpotlightCard>
+                  <SpotlightCard className="flex items-center justify-between p-5">
+                    <div>
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Liberados (7d)</div>
+                      <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.lib}</div>
+                    </div>
+                    <RadialGauge percent={sevenDays.totais.taxaLib} size={64} strokeWidth={5} color="#10B981" />
+                  </SpotlightCard>
+                  <SpotlightCard className="p-5">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Rodou (7d)</div>
+                    <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.rod}</div>
+                  </SpotlightCard>
+                </div>
+
+                <TelemetryChart
+                  title="Evolução Diária (7 dias)"
+                  data={sevenDays.serieDiaria}
+                  kind={chartKind}
+                  onKindChange={setChartKind}
+                  layoutId="week-chart-kind"
+                  height={280}
+                />
+
+                <div className="grid gap-5 xl:grid-cols-2">
+                  <PrecisionTable
+                    title="Por Região (7 dias)"
+                    colLabel="Região"
+                    rows={sevenDays.porRegiao}
+                    totais={sevenDays.totais}
+                    rodLabel="Rodou"
                   />
-                  <button
-                    onClick={saveWeekCost}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                      isSemCostDirty
-                        ? 'bg-[#0A66FF] text-white hover:brightness-110'
-                        : 'bg-white/[0.07] text-zinc-300 hover:bg-white/[0.12]'
-                    }`}
-                  >
-                    Salvar
-                  </button>
+                  <PrecisionTable
+                    title="Por Atendente (7 dias)"
+                    colLabel="Atendente"
+                    rows={sevenDays.porAtendente}
+                    totais={sevenDays.totais}
+                    rodLabel="Rodou"
+                    showAvatar
+                  />
                 </div>
-              </div>
+              </motion.div>
+            )}
 
-              <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                <div className="p-5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Enviados (7d)</div>
-                  <div className="mt-2 font-mono text-3xl font-semibold text-white">{sevenDays.totais.env}</div>
-                </div>
-                <div className="p-5">
-                  <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                    <span>Liberados (7d)</span>
-                    <span className="font-mono text-emerald-400">{sevenDays.totais.taxaLib}%</span>
+            {/* ================= ABA MENSAL ================= */}
+            {tab === 'mensal' && (
+              <motion.div
+                key="tab-mensal"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="space-y-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-xl font-semibold tracking-tight text-white">
+                      Consolidado Mensal · {monthly.monthKey}
+                    </h1>
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      Dia {monthly.diasDecorridos} de {monthly.diasNoMes} · Projeção baseada no ritmo médio diário
+                    </p>
                   </div>
-                  <div className="mt-2 font-mono text-3xl font-semibold text-white">{sevenDays.totais.lib}</div>
-                </div>
-                <div className="p-5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Rodou (7d)</div>
-                  <div className="mt-2 font-mono text-3xl font-semibold text-white">{sevenDays.totais.rod}</div>
-                </div>
-                <div className="p-5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Custo / Enviado</div>
-                  <div className="mt-2 font-mono text-2xl font-semibold text-white">{formatBRL(custoPorEnvSem)}</div>
-                </div>
-              </div>
 
-              <div className="surface-card rounded-xl p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-white">Evolução Diária</h3>
-                  <div className="flex items-center gap-4 text-xs text-zinc-400">
-                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados</span>
-                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados</span>
-                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-zinc-600" /> Rodou</span>
-                  </div>
-                </div>
-                <div className="h-72 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={sevenDays.serieDiaria} barGap={4}>
-                      <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
-                      <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-                      <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
-                      <Bar dataKey="env" name="Enviados" fill="#0A66FF" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="lib" name="Liberados" fill="#10B981" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="rod" name="Rodou" fill="#52525B" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#111114] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMonth(shiftMonth(activeMonth, -1))}
+                        className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="month"
+                        value={activeMonth}
+                        onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                        className="bg-transparent px-2 font-mono text-xs text-white focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMonth(shiftMonth(activeMonth, 1))}
+                        disabled={activeMonth >= data.hoje.slice(0, 7)}
+                        className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
 
-              <div className="grid gap-5 lg:grid-cols-2">
-                <PrecisionTable
-                  title="Por Região (7 dias)"
-                  colLabel="Região"
-                  rows={sevenDays.porRegiao}
-                  totais={sevenDays.totais}
-                  rodLabel="Rodou"
-                />
-                <PrecisionTable
-                  title="Por Atendente (7 dias)"
-                  colLabel="Atendente"
-                  rows={sevenDays.porAtendente}
-                  totais={sevenDays.totais}
-                  rodLabel="Rodou"
-                  showAvatar
-                />
-              </div>
-            </motion.div>
-          )}
-
-          {/* ================= ABA MENSAL ================= */}
-          {tab === 'mensal' && (
-            <motion.div
-              key="tab-mensal"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="space-y-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#111114] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMonth(shiftMonth(activeMonth, -1))}
-                      className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-                      title="Mês anterior"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </button>
-                    <input
-                      type="month"
-                      value={activeMonth}
-                      onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                      className="bg-transparent px-2 font-mono text-xs text-white focus:outline-none"
+                    <SegmentedControl
+                      layoutId="dt-base"
+                      value={useDt1 ? 'dt1' : 'dtenv'}
+                      onChange={(v) => setUseDt1(v === 'dt1')}
+                      options={[
+                        { value: 'dtenv', label: 'Base: DT A ENVIAR' },
+                        { value: 'dt1', label: 'Base: DT 1' },
+                      ]}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMonth(shiftMonth(activeMonth, 1))}
-                      disabled={activeMonth >= data.hoje.slice(0, 7)}
-                      className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
-                      title="Próximo mês"
-                    >
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
                   </div>
+                </div>
 
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <SpotlightCard className="p-5">
+                    <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                      <span>Enviados no Mês</span>
+                      <span className="font-mono text-zinc-500">{monthly.mediaDiaria.env}/dia</span>
+                    </div>
+                    <div className="mt-2 font-mono text-4xl font-semibold text-white">{monthly.totais.env}</div>
+                    <div className="mt-2 text-xs text-zinc-500">
+                      Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.env}</span>
+                    </div>
+                  </SpotlightCard>
+
+                  <SpotlightCard className="flex items-center justify-between p-5">
+                    <div>
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                        Liberados no Mês
+                      </div>
+                      <div className="mt-2 font-mono text-4xl font-semibold text-white">{monthly.totais.lib}</div>
+                      <div className="mt-2 text-xs text-zinc-500">
+                        Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.lib}</span>
+                      </div>
+                    </div>
+                    <RadialGauge percent={monthly.totais.taxaLib} size={66} strokeWidth={5} color="#10B981" />
+                  </SpotlightCard>
+
+                  <SpotlightCard className="p-5">
+                    <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                      <span>Rodou no Mês</span>
+                      <span className="font-mono text-zinc-500">{monthly.mediaDiaria.rod}/dia</span>
+                    </div>
+                    <div className="mt-2 font-mono text-4xl font-semibold text-white">{monthly.totais.rod}</div>
+                    <div className="mt-2 text-xs text-zinc-500">
+                      Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.rod}</span>
+                    </div>
+                  </SpotlightCard>
+                </div>
+
+                <TelemetryChart
+                  title={`Ritmo Diário · ${monthly.monthKey}`}
+                  data={monthly.serieDiaria}
+                  kind={chartKind}
+                  onKindChange={setChartKind}
+                  layoutId="month-chart-kind"
+                  height={270}
+                />
+
+                <div className="grid gap-5 xl:grid-cols-2">
+                  <PrecisionTable
+                    title="Por Região (Mês)"
+                    colLabel="Região"
+                    rows={monthly.porRegiao}
+                    totais={monthly.totais}
+                    rodLabel="Rodou"
+                  />
+                  <PrecisionTable
+                    title="Por Atendente (Mês)"
+                    colLabel="Atendente"
+                    rows={monthly.porAtendente}
+                    totais={monthly.totais}
+                    rodLabel="Rodou"
+                    showAvatar
+                  />
+                </div>
+              </motion.div>
+            )}
+
+            {/* ================= ABA LEADS IFOOD ================= */}
+            {tab === 'ifood' && (
+              <motion.div
+                key="tab-ifood"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="space-y-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-xl font-semibold tracking-tight text-white">
+                      Situação iFood · Últimos {ifood.days} dias ({ifood.total} leads)
+                    </h1>
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      Criados na pipeline Status entre {formatDateBR(ifood.inicio)} e {formatDateBR(ifood.fim)}
+                    </p>
+                  </div>
                   <SegmentedControl
-                    layoutId="dt-base"
-                    value={useDt1 ? 'dt1' : 'dtenv'}
-                    onChange={(v) => setUseDt1(v === 'dt1')}
+                    layoutId="ifood-days"
+                    value={ifoodDays}
+                    onChange={setIfoodDays}
                     options={[
-                      { value: 'dtenv', label: 'Base: DT A ENVIAR' },
-                      { value: 'dt1', label: 'Base: DT 1' },
+                      { value: '14', label: '14 dias' },
+                      { value: '30', label: '30 dias' },
                     ]}
                   />
                 </div>
 
-                <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-1.5">
-                  <span className="text-xs text-zinc-400">Custo do mês (R$)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={custoMesInput}
-                    onChange={(e) => setCustoMesInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && saveMonthCost()}
-                    className="w-28 rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-1 text-right font-mono text-xs text-white"
-                  />
-                  <button
-                    onClick={saveMonthCost}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                      isMesCostDirty
-                        ? 'bg-[#0A66FF] text-white hover:brightness-110'
-                        : 'bg-white/[0.07] text-zinc-300 hover:bg-white/[0.12]'
-                    }`}
-                  >
-                    Salvar
-                  </button>
-                </div>
-              </div>
-
-              <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-                <div className="p-5">
-                  <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                    <span>Enviados no Mês</span>
-                    <span className="font-mono text-zinc-500">{monthly.mediaDiaria.env}/dia</span>
-                  </div>
-                  <div className="mt-2 font-mono text-3xl font-semibold text-white">{monthly.totais.env}</div>
-                  <div className="mt-1.5 text-xs text-zinc-500">
-                    Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.env}</span>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                    <span>Liberados no Mês</span>
-                    <span className="font-mono text-emerald-400">{monthly.totais.taxaLib}%</span>
-                  </div>
-                  <div className="mt-2 font-mono text-3xl font-semibold text-white">{monthly.totais.lib}</div>
-                  <div className="mt-1.5 text-xs text-zinc-500">
-                    Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.lib}</span>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                    <span>Rodou no Mês</span>
-                    <span className="font-mono text-zinc-500">Dia {monthly.diasDecorridos}/{monthly.diasNoMes}</span>
-                  </div>
-                  <div className="mt-2 font-mono text-3xl font-semibold text-white">{monthly.totais.rod}</div>
-                  <div className="mt-1.5 text-xs text-zinc-500">
-                    Projeção: <span className="font-mono text-zinc-300">{monthly.projecao.rod}</span>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Custo / Enviado</div>
-                  <div className="mt-2 font-mono text-2xl font-semibold text-white">{formatBRL(custoPorEnvMes)}</div>
-                  <div className="mt-1.5 text-xs text-zinc-500">
-                    Por liberado: <span className="font-mono text-zinc-300">{formatBRL(custoPorLibMes)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="surface-card rounded-xl p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-white">Ritmo Diário · {monthly.monthKey}</h3>
-                  <div className="flex items-center gap-4 text-xs text-zinc-400">
-                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados</span>
-                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados</span>
-                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-zinc-600" /> Rodou</span>
-                  </div>
-                </div>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={monthly.serieDiaria}>
-                      <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
-                      <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-                      <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
-                      <Bar dataKey="env" name="Enviados" fill="#0A66FF" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="lib" name="Liberados" fill="#10B981" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="rod" name="Rodou" fill="#52525B" radius={[3, 3, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              <div className="grid gap-5 lg:grid-cols-2">
-                <PrecisionTable
-                  title="Por Região (Mês)"
-                  colLabel="Região"
-                  rows={monthly.porRegiao}
-                  totais={monthly.totais}
-                  rodLabel="Rodou"
-                />
-                <PrecisionTable
-                  title="Por Atendente (Mês)"
-                  colLabel="Atendente"
-                  rows={monthly.porAtendente}
-                  totais={monthly.totais}
-                  rodLabel="Rodou"
-                  showAvatar
-                />
-              </div>
-            </motion.div>
-          )}
-
-          {/* ================= ABA LEADS IFOOD ================= */}
-          {tab === 'ifood' && (
-            <motion.div
-              key="tab-ifood"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="space-y-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-base font-semibold tracking-tight text-white">
-                    Situação iFood · Últimos {ifood.days} dias ({ifood.total} leads)
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    Criados na pipeline Status entre {formatDateBR(ifood.inicio)} e {formatDateBR(ifood.fim)}
-                  </p>
-                </div>
-                <SegmentedControl
-                  layoutId="ifood-days"
-                  value={ifoodDays}
-                  onChange={setIfoodDays}
-                  options={[
-                    { value: '14', label: '14 dias' },
-                    { value: '30', label: '30 dias' },
-                  ]}
-                />
-              </div>
-
-              <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0">
-                {ifood.porCategoria.map((c) => (
-                  <div key={c.categoria} className="p-4">
-                    <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-zinc-400">
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.cor }} />
-                      <span className="truncate">{c.categoria}</span>
+                <div className="surface-card grid divide-y divide-white/[0.07] overflow-hidden rounded-xl sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0">
+                  {ifood.porCategoria.map((c) => (
+                    <div key={c.categoria} className="p-4">
+                      <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-zinc-400">
+                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.cor }} />
+                        <span className="truncate">{c.categoria}</span>
+                      </div>
+                      <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
+                        {c.count}
+                      </div>
+                      <ConversionBar percent={c.pct} color={c.cor} className="mt-2" />
+                      <div className="mt-1 font-mono text-[11px] text-zinc-500">{c.pct}%</div>
                     </div>
-                    <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
-                      {c.count}
+                  ))}
+                </div>
+
+                <SpotlightCard className="p-5">
+                  <h3 className="mb-4 text-sm font-semibold text-white">Distribuição Diária</h3>
+                  <div className="h-72 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={ifood.serieDiaria}>
+                        <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+                        <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                        <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
+                        {CATEGORIAS_IFOOD.map((cat) => (
+                          <Bar key={cat} dataKey={cat} stackId="a" fill={CORES_IFOOD[cat]} />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </SpotlightCard>
+
+                <div className="grid gap-5 xl:grid-cols-2">
+                  <SpotlightCard className="p-5">
+                    <h3 className="mb-4 text-sm font-semibold text-white">Por Região × Situação iFood</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-xs tabular-nums">
+                        <thead>
+                          <tr className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                            <th className="pb-2 text-left">Região</th>
+                            <th className="pb-2 text-center">Sem conta</th>
+                            <th className="pb-2 text-center">Nuvem</th>
+                            <th className="pb-2 text-center">Sou OL</th>
+                            <th className="pb-2 text-center">Fila</th>
+                            <th className="pb-2 text-right">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.05]">
+                          {ifood.porRegiao.map((r) => (
+                            <tr key={r.regiao} className="hover:bg-white/[0.02]">
+                              <td className="py-2 font-medium text-zinc-200">{r.regiao}</td>
+                              <td className="py-2 text-center font-mono text-zinc-300">{r.porCat['Não tenho conta no IFood'] || 0}</td>
+                              <td className="py-2 text-center font-mono text-zinc-300">{r.porCat['Nuvem'] || 0}</td>
+                              <td className="py-2 text-center font-mono text-emerald-400">{r.porCat['Sou OL'] || 0}</td>
+                              <td className="py-2 text-center font-mono text-amber-300">{r.porCat['Fila de espera'] || 0}</td>
+                              <td className="py-2 text-right font-mono font-semibold text-white">{r.total}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                    <ConversionBar percent={c.pct} color={c.cor} className="mt-2" />
-                    <div className="mt-1 font-mono text-[11px] text-zinc-500">{c.pct}%</div>
-                  </div>
-                ))}
-              </div>
+                  </SpotlightCard>
 
-              <div className="surface-card rounded-xl p-5">
-                <h3 className="mb-4 text-sm font-semibold text-white">Distribuição Diária</h3>
-                <div className="h-72 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={ifood.serieDiaria}>
-                      <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
-                      <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-                      <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={CHART_TOOLTIP_STYLE} />
-                      {CATEGORIAS_IFOOD.map((cat) => (
-                        <Bar key={cat} dataKey={cat} stackId="a" fill={CORES_IFOOD[cat]} />
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Breakdown por Região e por Atendente */}
-              <div className="grid gap-5 lg:grid-cols-2">
-                <div className="surface-card rounded-xl p-5">
-                  <h3 className="mb-4 text-sm font-semibold text-white">Por Região × Situação iFood</h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-xs tabular-nums">
-                      <thead>
-                        <tr className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                          <th className="pb-2 text-left">Região</th>
-                          <th className="pb-2 text-center">Sem conta</th>
-                          <th className="pb-2 text-center">Nuvem</th>
-                          <th className="pb-2 text-center">Sou OL</th>
-                          <th className="pb-2 text-center">Fila</th>
-                          <th className="pb-2 text-right">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.05]">
-                        {ifood.porRegiao.map((r) => (
-                          <tr key={r.regiao} className="hover:bg-white/[0.02]">
-                            <td className="py-2 font-medium text-zinc-200">{r.regiao}</td>
-                            <td className="py-2 text-center font-mono text-zinc-300">{r.porCat['Não tenho conta no IFood'] || 0}</td>
-                            <td className="py-2 text-center font-mono text-zinc-300">{r.porCat['Nuvem'] || 0}</td>
-                            <td className="py-2 text-center font-mono text-emerald-400">{r.porCat['Sou OL'] || 0}</td>
-                            <td className="py-2 text-center font-mono text-amber-300">{r.porCat['Fila de espera'] || 0}</td>
-                            <td className="py-2 text-right font-mono font-semibold text-white">{r.total}</td>
+                  <SpotlightCard className="p-5">
+                    <h3 className="mb-4 text-sm font-semibold text-white">Por Atendente × Situação iFood</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-xs tabular-nums">
+                        <thead>
+                          <tr className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                            <th className="pb-2 text-left">Atendente</th>
+                            <th className="pb-2 text-center">Sem conta</th>
+                            <th className="pb-2 text-center">Nuvem</th>
+                            <th className="pb-2 text-center">Sou OL</th>
+                            <th className="pb-2 text-center">Fila</th>
+                            <th className="pb-2 text-right">Total</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.05]">
+                          {ifood.porAtendente.map((a) => (
+                            <tr key={a.atendente} className="hover:bg-white/[0.02]">
+                              <td className="py-2 font-medium text-zinc-200">{a.atendente}</td>
+                              <td className="py-2 text-center font-mono text-zinc-300">{a.porCat['Não tenho conta no IFood'] || 0}</td>
+                              <td className="py-2 text-center font-mono text-zinc-300">{a.porCat['Nuvem'] || 0}</td>
+                              <td className="py-2 text-center font-mono text-emerald-400">{a.porCat['Sou OL'] || 0}</td>
+                              <td className="py-2 text-center font-mono text-amber-300">{a.porCat['Fila de espera'] || 0}</td>
+                              <td className="py-2 text-right font-mono font-semibold text-white">{a.total}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </SpotlightCard>
                 </div>
+              </motion.div>
+            )}
 
-                <div className="surface-card rounded-xl p-5">
-                  <h3 className="mb-4 text-sm font-semibold text-white">Por Atendente × Situação iFood</h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-xs tabular-nums">
-                      <thead>
-                        <tr className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                          <th className="pb-2 text-left">Atendente</th>
-                          <th className="pb-2 text-center">Sem conta</th>
-                          <th className="pb-2 text-center">Nuvem</th>
-                          <th className="pb-2 text-center">Sou OL</th>
-                          <th className="pb-2 text-center">Fila</th>
-                          <th className="pb-2 text-right">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.05]">
-                        {ifood.porAtendente.map((a) => (
-                          <tr key={a.atendente} className="hover:bg-white/[0.02]">
-                            <td className="py-2 font-medium text-zinc-200">{a.atendente}</td>
-                            <td className="py-2 text-center font-mono text-zinc-300">{a.porCat['Não tenho conta no IFood'] || 0}</td>
-                            <td className="py-2 text-center font-mono text-zinc-300">{a.porCat['Nuvem'] || 0}</td>
-                            <td className="py-2 text-center font-mono text-emerald-400">{a.porCat['Sou OL'] || 0}</td>
-                            <td className="py-2 text-center font-mono text-amber-300">{a.porCat['Fila de espera'] || 0}</td>
-                            <td className="py-2 text-right font-mono font-semibold text-white">{a.total}</td>
-                          </tr>
+            {/* ================= ABA BASE DE LEADS ================= */}
+            {tab === 'base' && (
+              <motion.div
+                key="tab-base"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+              >
+                <SpotlightCard className="p-5">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                        <input
+                          value={search}
+                          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                          placeholder="Buscar nome, telefone, código…"
+                          className="w-60 rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-zinc-600 focus:border-[#0A66FF] focus:outline-none"
+                        />
+                      </div>
+                      <select
+                        value={filterEtapa}
+                        onChange={(e) => { setFilterEtapa(e.target.value); setPage(1); }}
+                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                      >
+                        <option value="">Todas etapas</option>
+                        {data.stages.map((s) => (
+                          <option key={s.id} value={s.name}>{s.name}</option>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
+                      </select>
+                      <select
+                        value={filterRegiao}
+                        onChange={(e) => { setFilterRegiao(e.target.value); setPage(1); }}
+                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                      >
+                        <option value="">Todas regiões</option>
+                        {uniqueRegioes.map((r) => (
+                          <option key={r} value={r}>{r}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={filterAtendente}
+                        onChange={(e) => { setFilterAtendente(e.target.value); setPage(1); }}
+                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                      >
+                        <option value="">Todos atendentes</option>
+                        {uniqueAtendentes.map((a) => (
+                          <option key={a} value={a}>{a}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={filterIfood}
+                        onChange={(e) => { setFilterIfood(e.target.value); setPage(1); }}
+                        className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
+                      >
+                        <option value="">Situação iFood</option>
+                        {CATEGORIAS_IFOOD.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                      {activeFiltersCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={clearBaseFilters}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.08]"
+                        >
+                          <X className="h-3 w-3" />
+                          <span>Limpar ({activeFiltersCount})</span>
+                        </button>
+                      )}
+                    </div>
 
-          {/* ================= ABA BASE DE LEADS ================= */}
-          {tab === 'base' && (
-            <motion.div
-              key="tab-base"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="surface-card rounded-xl p-5"
-            >
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-                    <input
-                      value={search}
-                      onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                      placeholder="Buscar nome, telefone, código…"
-                      className="w-60 rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-zinc-600 focus:border-[#0A66FF] focus:outline-none"
-                    />
-                  </div>
-                  <select
-                    value={filterEtapa}
-                    onChange={(e) => { setFilterEtapa(e.target.value); setPage(1); }}
-                    className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
-                  >
-                    <option value="">Todas etapas</option>
-                    {data.stages.map((s) => (
-                      <option key={s.id} value={s.name}>{s.name}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={filterRegiao}
-                    onChange={(e) => { setFilterRegiao(e.target.value); setPage(1); }}
-                    className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
-                  >
-                    <option value="">Todas regiões</option>
-                    {uniqueRegioes.map((r) => (
-                      <option key={r} value={r}>{r}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={filterAtendente}
-                    onChange={(e) => { setFilterAtendente(e.target.value); setPage(1); }}
-                    className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
-                  >
-                    <option value="">Todos atendentes</option>
-                    {uniqueAtendentes.map((a) => (
-                      <option key={a} value={a}>{a}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={filterIfood}
-                    onChange={(e) => { setFilterIfood(e.target.value); setPage(1); }}
-                    className="rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200"
-                  >
-                    <option value="">Situação iFood</option>
-                    {CATEGORIAS_IFOOD.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                  {activeFiltersCount > 0 && (
                     <button
-                      type="button"
-                      onClick={clearBaseFilters}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.08]"
+                      onClick={exportCSV}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white hover:bg-white/[0.08]"
                     >
-                      <X className="h-3 w-3" />
-                      <span>Limpar ({activeFiltersCount})</span>
+                      <Download className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>Exportar CSV ({filteredLeads.length})</span>
                     </button>
-                  )}
-                </div>
+                  </div>
 
-                <button
-                  onClick={exportCSV}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white hover:bg-white/[0.08]"
-                >
-                  <Download className="h-3.5 w-3.5 text-zinc-400" />
-                  <span>Exportar CSV ({filteredLeads.length})</span>
-                </button>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-white/[0.08] text-left font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-                      <th className="py-2.5 pr-3">Cód</th>
-                      <th className="py-2.5 pr-3">Lead</th>
-                      <th className="py-2.5 pr-3">Telefone</th>
-                      <th className="py-2.5 pr-3">Atendente</th>
-                      <th className="py-2.5 pr-3">Região</th>
-                      <th className="py-2.5 pr-3">Etapa</th>
-                      <th className="py-2.5 pr-3">Rodando</th>
-                      <th className="py-2.5 pr-3">DT Enviar</th>
-                      <th className="py-2.5 pr-3">Liberado</th>
-                      <th className="py-2.5 pr-3">Rodou</th>
-                      <th className="py-2.5">iFood</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05] tabular-nums">
-                    {pagedLeads.map((l) => (
-                      <tr key={l.lead_id} className="transition-colors hover:bg-white/[0.02]">
-                        <td className="py-2 pr-3 font-mono text-zinc-500">{l.code ?? '—'}</td>
-                        <td className="max-w-[190px] truncate py-2 pr-3 font-medium text-zinc-100">{l.lead_name}</td>
-                        <td className="py-2 pr-3 font-mono text-zinc-400">
-                          {l.phone ? (
-                            <button
-                              type="button"
-                              onClick={() => copyPhone(l.lead_id, l.phone)}
-                              className="group inline-flex items-center gap-1.5 hover:text-white"
-                              title="Copiar telefone"
-                            >
-                              <span>{l.phone}</span>
-                              {copiedPhoneId === l.lead_id ? (
-                                <Check className="h-3 w-3 text-emerald-400" />
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-white/[0.08] text-left font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                          <th className="py-2.5 pr-3">Cód</th>
+                          <th className="py-2.5 pr-3">Lead</th>
+                          <th className="py-2.5 pr-3">Telefone</th>
+                          <th className="py-2.5 pr-3">Atendente</th>
+                          <th className="py-2.5 pr-3">Região</th>
+                          <th className="py-2.5 pr-3">Etapa</th>
+                          <th className="py-2.5 pr-3">Rodando</th>
+                          <th className="py-2.5 pr-3">DT Enviar</th>
+                          <th className="py-2.5 pr-3">Liberado</th>
+                          <th className="py-2.5 pr-3">Rodou</th>
+                          <th className="py-2.5">iFood</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05] tabular-nums">
+                        {pagedLeads.map((l) => (
+                          <tr key={l.lead_id} className="transition-colors hover:bg-white/[0.02]">
+                            <td className="py-2 pr-3 font-mono text-zinc-500">{l.code ?? '—'}</td>
+                            <td className="max-w-[190px] truncate py-2 pr-3 font-medium text-zinc-100">{l.lead_name}</td>
+                            <td className="py-2 pr-3 font-mono text-zinc-400">
+                              {l.phone ? (
+                                <button
+                                  type="button"
+                                  onClick={() => copyPhone(l.lead_id, l.phone)}
+                                  className="group inline-flex items-center gap-1.5 hover:text-white"
+                                  title="Copiar telefone"
+                                >
+                                  <span>{l.phone}</span>
+                                  {copiedPhoneId === l.lead_id ? (
+                                    <Check className="h-3 w-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-60" />
+                                  )}
+                                </button>
                               ) : (
-                                <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-60" />
+                                '—'
                               )}
-                            </button>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="py-2 pr-3 text-zinc-300">{l.attendant}</td>
-                        <td className="py-2 pr-3 text-zinc-300">{l.regiao}</td>
-                        <td className="py-2 pr-3">
-                          <span className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-                            {l.etapa}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-3">
-                          {l.rodando ? (
-                            <span
-                              className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                                l.rodando.toLowerCase() === 'sim'
-                                  ? 'bg-emerald-500/10 text-emerald-400'
-                                  : 'bg-white/[0.04] text-zinc-400'
-                              }`}
-                            >
-                              {l.rodando}
-                            </span>
-                          ) : (
-                            <span className="text-zinc-700">—</span>
-                          )}
-                        </td>
-                        <td className="py-2 pr-3 font-mono text-zinc-200">{formatDateBR(l.dt_enviar)}</td>
-                        <td className="py-2 pr-3 font-mono text-emerald-400">{formatDateBR(l.liberado_dia)}</td>
-                        <td className="py-2 pr-3 font-mono text-zinc-400">{formatDateBR(l.rodou_dia)}</td>
-                        <td className="py-2 text-zinc-400">{l.categoria_ifood}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                            </td>
+                            <td className="py-2 pr-3 text-zinc-300">{l.attendant}</td>
+                            <td className="py-2 pr-3 text-zinc-300">{l.regiao}</td>
+                            <td className="py-2 pr-3">
+                              <span className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                                {l.etapa}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-3">
+                              {l.rodando ? (
+                                <span
+                                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                                    l.rodando.toLowerCase() === 'sim'
+                                      ? 'bg-emerald-500/10 text-emerald-400'
+                                      : 'bg-white/[0.04] text-zinc-400'
+                                  }`}
+                                >
+                                  {l.rodando}
+                                </span>
+                              ) : (
+                                <span className="text-zinc-700">—</span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 font-mono text-zinc-200">{formatDateBR(l.dt_enviar)}</td>
+                            <td className="py-2 pr-3 font-mono text-emerald-400">{formatDateBR(l.liberado_dia)}</td>
+                            <td className="py-2 pr-3 font-mono text-zinc-400">{formatDateBR(l.rodou_dia)}</td>
+                            <td className="py-2 text-zinc-400">{l.categoria_ifood}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
 
-              <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
-                <span>
-                  Mostrando {pagedLeads.length} de {filteredLeads.length} leads
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="rounded-md border border-white/[0.08] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.05] disabled:opacity-30"
-                  >
-                    Anterior
-                  </button>
-                  <span className="font-mono text-zinc-400">
-                    {Math.min(page, totalPages)} / {totalPages}
-                  </span>
-                  <button
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="rounded-md border border-white/[0.08] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.05] disabled:opacity-30"
-                  >
-                    Próxima
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
+                  <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
+                    <span>
+                      Mostrando {pagedLeads.length} de {filteredLeads.length} leads
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="rounded-md border border-white/[0.08] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.05] disabled:opacity-30"
+                      >
+                        Anterior
+                      </button>
+                      <span className="font-mono text-zinc-400">
+                        {Math.min(page, totalPages)} / {totalPages}
+                      </span>
+                      <button
+                        disabled={page >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        className="rounded-md border border-white/[0.08] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.05] disabled:opacity-30"
+                      >
+                        Próxima
+                      </button>
+                    </div>
+                  </div>
+                </SpotlightCard>
+              </motion.div>
+            )}
+
+            {/* ================= ABA CONFIGURAR TV (MODULAR) ================= */}
+            {tab === 'tv-builder' && (
+              <motion.div
+                key="tab-tv-builder"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+              >
+                <TvBuilder initialConfig={data.tvConfig} onSaved={handleTvConfigSaved} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
     </div>
   );
 }
