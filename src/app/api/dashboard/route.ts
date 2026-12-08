@@ -9,7 +9,10 @@ import {
   computeOperationalInsights,
   computeRecentActivity,
   computeSevenDaysSummary,
+  computeSlaRadar,
   computeStageFunnel,
+  computeSubpracaModalSummary,
+  computeWeekOverWeek,
   todaySP,
 } from '@/lib/domain';
 import { createServerReadClient, fetchAllPipelineLeadsFromDB } from '@/lib/supabase-server';
@@ -47,7 +50,7 @@ export async function GET(request: Request) {
       periodCosts[String(row.period_key)] = Number(row.custo || 0);
     }
 
-    const syncState: SyncState = (syncRes.data as SyncState) || {
+    const rawSync: SyncState = (syncRes.data as SyncState) || {
       id: 'main',
       status: 'idle',
       in_progress: false,
@@ -64,6 +67,16 @@ export async function GET(request: Request) {
       updated_at: new Date().toISOString(),
     };
 
+    // Proteção contra lock travado (>3 min sem finalizar)
+    const isStaleLock =
+      rawSync.in_progress &&
+      !!rawSync.started_at &&
+      Date.now() - new Date(rawSync.started_at).getTime() > 180_000;
+
+    const syncState: SyncState = isStaleLock
+      ? { ...rawSync, in_progress: false, status: 'ok' }
+      : rawSync;
+
     const stages = (stagesRes.data || []) as PipelineStage[];
     const tvConfig = sanitizeTvConfig(tvCfgRes.data?.config);
 
@@ -79,6 +92,9 @@ export async function GET(request: Request) {
     const recentActivity = computeRecentActivity(leads, hoje, 14);
     const heatmap = computeHeatmapDays(leads, hoje, 84);
     const leadTime = computeLeadTimeMetrics(leads, addDaysISO(hoje, -29), hoje);
+    const slaRadar = computeSlaRadar(leads, hoje);
+    const subpracaModal = computeSubpracaModalSummary(leads, hoje, 30);
+    const weekOverWeek = computeWeekOverWeek(leads, hoje);
     const insights = computeOperationalInsights(
       daySummary.totais.env > 0 ? daySummary.porAtendente : sevenDays.porAtendente,
       daySummary.totais.env > 0 ? daySummary.porRegiao : sevenDays.porRegiao,
@@ -99,6 +115,9 @@ export async function GET(request: Request) {
         heatmap,
         leadTime,
         insights,
+        slaRadar,
+        subpracaModal,
+        weekOverWeek,
         tvConfig,
         custoDia,
         custoSemana,
@@ -121,6 +140,9 @@ export async function GET(request: Request) {
       heatmap,
       leadTime,
       insights,
+      slaRadar,
+      subpracaModal,
+      weekOverWeek,
       tvConfig,
       custoDia,
       custoSemana,

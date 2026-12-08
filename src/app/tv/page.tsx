@@ -18,10 +18,16 @@ import {
 import { TvKpiCard, TvPanelWidget } from '@/components/tv/TvWidgets';
 import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
 import { EntregoLogo } from '@/components/ui/EntregoLogo';
-import { LiveStatusPill } from '@/components/ui/LiveStatusPill';
+import { SyncTelemetryControl } from '@/components/ui/SyncTelemetryControl';
 import { isBusinessHoursSP } from '@/lib/domain';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
-import { DEFAULT_TV_CONFIG, sanitizeTvConfig, type TvConfig, type TvPanelId } from '@/lib/tv-config';
+import {
+  DEFAULT_TV_CONFIG,
+  sanitizeTvConfig,
+  type TvConfig,
+  type TvPanelRowSpan,
+  type TvPanelSpan,
+} from '@/lib/tv-config';
 import type { DashboardTVPayload } from '@/lib/types';
 
 function playSubtleChime() {
@@ -50,36 +56,34 @@ function playSubtleChime() {
   }
 }
 
-function formatTimeSP(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+const COL_SPAN_CLASS: Record<TvPanelSpan, string> = {
+  3: 'col-span-3',
+  4: 'col-span-4',
+  6: 'col-span-6',
+  8: 'col-span-8',
+  9: 'col-span-9',
+  12: 'col-span-12',
+};
 
-function kpiGridColsClass(count: number): string {
+const ROW_SPAN_CLASS: Record<TvPanelRowSpan, string> = {
+  1: 'row-span-1',
+  2: 'row-span-2',
+};
+
+function kpiGridColsClass(count: number, layout: TvConfig['kpiLayout']): string {
+  if (layout === 'hero-first' && count >= 2) {
+    if (count === 2) return 'grid-cols-[1.5fr_1fr]';
+    if (count === 3) return 'grid-cols-[1.5fr_1fr_1fr]';
+    if (count === 4) return 'grid-cols-[1.55fr_1fr_1fr_1fr]';
+    if (count === 5) return 'grid-cols-[1.5fr_1fr_1fr_1fr_1fr]';
+    return 'grid-cols-[1.45fr_1fr_1fr_1fr_1fr_1fr]';
+  }
   if (count <= 1) return 'grid-cols-1';
   if (count === 2) return 'grid-cols-2';
   if (count === 3) return 'grid-cols-3';
   if (count === 4) return 'grid-cols-4';
   if (count === 5) return 'grid-cols-5';
   return 'grid-cols-6';
-}
-
-function panelGridClass(panels: TvPanelId[]): string {
-  const n = panels.length;
-  if (n <= 1) return 'grid-cols-1';
-  if (n === 2) {
-    if (panels[0] === 'panel_evolucao_7d') return 'grid-cols-[1.3fr_0.7fr]';
-    if (panels[1] === 'panel_evolucao_7d') return 'grid-cols-[0.7fr_1.3fr]';
-    return 'grid-cols-2';
-  }
-  if (n === 3) return 'grid-cols-[1.12fr_1.03fr_0.85fr]';
-  return 'grid-cols-2 grid-rows-2';
 }
 
 export default function TVPage() {
@@ -179,12 +183,12 @@ export default function TVPage() {
     return () => clearInterval(id);
   }, []);
 
-  // Supabase Realtime: ouve dados (sync_state) E layout modular (tv_layout_config)!
+  // Supabase Realtime: ouve dados (sync_state) E layout 12-col (tv_layout_config)
   useEffect(() => {
     fetchTV();
     const sb = getSupabaseBrowserClient();
     const channel = sb
-      .channel('tv-modular-realtime')
+      .channel('tv-studio-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => fetchTV())
       .on(
         'postgres_changes',
@@ -224,7 +228,7 @@ export default function TVPage() {
     return () => clearInterval(id);
   }, [data?.syncState?.in_progress, data?.syncState?.last_full_sync_at, triggerSync]);
 
-  const hasSecondSlide = tvConfig.mode === 'carousel' && tvConfig.slide2Panels.length > 0;
+  const hasSecondSlide = tvConfig.mode === 'carousel' && tvConfig.slide2Slots.length > 0;
   const activeSlide: 0 | 1 = hasSecondSlide ? slide : 0;
   const carouselActive = hasSecondSlide && !carouselPaused;
 
@@ -236,7 +240,6 @@ export default function TVPage() {
     return () => clearInterval(id);
   }, [carouselActive, tvConfig.carouselIntervalSec]);
 
-  // Paginação global da fila
   useEffect(() => {
     const id = setInterval(() => setQueuePage((p) => p + 1), 8000);
     return () => clearInterval(id);
@@ -253,7 +256,7 @@ export default function TVPage() {
       <div className="relative flex h-screen w-screen flex-col items-center justify-center gap-6 bg-[#09090B]">
         <BrandAmbientBackground variant="tv" intensity={tvConfig.ambientIntensity} />
         <EntregoLogo variant="full" className="relative z-10 h-10" />
-        <p className="relative z-10 font-mono text-xs tracking-widest text-zinc-500 uppercase">
+        <p className="relative z-10 font-mono text-xs uppercase tracking-widest text-zinc-500">
           {error ? `Reconectando · ${error}` : 'Inicializando telemetria ao vivo…'}
         </p>
       </div>
@@ -261,13 +264,56 @@ export default function TVPage() {
   }
 
   const { syncState } = data;
-  const lastUpdateIso =
-    syncState.last_webhook_at &&
-    (!syncState.last_full_sync_at || syncState.last_webhook_at > syncState.last_full_sync_at)
-      ? syncState.last_webhook_at
-      : syncState.last_full_sync_at;
+  const activeSlots = activeSlide === 0 ? tvConfig.slide1Slots : tvConfig.slide2Slots;
 
-  const activePanels = activeSlide === 0 ? tvConfig.slide1Panels : tvConfig.slide2Panels;
+  // Detecta se a grade precisa de 2 linhas (soma de colSpan > 12 ou algum card com rowSpan=2)
+  const totalCols = activeSlots.reduce((s, slot) => s + slot.colSpan, 0);
+  const needsTwoRows = totalCols > 12 || activeSlots.some((s) => s.rowSpan === 2);
+
+  const gapClass =
+    tvConfig.density === 'compact'
+      ? 'gap-[0.85vw]'
+      : tvConfig.density === 'spacious'
+        ? 'gap-[1.7vw]'
+        : 'gap-[1.2vw]';
+
+  const bodyPadClass =
+    tvConfig.density === 'compact'
+      ? 'gap-[1.1vh] px-[1.8vw] py-[1.2vh]'
+      : tvConfig.density === 'spacious'
+        ? 'gap-[2vh] px-[3vw] py-[2vh]'
+        : 'gap-[1.4vh] px-[2.3vw] py-[1.5vh]';
+
+  const kpiBlock = tvConfig.kpis.length > 0 && tvConfig.kpiPosition !== 'hidden' && (
+    <div
+      className={
+        tvConfig.kpiLayout === 'minimal'
+          ? 'shrink-0 border-y border-white/[0.07] py-[0.4vh]'
+          : tvConfig.surfaceStyle === 'bezel'
+            ? 'bezel-shell shrink-0'
+            : tvConfig.surfaceStyle === 'glass'
+              ? 'shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101015]/55 backdrop-blur-md'
+              : 'shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0D0D11]/95'
+      }
+    >
+      <section
+        className={`grid divide-x divide-white/[0.07] overflow-hidden ${
+          tvConfig.kpiLayout !== 'minimal' && tvConfig.surfaceStyle === 'bezel' ? 'bezel-core' : ''
+        } ${kpiGridColsClass(tvConfig.kpis.length, tvConfig.kpiLayout)}`}
+      >
+        {tvConfig.kpis.map((kpiId, idx) => (
+          <TvKpiCard
+            key={kpiId}
+            id={kpiId}
+            data={data}
+            compact={tvConfig.kpis.length >= 5}
+            layout={tvConfig.kpiLayout}
+            isHero={tvConfig.kpiLayout === 'hero-first' && idx === 0}
+          />
+        ))}
+      </section>
+    </div>
+  );
 
   return (
     <div
@@ -295,12 +341,12 @@ export default function TVPage() {
       <AnimatePresence>
         {celebrating && (
           <motion.div
-            initial={{ opacity: 0, y: -16 }}
+            initial={{ opacity: 0, y: -14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            className="pointer-events-none fixed left-1/2 top-[2.2vh] z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-emerald-500/30 bg-[#111114]/95 px-5 py-2 text-[1.8vh] font-medium text-emerald-400 shadow-2xl"
+            exit={{ opacity: 0, y: -10 }}
+            className="pointer-events-none fixed left-1/2 top-[2vh] z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-lg border border-emerald-500/35 bg-[#101014]/95 px-5 py-2 font-mono text-[1.6vh] font-medium text-emerald-400 shadow-2xl"
           >
-            <CheckCircle2 className="h-[2vh] w-[2vh]" />
+            <CheckCircle2 className="h-[1.9vh] w-[1.9vh]" />
             <span>{celebrating}</span>
           </motion.div>
         )}
@@ -308,7 +354,7 @@ export default function TVPage() {
 
       {/* Dock flutuante no hover */}
       <div
-        className={`fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.1] bg-[#111114]/95 px-3 py-1.5 text-xs text-zinc-300 shadow-2xl backdrop-blur-md transition-opacity duration-300 ${
+        className={`fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-white/[0.1] bg-[#111114]/95 px-2.5 py-1.5 text-xs text-zinc-300 shadow-2xl backdrop-blur-md transition-opacity duration-300 ${
           showControls ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
@@ -316,7 +362,7 @@ export default function TVPage() {
           <>
             <button
               onClick={() => setSlide((s) => (s === 0 ? 1 : 0))}
-              className="flex items-center gap-1 rounded-full px-2.5 py-1 hover:bg-white/[0.07]"
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 hover:bg-white/[0.07]"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               <span className="font-mono text-[11px]">
@@ -326,7 +372,7 @@ export default function TVPage() {
             </button>
             <button
               onClick={() => setCarouselPaused((v) => !v)}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-white/[0.07]"
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 hover:bg-white/[0.07]"
             >
               {!carouselPaused ? (
                 <Pause className="h-3.5 w-3.5 text-emerald-400" />
@@ -340,7 +386,7 @@ export default function TVPage() {
         )}
         <button
           onClick={() => setSoundOverride(!effectiveSound)}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-white/[0.07]"
+          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 hover:bg-white/[0.07]"
         >
           {effectiveSound ? (
             <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -352,7 +398,7 @@ export default function TVPage() {
         <button
           onClick={() => triggerSync(true)}
           disabled={syncing}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-white/[0.07] disabled:opacity-40"
+          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 hover:bg-white/[0.07] disabled:opacity-40"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : ''}`} />
           <span>Sync</span>
@@ -360,107 +406,128 @@ export default function TVPage() {
         <div className="mx-1 h-3.5 w-px bg-white/[0.1]" />
         <Link
           href="/?tab=tv-builder"
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-white/[0.07]"
+          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 hover:bg-white/[0.07]"
         >
           <SlidersHorizontal className="h-3.5 w-3.5 text-[#0A66FF]" />
-          <span>Personalizar TV</span>
+          <span>Estúdio TV</span>
         </Link>
         <Link
           href="/"
-          className="flex items-center gap-1.5 rounded-full bg-[#0A66FF] px-3 py-1 font-medium text-white hover:brightness-110"
+          className="flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3 py-1 font-medium text-white hover:brightness-110"
         >
           <LayoutDashboard className="h-3.5 w-3.5" />
           <span>Painel</span>
         </Link>
       </div>
 
-      {/* HEADER EDITORIAL */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.07] px-[2.4vw] py-[1.4vh]">
-        <div className="flex items-center gap-[1.4vw]">
-          <EntregoLogo variant="full" className="h-[3.9vh] w-auto" />
-          <div className="h-[3vh] w-px bg-white/[0.1]" />
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-[2.05vh] font-semibold tracking-tight text-white">
-                Controle de Liberação
-              </h1>
-              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.15vh] text-zinc-400">
-                {hasSecondSlide ? `SLIDE 0${activeSlide + 1} / 02` : 'TELA ÚNICA'}
-              </span>
-            </div>
-            <p className="text-[1.25vh] tracking-wide text-zinc-500">
-              Operação Marketing · Entrego Itaim
-            </p>
-          </div>
+      {/* HEADER CONFIGURÁVEL (Editorial / Compacto / Minimalista) */}
+      <header
+        className={`relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.07] px-[2.3vw] ${
+          tvConfig.headerStyle === 'compact'
+            ? 'py-[0.95vh]'
+            : tvConfig.headerStyle === 'minimal'
+              ? 'py-[1.1vh]'
+              : 'py-[1.35vh]'
+        }`}
+      >
+        <div className="flex items-center gap-[1.3vw]">
+          <EntregoLogo
+            variant="full"
+            className={tvConfig.headerStyle === 'compact' ? 'h-[3vh] w-auto' : 'h-[3.7vh] w-auto'}
+          />
+          {tvConfig.headerStyle !== 'minimal' && (
+            <>
+              <div className="h-[2.8vh] w-px bg-white/[0.1]" />
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <h1
+                    className={`font-semibold tracking-tight text-white ${
+                      tvConfig.headerStyle === 'compact' ? 'text-[1.75vh]' : 'text-[2vh]'
+                    }`}
+                  >
+                    Controle de Liberação
+                  </h1>
+                  <span className="rounded border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.05vh] text-zinc-400">
+                    {hasSecondSlide ? `SLIDE 0${activeSlide + 1} / 02` : 'TELA ÚNICA'}
+                  </span>
+                </div>
+                {tvConfig.headerStyle === 'editorial' && (
+                  <p className="text-[1.2vh] tracking-wide text-zinc-500">
+                    Operação Marketing · Entrego Itaim
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
-        <div className="flex items-center gap-[1.8vw]">
-          <LiveStatusPill
+        <div className="flex items-center gap-[1.6vw]">
+          <SyncTelemetryControl
+            variant="tv"
             connected={realtimeConnected}
             syncing={syncState.in_progress || syncing}
             error={error}
-            updatedLabel={formatTimeSP(lastUpdateIso)}
-            className="px-3 py-1.5 text-[1.25vh]"
+            lastSyncIso={syncState.last_full_sync_at}
+            lastWebhookIso={syncState.last_webhook_at}
           />
           <div className="text-right">
-            <div className="font-mono text-[3.6vh] font-semibold leading-none tracking-tight tabular-nums text-white">
+            <div
+              className={`font-mono font-semibold leading-none tracking-tight tabular-nums text-white ${
+                tvConfig.headerStyle === 'compact' ? 'text-[3vh]' : 'text-[3.5vh]'
+              }`}
+            >
               {clock.hm}
-              <span className="text-[2vh] text-zinc-500">:{clock.sec}</span>
+              <span className="text-[1.85vh] text-zinc-500">:{clock.sec}</span>
             </div>
-            <div className="mt-[0.3vh] text-[1.25vh] capitalize text-zinc-500">{clock.data}</div>
+            {tvConfig.headerStyle !== 'compact' && (
+              <div className="mt-[0.3vh] text-[1.15vh] capitalize text-zinc-500">{clock.data}</div>
+            )}
           </div>
         </div>
       </header>
 
-      {/* BODY MODULAR */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-[1.5vh] px-[2.4vw] py-[1.6vh]">
-        {/* Faixa de KPIs configuráveis com Double-Bezel */}
-        {tvConfig.kpis.length > 0 && (
-          <div className="bezel-shell shrink-0">
-            <section
-              className={`bezel-core grid divide-x divide-white/[0.07] overflow-hidden ${kpiGridColsClass(
-                tvConfig.kpis.length
-              )}`}
-            >
-              {tvConfig.kpis.map((kpiId) => (
-                <TvKpiCard
-                  key={kpiId}
-                  id={kpiId}
-                  data={data}
-                  compact={tvConfig.kpis.length >= 5}
-                />
-              ))}
-            </section>
-          </div>
-        )}
+      {/* BODY MODULAR 12-COLUNAS */}
+      <div className={`relative z-10 flex min-h-0 flex-1 flex-col ${bodyPadClass}`}>
+        {tvConfig.kpiPosition === 'top' && kpiBlock}
 
-        {/* Área de Painéis Modulares com transição suave entre slides */}
+        {/* Bento Grid 12-Colunas real controlado no Estúdio do Admin */}
         <div className="min-h-0 flex-1">
           <AnimatePresence mode="wait">
             <motion.section
-              key={`slide-${activeSlide}-${activePanels.join(',')}`}
+              key={`slide-${activeSlide}-${activeSlots.map((s) => `${s.id}:${s.colSpan}x${s.rowSpan}`).join(',')}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
-              className={`grid h-full min-h-0 gap-[1.3vw] ${panelGridClass(activePanels)}`}
+              transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+              className={`grid h-full min-h-0 grid-cols-12 grid-flow-dense ${
+                needsTwoRows ? 'grid-rows-2' : 'grid-rows-1'
+              } ${gapClass}`}
             >
-              {activePanels.map((panelId) => (
-                <TvPanelWidget
-                  key={panelId}
-                  id={panelId}
-                  data={data}
-                  queuePage={queuePage}
-                />
+              {activeSlots.map((slot) => (
+                <div
+                  key={slot.id}
+                  className={`min-h-0 ${COL_SPAN_CLASS[slot.colSpan]} ${
+                    needsTwoRows ? ROW_SPAN_CLASS[slot.rowSpan] : 'row-span-1'
+                  }`}
+                >
+                  <TvPanelWidget
+                    slot={slot}
+                    surface={tvConfig.surfaceStyle}
+                    data={data}
+                    queuePage={queuePage}
+                  />
+                </div>
               ))}
             </motion.section>
           </AnimatePresence>
         </div>
 
+        {tvConfig.kpiPosition === 'bottom' && kpiBlock}
+
         {/* Ticker Operacional Discreto no Rodapé */}
         {tvConfig.showBottomTicker && data.insights && (
-          <footer className="flex shrink-0 items-center justify-between rounded-xl border border-white/[0.06] bg-[#111114]/75 px-[1.4vw] py-[0.85vh] font-mono text-[1.25vh] text-zinc-400">
-            <div className="flex items-center gap-[1.6vw] truncate">
+          <footer className="flex shrink-0 items-center justify-between rounded-xl border border-white/[0.06] bg-[#101014]/85 px-[1.4vw] py-[0.8vh] font-mono text-[1.2vh] text-zinc-400">
+            <div className="flex items-center gap-[1.5vw] truncate">
               <span className="inline-flex items-center gap-1.5 text-zinc-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" />
                 Líder:{' '}
@@ -472,20 +539,27 @@ export default function TVPage() {
               </span>
               <span className="text-zinc-700">|</span>
               <span>
-                Praça destaque:{' '}
+                Praça:{' '}
                 <strong className="text-zinc-200">
                   {data.insights.topRegion ? data.insights.topRegion.name : '—'}
                 </strong>
               </span>
               <span className="text-zinc-700">|</span>
               <span>
-                Mesmo dia (D+0):{' '}
+                D+0:{' '}
                 <strong className="text-emerald-400">{data.insights.sameDayRatePct}%</strong>
-                <span className="text-zinc-500"> · média {data.insights.avgLeadTimeDays}d</span>
+                <span className="text-zinc-500"> ({data.insights.avgLeadTimeDays}d)</span>
+              </span>
+              <span className="text-zinc-700">|</span>
+              <span>
+                SLA Ativo:{' '}
+                <strong className={(data.slaRadar?.critico ?? 0) > 0 ? 'text-amber-300' : 'text-emerald-400'}>
+                  {data.slaRadar?.total ?? 0}
+                </strong>
               </span>
             </div>
             <div className="shrink-0 text-zinc-500">
-              Pipeline Status · <span className="text-zinc-300">{syncState.total_leads}</span> leads ativos
+              Pipeline Status · <span className="text-zinc-300">{syncState.total_leads}</span> leads
             </div>
           </footer>
         )}

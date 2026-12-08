@@ -220,6 +220,68 @@ export interface OperationalInsights {
   avgLeadTimeDays: number;
 }
 
+export interface SlaRadarItem {
+  lead_id: string;
+  lead_name: string;
+  phone: string;
+  attendant: string;
+  regiao: string;
+  subpraca: string;
+  etapa: string;
+  refDate: string;
+  ageDays: number;
+  severity: 'hoje' | 'atencao' | 'critico';
+}
+
+export interface SlaRadarSummary {
+  total: number;
+  hoje: number;
+  atencao: number; // 1-2 dias
+  critico: number; // 3+ dias
+  avgAgeDays: number;
+  byStage: Array<{ stage: string; count: number; critico: number }>;
+  items: SlaRadarItem[];
+}
+
+export interface SubpracaMetric {
+  subpraca: string;
+  env: number;
+  lib: number;
+  rod: number;
+  taxaLib: number;
+  sharePct: number;
+}
+
+export interface ModalMetric {
+  modal: string;
+  count: number;
+  pct: number;
+  color: string;
+}
+
+export interface SubpracaModalSummary {
+  daysWindow: number;
+  totalLeads: number;
+  topSubpracas: SubpracaMetric[];
+  modais: ModalMetric[];
+}
+
+export interface WeekOverWeekSummary {
+  currentRange: { inicio: string; fim: string };
+  previousRange: { inicio: string; fim: string };
+  current: { env: number; lib: number; rod: number; taxaLib: number };
+  previous: { env: number; lib: number; rod: number; taxaLib: number };
+  deltaPct: { env: number | null; lib: number | null; rod: number | null; taxaDiff: number };
+  dailyPaired: Array<{
+    dayLabel: string;
+    dateAtual: string;
+    atualEnv: number;
+    anteriorEnv: number;
+    atualLib: number;
+    anteriorLib: number;
+  }>;
+}
+
 export interface DashboardTVPayload {
   hoje: string;
   serverTime: string;
@@ -232,6 +294,9 @@ export interface DashboardTVPayload {
   heatmap: HeatmapDay[];
   leadTime: LeadTimeMetrics;
   insights: OperationalInsights;
+  slaRadar: SlaRadarSummary;
+  subpracaModal: SubpracaModalSummary;
+  weekOverWeek: WeekOverWeekSummary;
   tvConfig: TvConfig;
   custoDia: number;
   custoSemana: number;

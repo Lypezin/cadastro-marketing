@@ -17,12 +17,14 @@ import {
 } from 'recharts';
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
   BarChart3,
   CalendarRange,
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Command,
   Copy,
   Database,
@@ -48,12 +50,12 @@ import { ConversionBar } from '@/components/ui/ConversionBar';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { EntregoLogo } from '@/components/ui/EntregoLogo';
 import { LeadDrilldownDrawer, type DrilldownContext } from '@/components/ui/LeadDrilldownDrawer';
-import { LiveStatusPill } from '@/components/ui/LiveStatusPill';
 import { OperationalInsightsStrip } from '@/components/ui/OperationalInsightsStrip';
 import { RadialGauge } from '@/components/ui/RadialGauge';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
+import { SyncTelemetryControl } from '@/components/ui/SyncTelemetryControl';
 import { TrendBadge } from '@/components/ui/TrendBadge';
 import { ATENDENTES, CATEGORIAS_IFOOD, CORES_IFOOD, REGIOES, SEM_REGIAO } from '@/lib/constants';
 import {
@@ -64,6 +66,8 @@ import {
   computeOperationalInsights,
   computeRangeSummary,
   computeSevenDaysSummary,
+  computeSlaRadar,
+  computeWeekOverWeek,
   findAtendenteIndex,
   formatDateBR,
 } from '@/lib/domain';
@@ -73,17 +77,6 @@ import type { DashboardFullPayload, RowMetric } from '@/lib/types';
 
 type TabKey = 'geral' | 'performance' | '7dias' | 'mensal' | 'ifood' | 'base' | 'tv-builder';
 type ChartKind = 'area' | 'bar';
-
-function formatTimeSP(iso: string | null | undefined): string {
-  if (!iso) return 'Nunca';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function shiftMonth(monthKey: string, delta: number): string {
   const [y, m] = monthKey.split('-').map(Number);
@@ -300,6 +293,7 @@ export default function DashboardPage() {
   const [useDt1, setUseDt1] = useState(false);
   const [ifoodDays, setIfoodDays] = useState<'14' | '30'>('14');
   const [chartKind, setChartKind] = useState<ChartKind>('area');
+  const [queueView, setQueueView] = useState<'periodo' | 'sla'>('periodo');
 
   const [search, setSearch] = useState('');
   const [filterEtapa, setFilterEtapa] = useState('');
@@ -395,6 +389,16 @@ export default function DashboardPage() {
     return computeLeadTimeMetrics(data.leads, addDaysISO(data.hoje, -29), data.hoje);
   }, [data]);
 
+  const slaRadar = useMemo(() => {
+    if (!data) return null;
+    return computeSlaRadar(data.leads, data.hoje);
+  }, [data]);
+
+  const weekOverWeek = useMemo(() => {
+    if (!data) return null;
+    return computeWeekOverWeek(data.leads, data.hoje);
+  }, [data]);
+
   const rangeInsights = useMemo(() => {
     if (!rangeSummary || !leadTime30) return null;
     return computeOperationalInsights(
@@ -488,6 +492,47 @@ export default function DashboardPage() {
       });
     },
     [data]
+  );
+
+  const openSubpracaDrilldown = useCallback(
+    (subpraca: string) => {
+      if (!data) return;
+      const start30 = addDaysISO(data.hoje, -29);
+      const matched = data.leads.filter((l) => {
+        if (String(l.subpraca || '').trim() !== subpraca) return false;
+        const inEnv = !!l.dt_enviar && l.dt_enviar >= start30 && l.dt_enviar <= data.hoje;
+        const inLib = !!l.liberado_dia && l.liberado_dia >= start30 && l.liberado_dia <= data.hoje;
+        return inEnv || inLib;
+      });
+      setDrilldown({
+        title: `Subpraça · ${subpraca}`,
+        subtitle: `Últimos 30 dias (${formatDateBR(start30)} até ${formatDateBR(data.hoje)})`,
+        leads: matched,
+        startDate: start30,
+        endDate: data.hoje,
+      });
+    },
+    [data]
+  );
+
+  const openSlaDrilldown = useCallback(
+    (severity: 'all' | 'critico' = 'all') => {
+      if (!data || !slaRadar) return;
+      const ids = new Set(
+        slaRadar.items
+          .filter((item) => severity === 'all' || item.severity === 'critico')
+          .map((item) => item.lead_id)
+      );
+      const matched = data.leads.filter((l) => ids.has(l.lead_id));
+      setDrilldown({
+        title: severity === 'critico' ? 'Radar SLA · Críticos (>72h)' : 'Radar SLA · Toda Fila Ativa',
+        subtitle: `${matched.length} leads pendentes aguardando liberação na pipeline Status`,
+        leads: matched,
+        startDate: addDaysISO(data.hoje, -30),
+        endDate: data.hoje,
+      });
+    },
+    [data, slaRadar]
   );
 
   const handleSync = useCallback(async () => {
@@ -645,7 +690,6 @@ export default function DashboardPage() {
   }
 
   const { syncState, stageFunnel } = data;
-  const lastSyncIso = syncState.last_webhook_at || syncState.last_full_sync_at;
   const sparkEnv = sevenDays.serieDiaria.map((d) => d.env);
   const sparkRod = sevenDays.serieDiaria.map((d) => d.rod);
   const ontemIso = addDaysISO(data.hoje, -1);
@@ -771,26 +815,75 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="space-y-2.5 border-t border-white/[0.07] pt-4">
-          <LiveStatusPill
+        <div className="border-t border-white/[0.07] pt-4">
+          <SyncTelemetryControl
+            variant="sidebar"
             connected={realtimeOk}
             syncing={syncing || syncState.in_progress}
-            updatedLabel={formatTimeSP(lastSyncIso)}
-            className="w-full justify-center py-1.5"
+            error={syncState.last_error}
+            lastSyncIso={syncState.last_full_sync_at}
+            lastWebhookIso={syncState.last_webhook_at}
+            totalLeads={data.leads.length}
+            rateLimitRemaining={syncState.rate_limit_remaining}
+            onSync={handleSync}
           />
-          <button
-            onClick={handleSync}
-            disabled={syncing}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:text-white disabled:opacity-40"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-[#0A66FF]' : 'text-zinc-400'}`} />
-            <span>{syncing ? 'Sincronizando…' : 'Sincronizar CRM'}</span>
-          </button>
         </div>
       </aside>
 
       {/* ================= CONTEÚDO PRINCIPAL ================= */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        {/* Barra Superior Executiva (Desktop) */}
+        <div className="sticky top-0 z-20 hidden items-center justify-between border-b border-white/[0.06] bg-[#09090B]/82 px-8 py-2.5 backdrop-blur-md lg:flex">
+          <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-500">
+            <span className="text-zinc-400">EntreGO</span>
+            <span>/</span>
+            <span className="text-white">
+              {tab === 'geral'
+                ? 'Visão Geral'
+                : tab === 'performance'
+                  ? 'Performance'
+                  : tab === '7dias'
+                    ? 'Últimos 7 Dias'
+                    : tab === 'mensal'
+                      ? 'Consolidado Mensal'
+                      : tab === 'ifood'
+                        ? 'Situação iFood'
+                        : tab === 'base'
+                          ? 'Base de Leads'
+                          : 'Estúdio Modo TV'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {slaRadar && slaRadar.critico > 0 && (
+              <button
+                type="button"
+                onClick={() => openSlaDrilldown('critico')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/[0.08] px-2.5 py-1 font-mono text-[11px] text-amber-300 transition hover:bg-amber-500/15"
+              >
+                <AlertTriangle className="h-3 w-3" />
+                <span>{slaRadar.critico} SLA &gt;72h</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#101014] px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-white/[0.16] hover:text-zinc-200"
+            >
+              <Search className="h-3 w-3" />
+              <span>Buscar</span>
+              <kbd className="font-mono text-[10px] text-zinc-500">⌘K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('tv-builder')}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#101014] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/[0.16] hover:text-white"
+            >
+              <SlidersHorizontal className="h-3 w-3 text-[#0A66FF]" />
+              <span>Estúdio TV</span>
+            </button>
+          </div>
+        </div>
         <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#09090B]/90 px-4 py-3 backdrop-blur-md lg:hidden">
           <div className="flex items-center justify-between gap-2">
             <EntregoLogo variant="full" className="h-5" />
@@ -1052,37 +1145,141 @@ export default function DashboardPage() {
                 {/* Bento Inferior: Fila + Funil Clicável */}
                 <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
                   <SpotlightCard className="p-5">
-                    <div className="mb-4 flex items-center justify-between">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                       <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-                        <Activity className="h-4 w-4 text-zinc-400" />
-                        Aguardando Liberação
+                        {queueView === 'sla' ? (
+                          <Clock className="h-4 w-4 text-amber-400" />
+                        ) : (
+                          <Activity className="h-4 w-4 text-zinc-400" />
+                        )}
+                        {queueView === 'sla' ? 'Radar SLA · Fila Global' : 'Aguardando Liberação'}
                       </h3>
-                      <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-zinc-300">
-                        {rangeSummary.filaAguardando.length}
-                      </span>
+                      <SegmentedControl
+                        layoutId="queue-view-mode"
+                        value={queueView}
+                        onChange={setQueueView}
+                        options={[
+                          { value: 'periodo', label: `Período (${rangeSummary.filaAguardando.length})` },
+                          { value: 'sla', label: `SLA Global (${slaRadar?.total ?? 0})` },
+                        ]}
+                      />
                     </div>
-                    {rangeSummary.filaAguardando.length === 0 ? (
-                      <p className="py-10 text-center text-xs text-zinc-500">
-                        Fila zerada neste período.
+
+                    {queueView === 'periodo' ? (
+                      rangeSummary.filaAguardando.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center gap-2 py-9 text-center">
+                          <p className="text-xs text-zinc-400">
+                            Fila zerada neste período.
+                          </p>
+                          {slaRadar && slaRadar.total > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setQueueView('sla')}
+                              className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] text-amber-300 hover:bg-amber-500/15"
+                            >
+                              Ver {slaRadar.total} pendências no Radar SLA Global →
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="grid max-h-72 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                          {rangeSummary.filaAguardando.map((l) => (
+                            <div
+                              key={l.lead_id}
+                              className="rounded-lg border border-white/[0.07] bg-[#0D0D10] px-3.5 py-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-sm font-medium text-zinc-100">{l.lead_name}</span>
+                                {l.phone && (
+                                  <button
+                                    type="button"
+                                    onClick={() => copyPhone(l.lead_id, l.phone)}
+                                    className="shrink-0 text-zinc-500 hover:text-white"
+                                    title="Copiar telefone"
+                                  >
+                                    {copiedPhoneId === l.lead_id ? (
+                                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
+                                <span className="truncate">
+                                  {l.attendant} · {l.regiao}
+                                </span>
+                                <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                                  {l.etapa}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    ) : !slaRadar || slaRadar.items.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-emerald-400">
+                        Nenhuma pendência em toda a pipeline.
                       </p>
                     ) : (
-                      <div className="grid max-h-72 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
-                        {rangeSummary.filaAguardando.map((l) => (
-                          <div
-                            key={l.lead_id}
-                            className="rounded-lg border border-white/[0.07] bg-[#0D0D10] px-3.5 py-2.5"
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                          <span>
+                            {slaRadar.hoje} hoje · {slaRadar.atencao} (1–2d) ·{' '}
+                            <span className="text-amber-300">{slaRadar.critico} críticos (3+d)</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openSlaDrilldown('all')}
+                            className="text-[#60A5FA] hover:underline"
                           >
-                            <div className="truncate text-sm font-medium text-zinc-100">{l.lead_name}</div>
-                            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
-                              <span className="truncate">
-                                {l.attendant} · {l.regiao}
-                              </span>
-                              <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-                                {l.etapa}
-                              </span>
+                            Abrir no Drawer
+                          </button>
+                        </div>
+                        <div className="grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                          {slaRadar.items.slice(0, 16).map((item) => (
+                            <div
+                              key={item.lead_id}
+                              className="rounded-lg border border-white/[0.07] bg-[#0D0D10] px-3 py-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-xs font-medium text-zinc-100">
+                                  {item.lead_name}
+                                </span>
+                                <span
+                                  className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                    item.severity === 'critico'
+                                      ? 'border border-amber-500/30 bg-amber-500/15 text-amber-300'
+                                      : item.severity === 'atencao'
+                                        ? 'border border-[#0A66FF]/30 bg-[#0A66FF]/10 text-[#60A5FA]'
+                                        : 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                                  }`}
+                                >
+                                  {item.ageDays === 0 ? 'HOJE' : `${item.ageDays}d`}
+                                </span>
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+                                <span className="truncate">
+                                  {item.attendant} · {item.regiao}
+                                </span>
+                                {item.phone && (
+                                  <button
+                                    type="button"
+                                    onClick={() => copyPhone(item.lead_id, item.phone)}
+                                    className="shrink-0 text-zinc-500 hover:text-white"
+                                    title="Copiar telefone"
+                                  >
+                                    {copiedPhoneId === item.lead_id ? (
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     )}
                   </SpotlightCard>
@@ -1142,6 +1339,8 @@ export default function DashboardPage() {
                     setTab('geral');
                   }}
                   onInspectMatrixCell={openMatrixCellDrilldown}
+                  onInspectSubpraca={openSubpracaDrilldown}
+                  onInspectSla={openSlaDrilldown}
                 />
               </motion.div>
             )}
@@ -1167,19 +1366,52 @@ export default function DashboardPage() {
 
                 <div className="grid gap-4 sm:grid-cols-3">
                   <SpotlightCard bezel className="p-5">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Enviados (7d)</div>
-                    <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.env}</div>
+                    <div className="flex items-center justify-between">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Enviados (7d)</div>
+                      {weekOverWeek && (
+                        <TrendBadge
+                          atual={weekOverWeek.current.env}
+                          anterior={weekOverWeek.previous.env}
+                          label="vs 7d ant."
+                        />
+                      )}
+                    </div>
+                    <div className="mt-2 font-mono text-4xl font-semibold tabular-nums text-white">
+                      {sevenDays.totais.env}
+                    </div>
                   </SpotlightCard>
                   <SpotlightCard bezel className="flex items-center justify-between p-5">
                     <div>
                       <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Liberados (7d)</div>
-                      <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.lib}</div>
+                      <div className="mt-2 font-mono text-4xl font-semibold tabular-nums text-white">
+                        {sevenDays.totais.lib}
+                      </div>
+                      {weekOverWeek && (
+                        <div className="mt-2">
+                          <TrendBadge
+                            atual={weekOverWeek.current.lib}
+                            anterior={weekOverWeek.previous.lib}
+                            label="vs 7d ant."
+                          />
+                        </div>
+                      )}
                     </div>
                     <RadialGauge percent={sevenDays.totais.taxaLib} size={64} strokeWidth={5} color="#10B981" />
                   </SpotlightCard>
                   <SpotlightCard bezel className="p-5">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Rodou (7d)</div>
-                    <div className="mt-2 font-mono text-4xl font-semibold text-white">{sevenDays.totais.rod}</div>
+                    <div className="flex items-center justify-between">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Rodou (7d)</div>
+                      {weekOverWeek && (
+                        <TrendBadge
+                          atual={weekOverWeek.current.rod}
+                          anterior={weekOverWeek.previous.rod}
+                          label="vs 7d ant."
+                        />
+                      )}
+                    </div>
+                    <div className="mt-2 font-mono text-4xl font-semibold tabular-nums text-white">
+                      {sevenDays.totais.rod}
+                    </div>
                   </SpotlightCard>
                 </div>
 

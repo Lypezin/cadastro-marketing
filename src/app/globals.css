@@ -171,6 +171,47 @@ button:active:not(:disabled) {
   animation: orbitSlow 130s linear infinite reverse;
 }
 
+/* Telemetria de precisão (equalizador de sinal + trilho de sync) */
+@keyframes telemetryPulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes syncRailSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.telemetry-bar-1 {
+  transform-origin: bottom;
+  animation: telemetryPulse 0.9s var(--ease-out) infinite;
+}
+
+.telemetry-bar-2 {
+  transform-origin: bottom;
+  animation: telemetryPulse 0.9s var(--ease-out) 0.18s infinite;
+}
+
+.telemetry-bar-3 {
+  transform-origin: bottom;
+  animation: telemetryPulse 0.9s var(--ease-out) 0.36s infinite;
+}
+
+.sync-rail-bar {
+  animation: syncRailSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 /* Scrollbar minimalista */
 ::-webkit-scrollbar {
   width: 6px;

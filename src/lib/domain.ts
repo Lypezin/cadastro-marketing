@@ -25,8 +25,12 @@ import type {
   RecentActivityItem,
   RowMetric,
   SevenDaysSummary,
+  SlaRadarItem,
+  SlaRadarSummary,
   StageFunnelItem,
+  SubpracaModalSummary,
   WeekdayStat,
+  WeekOverWeekSummary,
 } from './types';
 
 // ============================================================
@@ -942,6 +946,240 @@ export function computeOperationalInsights(
       : null,
     sameDayRatePct: leadTime.sameDayPct,
     avgLeadTimeDays: leadTime.avgDays,
+  };
+}
+
+// ============================================================
+// RADAR DE SLA (FILA GLOBAL), SUBPRAÇAS & MODAL, COMPARATIVO WoW
+// ============================================================
+
+function elapsedDaysISO(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.split('-').map(Number);
+  const [ty, tm, td] = toIso.split('-').map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
+}
+
+export function normalizeModalLabel(raw: string | null | undefined): 'Moto' | 'Bicicleta' | 'Outros' | null {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return null;
+  if (s.includes('moto')) return 'Moto';
+  if (s.includes('bike') || s.includes('biike') || s.includes('bicic')) return 'Bicicleta';
+  return 'Outros';
+}
+
+export function computeSlaRadar(leads: PipelineLead[], todayIso: string): SlaRadarSummary {
+  const items: SlaRadarItem[] = [];
+  const stageMap: Record<string, { count: number; critico: number }> = {};
+  let hoje = 0;
+  let atencao = 0;
+  let critico = 0;
+  let sumAge = 0;
+
+  for (const l of leads) {
+    if (l.liberado_dia) continue;
+    if (!etapaNaFila(l.etapa)) continue;
+    if (!l.lead_name) continue;
+
+    const refDate =
+      l.dt_enviar ||
+      (l.last_moved_at ? l.last_moved_at.slice(0, 10) : null) ||
+      l.criado_em ||
+      todayIso;
+
+    const rawAge = elapsedDaysISO(refDate, todayIso);
+    const ageDays = Math.max(0, Math.min(rawAge, 90));
+    const severity: SlaRadarItem['severity'] =
+      ageDays >= 3 ? 'critico' : ageDays >= 1 ? 'atencao' : 'hoje';
+
+    if (severity === 'critico') critico++;
+    else if (severity === 'atencao') atencao++;
+    else hoje++;
+
+    sumAge += ageDays;
+    const st = l.etapa || 'Sem etapa';
+    if (!stageMap[st]) stageMap[st] = { count: 0, critico: 0 };
+    stageMap[st].count++;
+    if (severity === 'critico') stageMap[st].critico++;
+
+    items.push({
+      lead_id: l.lead_id,
+      lead_name: l.lead_name,
+      phone: l.phone,
+      attendant: l.attendant,
+      regiao: l.regiao,
+      subpraca: l.subpraca,
+      etapa: st,
+      refDate,
+      ageDays,
+      severity,
+    });
+  }
+
+  items.sort((a, b) => b.ageDays - a.ageDays || a.lead_name.localeCompare(b.lead_name));
+
+  const byStage = Object.entries(stageMap)
+    .map(([stage, v]) => ({ stage, count: v.count, critico: v.critico }))
+    .sort((a, b) => b.count - a.count);
+
+  return {
+    total: items.length,
+    hoje,
+    atencao,
+    critico,
+    avgAgeDays: items.length > 0 ? Number((sumAge / items.length).toFixed(1)) : 0,
+    byStage,
+    items: items.slice(0, 80),
+  };
+}
+
+export function computeSubpracaModalSummary(
+  leads: PipelineLead[],
+  todayIso: string,
+  daysWindow = 30
+): SubpracaModalSummary {
+  const startIso = addDaysISO(todayIso, -(daysWindow - 1));
+  const subMap: Record<string, { env: number; lib: number; rod: number }> = {};
+  const modalCounts: Record<string, number> = { Moto: 0, Bicicleta: 0, Outros: 0 };
+  let totalWindow = 0;
+  let totalModal = 0;
+
+  for (const l of leads) {
+    const mEnv = !!l.dt_enviar && l.dt_enviar >= startIso && l.dt_enviar <= todayIso;
+    const mLib = !!l.liberado_dia && l.liberado_dia >= startIso && l.liberado_dia <= todayIso;
+    const mRod = !!l.rodou_dia && l.rodou_dia >= startIso && l.rodou_dia <= todayIso;
+    if (!mEnv && !mLib && !mRod) continue;
+
+    totalWindow++;
+    const sub = String(l.subpraca || '').trim();
+    if (sub) {
+      if (!subMap[sub]) subMap[sub] = { env: 0, lib: 0, rod: 0 };
+      if (mEnv) subMap[sub].env++;
+      if (mLib) subMap[sub].lib++;
+      if (mRod) subMap[sub].rod++;
+    }
+
+    const normModal = normalizeModalLabel(l.modal);
+    if (normModal) {
+      modalCounts[normModal]++;
+      totalModal++;
+    }
+  }
+
+  const totalLibAll = Math.max(
+    1,
+    Object.values(subMap).reduce((s, v) => s + v.lib, 0)
+  );
+
+  const topSubpracas = Object.entries(subMap)
+    .map(([subpraca, v]) => ({
+      subpraca,
+      env: v.env,
+      lib: v.lib,
+      rod: v.rod,
+      taxaLib: v.env > 0 ? Math.round((v.lib / v.env) * 100) : 0,
+      sharePct: Math.round((v.lib / totalLibAll) * 100),
+    }))
+    .sort((a, b) => b.lib - a.lib || b.env - a.env)
+    .slice(0, 8);
+
+  const modalColors: Record<string, string> = {
+    Moto: '#0A66FF',
+    Bicicleta: '#10B981',
+    Outros: '#71717A',
+  };
+
+  const modais = (['Moto', 'Bicicleta', 'Outros'] as const)
+    .map((m) => ({
+      modal: m,
+      count: modalCounts[m],
+      pct: totalModal > 0 ? Math.round((modalCounts[m] / totalModal) * 100) : 0,
+      color: modalColors[m],
+    }))
+    .filter((m) => m.count > 0 || m.modal !== 'Outros');
+
+  return {
+    daysWindow,
+    totalLeads: totalWindow,
+    topSubpracas,
+    modais,
+  };
+}
+
+export function computeWeekOverWeek(leads: PipelineLead[], todayIso: string): WeekOverWeekSummary {
+  const curStart = addDaysISO(todayIso, -6);
+  const prevEnd = addDaysISO(todayIso, -7);
+  const prevStart = addDaysISO(todayIso, -13);
+
+  const current = { env: 0, lib: 0, rod: 0, taxaLib: 0 };
+  const previous = { env: 0, lib: 0, rod: 0, taxaLib: 0 };
+
+  const curByDate: Record<string, { env: number; lib: number }> = {};
+  const prevByDate: Record<string, { env: number; lib: number }> = {};
+  for (let i = 6; i >= 0; i--) {
+    curByDate[addDaysISO(todayIso, -i)] = { env: 0, lib: 0 };
+    prevByDate[addDaysISO(prevEnd, -i)] = { env: 0, lib: 0 };
+  }
+
+  for (const l of leads) {
+    if (l.dt_enviar) {
+      if (l.dt_enviar >= curStart && l.dt_enviar <= todayIso) {
+        current.env++;
+        if (curByDate[l.dt_enviar]) curByDate[l.dt_enviar].env++;
+      } else if (l.dt_enviar >= prevStart && l.dt_enviar <= prevEnd) {
+        previous.env++;
+        if (prevByDate[l.dt_enviar]) prevByDate[l.dt_enviar].env++;
+      }
+    }
+    if (l.liberado_dia) {
+      if (l.liberado_dia >= curStart && l.liberado_dia <= todayIso) {
+        current.lib++;
+        if (curByDate[l.liberado_dia]) curByDate[l.liberado_dia].lib++;
+      } else if (l.liberado_dia >= prevStart && l.liberado_dia <= prevEnd) {
+        previous.lib++;
+        if (prevByDate[l.liberado_dia]) prevByDate[l.liberado_dia].lib++;
+      }
+    }
+    if (l.rodou_dia) {
+      if (l.rodou_dia >= curStart && l.rodou_dia <= todayIso) current.rod++;
+      else if (l.rodou_dia >= prevStart && l.rodou_dia <= prevEnd) previous.rod++;
+    }
+  }
+
+  current.taxaLib = current.env > 0 ? Math.round((current.lib / current.env) * 100) : 0;
+  previous.taxaLib = previous.env > 0 ? Math.round((previous.lib / previous.env) * 100) : 0;
+
+  const pctDelta = (cur: number, prev: number) =>
+    prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? 100 : null;
+
+  const weekdayShort = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const dailyPaired = [];
+  for (let i = 6; i >= 0; i--) {
+    const dCur = addDaysISO(todayIso, -i);
+    const dPrev = addDaysISO(prevEnd, -i);
+    const [y, m, d] = dCur.split('-').map(Number);
+    const wd = weekdayShort[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+    dailyPaired.push({
+      dayLabel: i === 0 ? 'Hoje' : wd,
+      dateAtual: dCur,
+      atualEnv: curByDate[dCur]?.env || 0,
+      anteriorEnv: prevByDate[dPrev]?.env || 0,
+      atualLib: curByDate[dCur]?.lib || 0,
+      anteriorLib: prevByDate[dPrev]?.lib || 0,
+    });
+  }
+
+  return {
+    currentRange: { inicio: curStart, fim: todayIso },
+    previousRange: { inicio: prevStart, fim: prevEnd },
+    current,
+    previous,
+    deltaPct: {
+      env: pctDelta(current.env, previous.env),
+      lib: pctDelta(current.lib, previous.lib),
+      rod: pctDelta(current.rod, previous.rod),
+      taxaDiff: current.taxaLib - previous.taxaLib,
+    },
+    dailyPaired,
   };
 }
 

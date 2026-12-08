@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Bike, Clock, MapPin } from 'lucide-react';
 import { ActivityHeatmap } from '@/components/ui/ActivityHeatmap';
 import { ConversionBar } from '@/components/ui/ConversionBar';
 import { RadialGauge } from '@/components/ui/RadialGauge';
@@ -20,7 +21,10 @@ import {
   addDaysISO,
   computeHeatmapDays,
   computeLeadTimeMetrics,
+  computeSlaRadar,
+  computeSubpracaModalSummary,
   computeWeekdayPattern,
+  computeWeekOverWeek,
   findAtendenteIndex,
 } from '@/lib/domain';
 import type { PipelineLead } from '@/lib/types';
@@ -38,11 +42,15 @@ export function PerformanceView({
   todayIso,
   onSelectDate,
   onInspectMatrixCell,
+  onInspectSubpraca,
+  onInspectSla,
 }: {
   leads: PipelineLead[];
   todayIso: string;
   onSelectDate: (iso: string) => void;
   onInspectMatrixCell: (attendantName: string, regionValor: string) => void;
+  onInspectSubpraca?: (subpraca: string) => void;
+  onInspectSla?: (severity?: 'all' | 'critico') => void;
 }) {
   const [heatMetric, setHeatMetric] = useState<'lib' | 'env' | 'rod'>('lib');
   const start30 = addDaysISO(todayIso, -29);
@@ -56,6 +64,12 @@ export function PerformanceView({
     () => computeWeekdayPattern(leads, todayIso, 30),
     [leads, todayIso]
   );
+  const weekOverWeek = useMemo(() => computeWeekOverWeek(leads, todayIso), [leads, todayIso]);
+  const subpracaModal = useMemo(
+    () => computeSubpracaModalSummary(leads, todayIso, 30),
+    [leads, todayIso]
+  );
+  const slaRadar = useMemo(() => computeSlaRadar(leads, todayIso), [leads, todayIso]);
 
   // Funil de conversão dos últimos 30 dias (Criados -> Enviados -> Liberados -> Rodaram)
   const funnel30 = useMemo(() => {
@@ -101,15 +115,31 @@ export function PerformanceView({
     return { regKeys, rows: grid.sort((a, b) => b.total - a.total), maxCell };
   }, [leads, start30, todayIso]);
 
+  const maxSubLib = Math.max(1, ...subpracaModal.topSubpracas.map((s) => s.lib || s.env));
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">
-          Análise &amp; Desempenho Operacional
-        </h1>
-        <p className="mt-0.5 text-xs text-zinc-500">
-          Velocidade de liberação (Lead Time), padrão semanal, mapa de calor de 12 semanas e matriz Atendente × Praça
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-white">
+            Análise &amp; Desempenho Operacional
+          </h1>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Heatmap 12 semanas, Lead Time D+0, Comparativo Semanal (WoW), Subpraças &amp; Modal, Radar SLA e Matriz Atendente × Praça
+          </p>
+        </div>
+        {slaRadar.total > 0 && onInspectSla && (
+          <button
+            type="button"
+            onClick={() => onInspectSla(slaRadar.critico > 0 ? 'critico' : 'all')}
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 font-mono text-xs text-amber-300 transition hover:bg-amber-500/15"
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+            <span>
+              {slaRadar.total} pendentes SLA ({slaRadar.critico} &gt;72h)
+            </span>
+          </button>
+        )}
       </div>
 
       {/* MAPA DE CALOR (84 DIAS) */}
@@ -136,6 +166,136 @@ export function PerformanceView({
         </div>
         <ActivityHeatmap days={heatmap} metric={heatMetric} onSelectDate={onSelectDate} />
       </SpotlightCard>
+
+      {/* COMPARATIVO SEMANAL (WoW) + SUBPRAÇAS & MODAL */}
+      <div className="grid gap-5 xl:grid-cols-2">
+        <SpotlightCard className="p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-white">
+                Comparativo Semanal (Esta Semana vs Anterior)
+              </h3>
+              <p className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                Últimos 7 dias comparados contra os 7 dias anteriores
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-zinc-400">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Atual
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-zinc-600" /> Anterior
+              </span>
+            </div>
+          </div>
+
+          <div className="mb-4 grid grid-cols-3 gap-2.5">
+            {[
+              { label: 'Enviados', cur: weekOverWeek.current.env, prev: weekOverWeek.previous.env, delta: weekOverWeek.deltaPct.env },
+              { label: 'Liberados', cur: weekOverWeek.current.lib, prev: weekOverWeek.previous.lib, delta: weekOverWeek.deltaPct.lib },
+              { label: 'Rodou', cur: weekOverWeek.current.rod, prev: weekOverWeek.previous.rod, delta: weekOverWeek.deltaPct.rod },
+            ].map((m) => {
+              const up = (m.delta ?? 0) >= 0;
+              return (
+                <div
+                  key={m.label}
+                  className="rounded-lg border border-white/[0.07] bg-[#0D0D11] px-3 py-2.5"
+                >
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                    {m.label}
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between gap-1">
+                    <span className="font-mono text-xl font-semibold tabular-nums text-white">
+                      {m.cur}
+                    </span>
+                    {m.delta !== null && (
+                      <span
+                        className={`inline-flex items-center font-mono text-[11px] font-medium ${
+                          up ? 'text-emerald-400' : 'text-amber-400'
+                        }`}
+                      >
+                        {up ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+                        {Math.abs(m.delta)}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-zinc-500">ant: {m.prev}</div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="h-44 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={weekOverWeek.dailyPaired}
+                barGap={3}
+                margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+                <XAxis dataKey="dayLabel" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={TOOLTIP_STYLE} />
+                <Bar dataKey="anteriorLib" name="Lib. Semana Anterior" fill="#3F3F46" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="atualLib" name="Lib. Semana Atual" fill="#0A66FF" radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </SpotlightCard>
+
+        <SpotlightCard className="p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                <MapPin className="h-4 w-4 text-[#0A66FF]" />
+                Top Subpraças &amp; Modalidade (30 dias)
+              </h3>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Clique em uma subpraça para inspecionar os leads no Drawer
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {subpracaModal.modais.map((m) => (
+                <span
+                  key={m.modal}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#0D0D11] px-2.5 py-1 font-mono text-[11px] text-zinc-200"
+                >
+                  <Bike className="h-3 w-3" style={{ color: m.color }} />
+                  {m.modal} <strong className="text-white">{m.pct}%</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {subpracaModal.topSubpracas.map((s) => (
+              <button
+                key={s.subpraca}
+                type="button"
+                disabled={!onInspectSubpraca}
+                onClick={() => onInspectSubpraca?.(s.subpraca)}
+                className="group block w-full space-y-1 rounded-md p-1 text-left transition hover:bg-white/[0.03] disabled:cursor-default"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="truncate pr-2 font-medium text-zinc-200 group-hover:text-white">
+                    {s.subpraca}
+                  </span>
+                  <span className="font-mono tabular-nums text-white">
+                    {s.lib}{' '}
+                    <span className="text-zinc-500">
+                      lib / {s.env} env ({s.taxaLib}%)
+                    </span>
+                  </span>
+                </div>
+                <ConversionBar
+                  percent={Math.max(4, Math.round(((s.lib || s.env) / maxSubLib) * 100))}
+                  color={s.taxaLib >= 70 ? '#10B981' : '#0A66FF'}
+                />
+              </button>
+            ))}
+          </div>
+        </SpotlightCard>
+      </div>
 
       {/* VELOCIDADE DE LIBERAÇÃO + FUNIL DE CONVERSÃO 30D */}
       <div className="grid gap-5 xl:grid-cols-2">
@@ -211,43 +371,106 @@ export function PerformanceView({
         </SpotlightCard>
       </div>
 
-      {/* RITMO POR DIA DA SEMANA */}
-      <SpotlightCard className="p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* RADAR SLA GLOBAL + RITMO POR DIA DA SEMANA */}
+      <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
+        <SpotlightCard className="flex flex-col justify-between p-5">
           <div>
-            <h3 className="text-sm font-semibold text-white">
-              Ritmo por Dia da Semana (Últimos 30 dias)
-            </h3>
-            <p className="text-xs text-zinc-500">
-              Identifica os dias de maior produtividade de envio e liberação
-            </p>
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                  <Clock className="h-4 w-4 text-amber-400" />
+                  Radar de SLA · Fila Global
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Leads parados em etapas de fila somando todas as datas
+                </p>
+              </div>
+              {onInspectSla && slaRadar.total > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onInspectSla('all')}
+                  className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/[0.08]"
+                >
+                  Inspecionar ({slaRadar.total})
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-lg border border-white/[0.07] bg-[#0D0D11] p-3">
+                <div className="font-mono text-[10px] uppercase text-zinc-500">Hoje</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-emerald-400">{slaRadar.hoje}</div>
+              </div>
+              <div className="rounded-lg border border-white/[0.07] bg-[#0D0D11] p-3">
+                <div className="font-mono text-[10px] uppercase text-zinc-500">1–2 dias</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-[#60A5FA]">{slaRadar.atencao}</div>
+              </div>
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] p-3">
+                <div className="font-mono text-[10px] uppercase text-amber-300">3+ dias</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-amber-300">{slaRadar.critico}</div>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {slaRadar.byStage.map((st) => (
+                <div
+                  key={st.stage}
+                  className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0C0C10] px-3 py-2 text-xs"
+                >
+                  <span className="truncate pr-2 text-zinc-300">{st.stage}</span>
+                  <div className="flex shrink-0 items-center gap-2 font-mono">
+                    {st.critico > 0 && (
+                      <span className="text-[10px] text-amber-300">{st.critico} &gt;72h</span>
+                    )}
+                    <span className="font-semibold text-white">{st.count}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="flex items-center gap-4 text-xs text-zinc-400">
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-sm bg-zinc-600" /> Rodou
-            </span>
+
+          <div className="mt-4 border-t border-white/[0.06] pt-3 font-mono text-[11px] text-zinc-500">
+            Espera média na fila ativa: <strong className="text-zinc-200">{slaRadar.avgAgeDays} dias</strong>
           </div>
-        </div>
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weekdays} barGap={4} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
-              <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
-              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={TOOLTIP_STYLE} />
-              <Bar dataKey="env" name="Enviados" fill="#0A66FF" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="lib" name="Liberados" fill="#10B981" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="rod" name="Rodou" fill="#52525B" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </SpotlightCard>
+        </SpotlightCard>
+
+        <SpotlightCard className="p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-white">
+                Ritmo por Dia da Semana (Últimos 30 dias)
+              </h3>
+              <p className="text-xs text-zinc-500">
+                Identifica os dias de maior produtividade de envio e liberação
+              </p>
+            </div>
+            <div className="flex items-center gap-4 text-xs text-zinc-400">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Liberados
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-zinc-600" /> Rodou
+              </span>
+            </div>
+          </div>
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={weekdays} barGap={4} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#27272A" strokeDasharray="3 3" />
+                <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#71717A" fontSize={11} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={TOOLTIP_STYLE} />
+                <Bar dataKey="env" name="Enviados" fill="#0A66FF" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="lib" name="Liberados" fill="#10B981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="rod" name="Rodou" fill="#52525B" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </SpotlightCard>
+      </div>
 
       {/* MATRIZ ATENDENTE x REGIÃO (30 DIAS, CLICÁVEL) */}
       <SpotlightCard className="p-5">
