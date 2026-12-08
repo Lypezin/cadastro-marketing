@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -331,14 +330,15 @@ export function TvBuilder({
             Restaurar padrão
           </button>
 
-          <Link
+          <a
             href="/tv"
             target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111114] px-3 py-2 text-xs font-medium text-zinc-200 hover:border-white/[0.16]"
           >
             <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
             Abrir TV
-          </Link>
+          </a>
 
           <button
             type="button"

@@ -264,7 +264,7 @@ function enviarNovasLinhasParaDataCrazy() {
             >
               <ArrowLeft className="h-3.5 w-3.5 text-zinc-400" /> Painel
             </Link>
-            <Link
+            <a
               href="/tv"
               className="group inline-flex items-center gap-2 rounded-lg bg-[#0A66FF] py-1.5 pl-3 pr-1.5 text-xs font-semibold text-white transition-all hover:brightness-110"
             >
@@ -273,7 +273,7 @@ function enviarNovasLinhasParaDataCrazy() {
               <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/15 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                 <ArrowUpRight className="h-3 w-3" />
               </span>
-            </Link>
+            </a>
           </div>
         </div>
       </header>

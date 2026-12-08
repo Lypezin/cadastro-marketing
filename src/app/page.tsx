@@ -653,7 +653,7 @@ export default function DashboardPage() {
       { id: 'tab-ifood', group: 'Navegar', label: 'Situação iFood', onSelect: () => setTab('ifood') },
       { id: 'tab-base', group: 'Navegar', label: 'Base de Leads', onSelect: () => setTab('base') },
       { id: 'tab-tvb', group: 'Modo TV', label: 'Configurar Módulos da TV', onSelect: () => setTab('tv-builder') },
-      { id: 'go-tv', group: 'Modo TV', label: 'Abrir Tela da TV (/tv)', onSelect: () => router.push('/tv') },
+      { id: 'go-tv', group: 'Modo TV', label: 'Abrir Tela da TV (/tv)', onSelect: () => { window.location.href = '/tv'; } },
       { id: 'go-int', group: 'Sistema', label: 'Central de Integrações', onSelect: () => router.push('/integracoes') },
       {
         id: 'p-hoje',
@@ -787,7 +787,7 @@ export default function DashboardPage() {
               />
               <span>Configurar TV</span>
             </button>
-            <Link
+            <a
               href="/tv"
               className="group flex w-full items-center justify-between rounded-lg bg-[#0A66FF]/15 px-2.5 py-2 text-xs font-semibold text-[#60A5FA] ring-1 ring-[#0A66FF]/30 transition hover:bg-[#0A66FF]/25 hover:text-white"
             >
@@ -798,7 +798,7 @@ export default function DashboardPage() {
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0A66FF]/20 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                 <ExternalLink className="h-2.5 w-2.5" />
               </span>
-            </Link>
+            </a>
           </div>
 
           <div className="space-y-1">
@@ -903,12 +903,12 @@ export default function DashboardPage() {
               >
                 <Plug className="h-3.5 w-3.5" />
               </Link>
-              <Link
+              <a
                 href="/tv"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A66FF] px-3 py-1.5 text-xs font-semibold text-white"
               >
                 <Tv className="h-3.5 w-3.5" /> TV
-              </Link>
+              </a>
             </div>
           </div>
           <div className="mt-3 overflow-x-auto pb-0.5">
