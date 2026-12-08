@@ -69,6 +69,11 @@ export interface DaySummary {
     aguardando: number;
     taxaLib: number;
   };
+  comparativoOntem: {
+    env: number;
+    lib: number;
+    rod: number;
+  };
   porRegiao: RowMetric[];
   porAtendente: RowMetric[];
   filaAguardando: PipelineLead[];

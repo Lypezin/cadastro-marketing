@@ -279,14 +279,25 @@ function findRegiaoRow(regs: RowMetric[], regiao: string): RowMetric {
 
 export function computeDaySummary(leads: PipelineLead[], dateRef: string): DaySummary {
   const ontem = addDaysISO(dateRef, -1);
+  const anteontem = addDaysISO(dateRef, -2);
   const regs = initRegioes();
   const ats = initAtendentes();
   let env = 0;
   let lib = 0;
   let rod = 0;
+  let envOntem = 0;
+  let libOntem = 0;
+  let rodOntem = 0;
   const filaAguardando: PipelineLead[] = [];
 
   for (const r of leads) {
+    // Comparativo do dia anterior (ontem)
+    let yEnv = r.dt_enviar === ontem;
+    if (yEnv && !r.liberado_dia && !etapaNaFila(r.etapa)) yEnv = false;
+    if (yEnv) envOntem++;
+    if (r.liberado_dia === ontem) libOntem++;
+    if (r.rodou_dia === anteontem) rodOntem++;
+
     let mEnv = r.dt_enviar === dateRef;
     const mLib = r.liberado_dia === dateRef;
     const mRod = r.rodou_dia === ontem;
@@ -338,6 +349,11 @@ export function computeDaySummary(leads: PipelineLead[], dateRef: string): DaySu
       rod,
       aguardando: filaAguardando.length,
       taxaLib: env > 0 ? Math.round((lib / env) * 100) : 0,
+    },
+    comparativoOntem: {
+      env: envOntem,
+      lib: libOntem,
+      rod: rodOntem,
     },
     porRegiao: regs,
     porAtendente: ats,

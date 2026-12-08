@@ -63,6 +63,32 @@ function formatTimeSP(iso: string | null | undefined): string {
   });
 }
 
+function DeltaCaption({ atual, ontem }: { atual: number; ontem: number }) {
+  const diff = atual - ontem;
+  if (ontem === 0 && atual === 0) {
+    return <span className="font-mono text-[1.3vh] text-zinc-600">ontem: 0</span>;
+  }
+  if (diff > 0) {
+    return (
+      <span className="font-mono text-[1.3vh] text-emerald-400">
+        +{diff} vs ontem ({ontem})
+      </span>
+    );
+  }
+  return (
+    <span className="font-mono text-[1.3vh] text-zinc-500">
+      ontem: {ontem}
+    </span>
+  );
+}
+
+function stageDotColor(etapa: string): string {
+  const n = etapa.toLowerCase();
+  if (n.includes('voltou') || n.includes('cancel')) return 'bg-amber-400';
+  if (n.includes('aguardando')) return 'bg-emerald-400';
+  return 'bg-[#0A66FF]';
+}
+
 export default function TVPage() {
   const [data, setData] = useState<DashboardTVPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -207,8 +233,22 @@ export default function TVPage() {
 
   const visibleQueue = useMemo(() => {
     const start = (queuePage % totalQueuePages) * ITEMS_PER_PAGE;
-    return fila.slice(start, start + ITEMS_PER_PAGE);
+    return fila.slice(start, start + ITEMS_PER_PAGE).map((item, idx) => ({
+      item,
+      rank: start + idx + 1,
+    }));
   }, [fila, queuePage, totalQueuePages]);
+
+  // Ranking dinâmico de atendentes (lib DESC, env DESC; mantém Outros no fim)
+  const rankedAtendentes = useMemo(() => {
+    if (!data?.daySummary.porAtendente) return [];
+    const list = [...data.daySummary.porAtendente];
+    const outros = list.filter((a) => a.rotulo === 'Outros');
+    const named = list
+      .filter((a) => a.rotulo !== 'Outros')
+      .sort((a, b) => b.lib - a.lib || b.env - a.env || b.rod - a.rod);
+    return [...named, ...outros];
+  }, [data?.daySummary.porAtendente]);
 
   const handleMouseMove = () => {
     setShowControls(true);
@@ -241,6 +281,7 @@ export default function TVPage() {
     1,
     ...sevenDays.serieDiaria.map((d) => Math.max(d.env, d.lib, d.rod))
   );
+  const hasAnyAtendenteActivity = rankedAtendentes.some((a) => a.env > 0 || a.lib > 0);
 
   return (
     <div
@@ -251,7 +292,7 @@ export default function TVPage() {
     >
       <BrandAmbientBackground variant="tv" />
 
-      {/* Barra ultrafina de progresso do carrossel no topo extremo */}
+      {/* Barra ultrafina de progresso do carrossel */}
       {carouselOn && (
         <div className="fixed inset-x-0 top-0 z-40 h-[2px] bg-white/[0.04]">
           <motion.div
@@ -327,20 +368,20 @@ export default function TVPage() {
       </div>
 
       {/* HEADER EDITORIAL */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.07] px-[2.4vw] py-[1.6vh]">
+      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.07] px-[2.4vw] py-[1.5vh]">
         <div className="flex items-center gap-[1.4vw]">
-          <EntregoLogo variant="full" className="h-[4.2vh] w-auto" />
-          <div className="h-[3.2vh] w-px bg-white/[0.1]" />
+          <EntregoLogo variant="full" className="h-[4vh] w-auto" />
+          <div className="h-[3vh] w-px bg-white/[0.1]" />
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-[2.2vh] font-semibold tracking-tight text-white">
+              <h1 className="text-[2.1vh] font-semibold tracking-tight text-white">
                 Controle de Liberação
               </h1>
-              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.25vh] text-zinc-400">
+              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.2vh] text-zinc-400">
                 {slide === 0 ? '01 · HOJE' : '02 · CONSOLIDADO'}
               </span>
             </div>
-            <p className="text-[1.35vh] tracking-wide text-zinc-500">
+            <p className="text-[1.3vh] tracking-wide text-zinc-500">
               Operação Marketing · Entrego Itaim
             </p>
           </div>
@@ -352,20 +393,20 @@ export default function TVPage() {
             syncing={syncState.in_progress || syncing}
             error={error}
             updatedLabel={formatTimeSP(lastUpdateIso)}
-            className="px-3 py-1.5 text-[1.35vh]"
+            className="px-3 py-1.5 text-[1.3vh]"
           />
           <div className="text-right">
-            <div className="font-mono text-[3.8vh] font-semibold leading-none tracking-tight tabular-nums text-white">
+            <div className="font-mono text-[3.7vh] font-semibold leading-none tracking-tight tabular-nums text-white">
               {clock.hm}
-              <span className="text-[2.2vh] text-zinc-500">:{clock.sec}</span>
+              <span className="text-[2.1vh] text-zinc-500">:{clock.sec}</span>
             </div>
-            <div className="mt-[0.35vh] text-[1.35vh] capitalize text-zinc-500">{clock.data}</div>
+            <div className="mt-[0.3vh] text-[1.3vh] capitalize text-zinc-500">{clock.data}</div>
           </div>
         </div>
       </header>
 
-      {/* BODY COM TRANSIÇÃO SUAVE */}
-      <div className="relative z-10 min-h-0 flex-1 px-[2.4vw] py-[2vh]">
+      {/* CONTEÚDO COM TRANSIÇÃO */}
+      <div className="relative z-10 min-h-0 flex-1 px-[2.4vw] py-[1.8vh]">
         <AnimatePresence mode="wait">
           {slide === 0 ? (
             <motion.main
@@ -376,62 +417,80 @@ export default function TVPage() {
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               className="grid h-full grid-rows-[auto_1fr] gap-[1.8vh]"
             >
-              {/* FAIXA DE 4 KPIs (Bento Hairline) */}
+              {/* FAIXA DE 4 KPIs */}
               <section className="surface-card grid grid-cols-4 divide-x divide-white/[0.07] overflow-hidden rounded-2xl">
                 {/* Enviados */}
-                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                <div className="flex flex-col justify-between px-[1.8vw] py-[1.9vh]">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <span className="flex items-center gap-2 text-[1.4vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#0A66FF]" />
                       Enviados
                     </span>
-                    <Sparkline values={sparkEnv} color="#0A66FF" className="h-[3.2vh] w-[5.5vw]" />
+                    <Sparkline values={sparkEnv} color="#0A66FF" className="h-[3vh] w-[5.2vw]" />
                   </div>
-                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                  <div className="mt-[0.6vh] font-mono text-[9.2vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
                     <AnimatedNumber value={daySummary.totais.env} />
                   </div>
-                  <div className="mt-[1vh] text-[1.4vh] text-zinc-500">DT a enviar = hoje</div>
+                  <div className="mt-[0.9vh] flex items-center justify-between">
+                    <span className="text-[1.3vh] text-zinc-500">DT a enviar = hoje</span>
+                    <DeltaCaption
+                      atual={daySummary.totais.env}
+                      ontem={daySummary.comparativoOntem?.env ?? 0}
+                    />
+                  </div>
                 </div>
 
                 {/* Liberados */}
-                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                <div className="flex flex-col justify-between px-[1.8vw] py-[1.9vh]">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <span className="flex items-center gap-2 text-[1.4vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                       Liberados
                     </span>
-                    <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[1.5vh] font-medium text-emerald-400">
+                    <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[1.45vh] font-medium text-emerald-400">
                       {daySummary.totais.taxaLib}%
                     </span>
                   </div>
-                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                  <div className="mt-[0.6vh] font-mono text-[9.2vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
                     <AnimatedNumber value={daySummary.totais.lib} />
                   </div>
-                  <div className="mt-[1vh] space-y-1.5">
-                    <ConversionBar percent={daySummary.totais.taxaLib} color="#10B981" className="h-[0.55vh]" />
-                    <div className="text-[1.35vh] text-zinc-500">Taxa de liberação do dia</div>
+                  <div className="mt-[0.9vh] space-y-1.5">
+                    <ConversionBar percent={daySummary.totais.taxaLib} color="#10B981" className="h-[0.5vh]" />
+                    <div className="flex items-center justify-between">
+                      <span className="text-[1.3vh] text-zinc-500">Taxa do dia</span>
+                      <DeltaCaption
+                        atual={daySummary.totais.lib}
+                        ontem={daySummary.comparativoOntem?.lib ?? 0}
+                      />
+                    </div>
                   </div>
                 </div>
 
                 {/* Começou Ontem */}
-                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                <div className="flex flex-col justify-between px-[1.8vw] py-[1.9vh]">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <span className="flex items-center gap-2 text-[1.4vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
                       Começou Ontem
                     </span>
-                    <Sparkline values={sparkRod} color="#71717A" className="h-[3.2vh] w-[5.5vw]" />
+                    <Sparkline values={sparkRod} color="#71717A" className="h-[3vh] w-[5.2vw]" />
                   </div>
-                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                  <div className="mt-[0.6vh] font-mono text-[9.2vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
                     <AnimatedNumber value={daySummary.totais.rod} />
                   </div>
-                  <div className="mt-[1vh] text-[1.4vh] text-zinc-500">Rodou dia = ontem</div>
+                  <div className="mt-[0.9vh] flex items-center justify-between">
+                    <span className="text-[1.3vh] text-zinc-500">Rodou dia = ontem</span>
+                    <DeltaCaption
+                      atual={daySummary.totais.rod}
+                      ontem={daySummary.comparativoOntem?.rod ?? 0}
+                    />
+                  </div>
                 </div>
 
                 {/* Aguardando Fila */}
-                <div className="flex flex-col justify-between px-[1.8vw] py-[2vh]">
+                <div className="flex flex-col justify-between px-[1.8vw] py-[1.9vh]">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <span className="flex items-center gap-2 text-[1.4vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
                           daySummary.totais.aguardando > 0 ? 'bg-amber-400' : 'bg-emerald-500'
@@ -440,7 +499,7 @@ export default function TVPage() {
                       Aguardando Fila
                     </span>
                     <span
-                      className={`rounded-md px-2 py-0.5 font-mono text-[1.3vh] ${
+                      className={`rounded-md px-2 py-0.5 font-mono text-[1.25vh] ${
                         daySummary.totais.aguardando > 0
                           ? 'border border-amber-500/20 bg-amber-500/10 text-amber-300'
                           : 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
@@ -449,10 +508,10 @@ export default function TVPage() {
                       {daySummary.totais.aguardando > 0 ? 'Em fila' : 'Zerada'}
                     </span>
                   </div>
-                  <div className="mt-[0.8vh] font-mono text-[9.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                  <div className="mt-[0.6vh] font-mono text-[9.2vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
                     <AnimatedNumber value={daySummary.totais.aguardando} />
                   </div>
-                  <div className="mt-[1vh] text-[1.4vh] text-zinc-500">
+                  <div className="mt-[0.9vh] text-[1.3vh] text-zinc-500">
                     {daySummary.totais.aguardando === 0
                       ? 'Todos os enviados liberados'
                       : 'Pendentes nas etapas de fila'}
@@ -465,30 +524,35 @@ export default function TVPage() {
                 {/* Por Região */}
                 <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.5vw] py-[1.8vh]">
                   <div className="mb-[1.2vh] flex items-center justify-between">
-                    <h2 className="text-[1.9vh] font-semibold tracking-tight text-white">
+                    <h2 className="text-[1.85vh] font-semibold tracking-tight text-white">
                       Por Região
                     </h2>
-                    <span className="font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
+                    <span className="font-mono text-[1.2vh] uppercase tracking-wider text-zinc-500">
                       Hoje
                     </span>
                   </div>
                   <div className="min-h-0 flex-1">
                     <table className="h-full w-full border-collapse">
                       <thead>
-                        <tr className="border-b border-white/[0.07] font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
+                        <tr className="border-b border-white/[0.07] font-mono text-[1.2vh] uppercase tracking-wider text-zinc-500">
                           <th className="pb-[0.8vh] text-left font-medium">Região</th>
                           <th className="pb-[0.8vh] text-center font-medium">Env</th>
                           <th className="pb-[0.8vh] text-center font-medium">Lib</th>
                           <th className="pb-[0.8vh] text-center font-medium">Ontem</th>
-                          <th className="pb-[0.8vh] text-right font-medium">Conv.</th>
+                          <th className="w-[24%] pb-[0.8vh] text-right font-medium">Conv.</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.05] tabular-nums">
                         {daySummary.porRegiao.map((r) => {
                           const pct = r.env > 0 ? Math.round((r.lib / r.env) * 100) : 0;
+                          const active = r.env > 0 || r.lib > 0 || r.rod > 0;
                           return (
-                            <tr key={r.rotulo} className="text-[1.85vh]">
-                              <td className="truncate py-[0.3vh] font-medium text-zinc-200">
+                            <tr key={r.rotulo} className="text-[1.8vh]">
+                              <td
+                                className={`truncate py-[0.25vh] font-medium ${
+                                  active ? 'text-zinc-100' : 'text-zinc-500'
+                                }`}
+                              >
                                 {r.rotulo}
                               </td>
                               <td
@@ -512,13 +576,22 @@ export default function TVPage() {
                               >
                                 {r.rod}
                               </td>
-                              <td className="text-right font-mono text-[1.45vh] text-zinc-400">
-                                {r.env ? `${pct}%` : '—'}
+                              <td className="pl-2 text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  <ConversionBar
+                                    percent={pct}
+                                    color={pct >= 70 ? '#10B981' : '#0A66FF'}
+                                    className="w-[3.2vw]"
+                                  />
+                                  <span className="w-[3.4ch] font-mono text-[1.35vh] text-zinc-400">
+                                    {r.env ? `${pct}%` : '—'}
+                                  </span>
+                                </div>
                               </td>
                             </tr>
                           );
                         })}
-                        <tr className="border-t border-white/[0.14] bg-white/[0.03] text-[1.95vh] font-semibold tabular-nums text-white">
+                        <tr className="border-t border-white/[0.14] bg-white/[0.03] text-[1.9vh] font-semibold tabular-nums text-white">
                           <td className="pl-2">Total</td>
                           <td className="text-center font-mono">{daySummary.totais.env}</td>
                           <td className="text-center font-mono text-emerald-400">
@@ -527,7 +600,7 @@ export default function TVPage() {
                           <td className="text-center font-mono text-zinc-300">
                             {daySummary.totais.rod}
                           </td>
-                          <td className="pr-2 text-right font-mono text-[1.5vh] text-emerald-400">
+                          <td className="pr-2 text-right font-mono text-[1.45vh] text-emerald-400">
                             {daySummary.totais.taxaLib}%
                           </td>
                         </tr>
@@ -536,20 +609,20 @@ export default function TVPage() {
                   </div>
                 </div>
 
-                {/* Por Atendente */}
+                {/* Por Atendente (Ranking dinâmico) */}
                 <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.5vw] py-[1.8vh]">
                   <div className="mb-[1.2vh] flex items-center justify-between">
-                    <h2 className="text-[1.9vh] font-semibold tracking-tight text-white">
+                    <h2 className="text-[1.85vh] font-semibold tracking-tight text-white">
                       Por Atendente
                     </h2>
-                    <span className="font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
-                      Desempenho
+                    <span className="font-mono text-[1.2vh] uppercase tracking-wider text-zinc-500">
+                      Ranking do Dia
                     </span>
                   </div>
                   <div className="min-h-0 flex-1">
                     <table className="h-full w-full border-collapse">
                       <thead>
-                        <tr className="border-b border-white/[0.07] font-mono text-[1.25vh] uppercase tracking-wider text-zinc-500">
+                        <tr className="border-b border-white/[0.07] font-mono text-[1.2vh] uppercase tracking-wider text-zinc-500">
                           <th className="pb-[0.8vh] text-left font-medium">Atendente</th>
                           <th className="pb-[0.8vh] text-center font-medium">Env</th>
                           <th className="pb-[0.8vh] text-center font-medium">Lib</th>
@@ -558,15 +631,23 @@ export default function TVPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.05] tabular-nums">
-                        {daySummary.porAtendente.map((a) => {
+                        {rankedAtendentes.map((a, idx) => {
                           const pct = a.env > 0 ? Math.round((a.lib / a.env) * 100) : 0;
+                          const isLeader = idx === 0 && hasAnyAtendenteActivity && a.rotulo !== 'Outros';
+                          const isOutros = a.rotulo === 'Outros';
                           return (
-                            <tr key={a.rotulo} className="text-[1.9vh]">
-                              <td className="py-[0.4vh] font-medium text-zinc-200">
-                                <span className="mr-2.5 inline-flex h-[2.8vh] w-[2.8vh] items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] font-mono text-[1.25vh] font-semibold text-zinc-300 align-middle">
-                                  {a.rotulo.slice(0, 1)}
+                            <tr key={a.rotulo} className="text-[1.85vh]">
+                              <td className="py-[0.35vh] font-medium text-zinc-200">
+                                <span
+                                  className={`mr-2.5 inline-flex h-[2.6vh] w-[2.6vh] items-center justify-center rounded-full border font-mono text-[1.15vh] font-semibold align-middle ${
+                                    isLeader
+                                      ? 'border-[#0A66FF]/50 bg-[#0A66FF]/20 text-[#60A5FA]'
+                                      : 'border-white/[0.09] bg-white/[0.04] text-zinc-400'
+                                  }`}
+                                >
+                                  {isOutros ? '·' : idx + 1}
                                 </span>
-                                {a.rotulo}
+                                <span className={isLeader ? 'text-white' : ''}>{a.rotulo}</span>
                               </td>
                               <td
                                 className={`text-center font-mono ${
@@ -594,9 +675,9 @@ export default function TVPage() {
                                   <ConversionBar
                                     percent={pct}
                                     color={pct >= 70 ? '#10B981' : '#0A66FF'}
-                                    className="w-[3.6vw]"
+                                    className="w-[3.4vw]"
                                   />
-                                  <span className="w-[3.2ch] font-mono text-[1.4vh] text-zinc-400">
+                                  <span className="w-[3.4ch] font-mono text-[1.35vh] text-zinc-400">
                                     {a.env ? `${pct}%` : '—'}
                                   </span>
                                 </div>
@@ -604,7 +685,7 @@ export default function TVPage() {
                             </tr>
                           );
                         })}
-                        <tr className="border-t border-white/[0.14] bg-white/[0.03] text-[1.95vh] font-semibold tabular-nums text-white">
+                        <tr className="border-t border-white/[0.14] bg-white/[0.03] text-[1.9vh] font-semibold tabular-nums text-white">
                           <td className="pl-2">Total</td>
                           <td className="text-center font-mono">{daySummary.totais.env}</td>
                           <td className="text-center font-mono text-emerald-400">
@@ -613,7 +694,7 @@ export default function TVPage() {
                           <td className="text-center font-mono text-zinc-300">
                             {daySummary.totais.rod}
                           </td>
-                          <td className="pr-2 text-right font-mono text-[1.5vh] text-emerald-400">
+                          <td className="pr-2 text-right font-mono text-[1.45vh] text-emerald-400">
                             {daySummary.totais.taxaLib}%
                           </td>
                         </tr>
@@ -625,16 +706,25 @@ export default function TVPage() {
                 {/* Fila Aguardando Liberação */}
                 <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.5vw] py-[1.8vh]">
                   <div className="mb-[1.2vh] flex items-center justify-between">
-                    <h2 className="text-[1.9vh] font-semibold tracking-tight text-white">
+                    <h2 className="text-[1.85vh] font-semibold tracking-tight text-white">
                       Aguardando
                     </h2>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       {totalQueuePages > 1 && (
-                        <span className="font-mono text-[1.25vh] text-zinc-500">
-                          {(queuePage % totalQueuePages) + 1}/{totalQueuePages}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: totalQueuePages }).map((_, idx) => (
+                            <span
+                              key={idx}
+                              className={`h-1.5 rounded-full transition-all ${
+                                idx === queuePage % totalQueuePages
+                                  ? 'w-3.5 bg-[#0A66FF]'
+                                  : 'w-1.5 bg-white/15'
+                              }`}
+                            />
+                          ))}
+                        </div>
                       )}
-                      <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.45vh] text-white">
+                      <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[1.4vh] text-white">
                         {fila.length}
                       </span>
                     </div>
@@ -643,9 +733,9 @@ export default function TVPage() {
                   <div className="min-h-0 flex-1 overflow-hidden">
                     {fila.length === 0 ? (
                       <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                        <CheckCircle2 className="h-[4vh] w-[4vh] text-emerald-500/80" />
-                        <div className="text-[2vh] font-medium text-zinc-200">Fila zerada</div>
-                        <div className="text-[1.4vh] text-zinc-500">
+                        <CheckCircle2 className="h-[3.8vh] w-[3.8vh] text-emerald-500/80" />
+                        <div className="text-[1.9vh] font-medium text-zinc-200">Fila zerada</div>
+                        <div className="text-[1.35vh] text-zinc-500">
                           Nenhum cadastro aguardando liberação
                         </div>
                       </div>
@@ -659,18 +749,24 @@ export default function TVPage() {
                           transition={{ duration: 0.25 }}
                           className="flex flex-col divide-y divide-white/[0.06]"
                         >
-                          {visibleQueue.map((item) => (
-                            <div key={item.lead_id} className="py-[1vh]">
-                              <div className="truncate text-[1.8vh] font-medium text-zinc-100">
-                                {item.lead_name}
-                              </div>
-                              <div className="mt-[0.3vh] flex items-center justify-between gap-2 text-[1.35vh] text-zinc-500">
-                                <span className="truncate">
-                                  {item.attendant} · {item.regiao}
-                                </span>
-                                <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[1.15vh] text-zinc-300">
-                                  {item.etapa}
-                                </span>
+                          {visibleQueue.map(({ item, rank }) => (
+                            <div key={item.lead_id} className="flex items-start gap-2.5 py-[0.95vh]">
+                              <span className="mt-[0.25vh] font-mono text-[1.25vh] text-zinc-600">
+                                {String(rank).padStart(2, '0')}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[1.75vh] font-medium text-zinc-100">
+                                  {item.lead_name}
+                                </div>
+                                <div className="mt-[0.25vh] flex items-center justify-between gap-2 text-[1.3vh] text-zinc-500">
+                                  <span className="truncate">
+                                    {item.attendant} · {item.regiao}
+                                  </span>
+                                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[1.1vh] text-zinc-300">
+                                    <span className={`h-1.5 w-1.5 rounded-full ${stageDotColor(item.etapa)}`} />
+                                    {item.etapa}
+                                  </span>
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -682,7 +778,7 @@ export default function TVPage() {
               </section>
             </motion.main>
           ) : (
-            /* SLIDE 2 — CONSOLIDADO MENSAL, 7 DIAS & SITUAÇÃO IFOOD (SEM METAS) */
+            /* SLIDE 2 — CONSOLIDADO MENSAL, 7 DIAS & SITUAÇÃO IFOOD */
             <motion.main
               key="slide-consolidado"
               initial={{ opacity: 0, y: 10 }}
@@ -691,7 +787,7 @@ export default function TVPage() {
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               className="grid h-full grid-rows-[auto_1fr] gap-[1.8vh]"
             >
-              {/* Consolidado Mensal (sem metas) */}
+              {/* Consolidado Mensal */}
               <section className="surface-card grid grid-cols-3 divide-x divide-white/[0.07] overflow-hidden rounded-2xl">
                 {[
                   {
@@ -716,18 +812,18 @@ export default function TVPage() {
                     proj: monthly.projecao.rod,
                   },
                 ].map((item) => (
-                  <div key={item.label} className="flex flex-col justify-between px-[2vw] py-[2.2vh]">
+                  <div key={item.label} className="flex flex-col justify-between px-[2vw] py-[2.1vh]">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-[1.45vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                      <span className="flex items-center gap-2 text-[1.4vh] font-medium uppercase tracking-[0.12em] text-zinc-400">
                         <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} />
                         {item.label}
                       </span>
-                      <span className="font-mono text-[1.4vh] text-zinc-500">{item.sub}</span>
+                      <span className="font-mono text-[1.35vh] text-zinc-500">{item.sub}</span>
                     </div>
-                    <div className="mt-[0.8vh] font-mono text-[8.5vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
+                    <div className="mt-[0.7vh] font-mono text-[8.4vh] font-semibold leading-none tracking-tighter tabular-nums text-white">
                       <AnimatedNumber value={item.atual} />
                     </div>
-                    <div className="mt-[1.2vh] flex items-center justify-between border-t border-white/[0.06] pt-[1vh] text-[1.45vh] text-zinc-500">
+                    <div className="mt-[1.1vh] flex items-center justify-between border-t border-white/[0.06] pt-[0.9vh] text-[1.4vh] text-zinc-500">
                       <span>Projeção de fechamento</span>
                       <span className="font-mono font-semibold text-zinc-200 tabular-nums">
                         {item.proj}
@@ -739,18 +835,18 @@ export default function TVPage() {
 
               {/* Evolução 7 Dias + Situação iFood */}
               <section className="grid min-h-0 grid-cols-[1.25fr_0.75fr] gap-[1.3vw]">
-                {/* Evolução 7 Dias */}
+                {/* Evolução 7 Dias com linhas de guia */}
                 <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.8vw] py-[2vh]">
                   <div className="mb-[1.6vh] flex items-center justify-between">
                     <div>
-                      <h2 className="text-[2.1vh] font-semibold tracking-tight text-white">
+                      <h2 className="text-[2vh] font-semibold tracking-tight text-white">
                         Últimos 7 Dias
                       </h2>
-                      <p className="mt-0.5 font-mono text-[1.4vh] text-zinc-500">
+                      <p className="mt-0.5 font-mono text-[1.35vh] text-zinc-500">
                         {sevenDays.totais.env} enviados · {sevenDays.totais.lib} liberados ({sevenDays.totais.taxaLib}%) · {sevenDays.totais.rod} rodou
                       </p>
                     </div>
-                    <div className="flex items-center gap-4 text-[1.35vh] text-zinc-400">
+                    <div className="flex items-center gap-4 text-[1.3vh] text-zinc-400">
                       <span className="flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-sm bg-[#0A66FF]" /> Enviados
                       </span>
@@ -763,36 +859,61 @@ export default function TVPage() {
                     </div>
                   </div>
 
-                  <div className="grid min-h-0 flex-1 grid-cols-7 items-end gap-[1.2vw] pt-[1.5vh]">
-                    {sevenDays.serieDiaria.map((d) => (
-                      <div key={d.date} className="flex h-full flex-col items-center justify-end gap-[1vh]">
-                        <div className="flex h-full w-full items-end justify-center gap-[0.3vw]">
-                          {[
-                            { val: d.env, cor: '#0A66FF' },
-                            { val: d.lib, cor: '#10B981' },
-                            { val: d.rod, cor: '#52525B' },
-                          ].map((bar, idx) => (
-                            <div
-                              key={idx}
-                              className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-                            >
-                              <span className="font-mono text-[1.35vh] tabular-nums text-zinc-400">
-                                {bar.val > 0 ? bar.val : ''}
-                              </span>
-                              <div
-                                className="w-full rounded-t-sm transition-all duration-700"
-                                style={{
-                                  height: `${Math.max(bar.val > 0 ? 5 : 1, (bar.val / maxSevenDayVal) * 84)}%`,
-                                  backgroundColor: bar.cor,
-                                  opacity: bar.val > 0 ? 1 : 0.18,
-                                }}
-                              />
+                  <div className="relative flex min-h-0 flex-1 flex-col justify-end pt-[1.5vh]">
+                    {/* Linhas de guia horizontais ultrafinas */}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-[5.2vh] top-[2vh] flex flex-col justify-between">
+                      <div className="border-t border-dashed border-white/[0.05]" />
+                      <div className="border-t border-dashed border-white/[0.05]" />
+                      <div className="border-t border-dashed border-white/[0.05]" />
+                      <div className="border-t border-white/[0.1]" />
+                    </div>
+
+                    <div className="relative z-10 grid h-full grid-cols-7 items-end gap-[1.2vw]">
+                      {sevenDays.serieDiaria.map((d) => {
+                        const isToday = d.date === data.hoje;
+                        const dayRate = d.env > 0 ? Math.round((d.lib / d.env) * 100) : 0;
+                        return (
+                          <div key={d.date} className="flex h-full flex-col items-center justify-end gap-[0.8vh]">
+                            <div className="flex h-full w-full items-end justify-center gap-[0.3vw]">
+                              {[
+                                { val: d.env, cor: '#0A66FF' },
+                                { val: d.lib, cor: '#10B981' },
+                                { val: d.rod, cor: '#52525B' },
+                              ].map((bar, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                                >
+                                  <span className="font-mono text-[1.3vh] tabular-nums text-zinc-400">
+                                    {bar.val > 0 ? bar.val : ''}
+                                  </span>
+                                  <div
+                                    className="w-full rounded-t-sm transition-all duration-700"
+                                    style={{
+                                      height: `${Math.max(bar.val > 0 ? 5 : 1, (bar.val / maxSevenDayVal) * 82)}%`,
+                                      backgroundColor: bar.cor,
+                                      opacity: bar.val > 0 ? 1 : 0.16,
+                                    }}
+                                  />
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                        <span className="font-mono text-[1.45vh] text-zinc-500">{d.label}</span>
-                      </div>
-                    ))}
+                            <div className="text-center leading-tight">
+                              <div
+                                className={`font-mono text-[1.4vh] font-medium ${
+                                  isToday ? 'text-[#0A66FF]' : 'text-zinc-400'
+                                }`}
+                              >
+                                {isToday ? 'HOJE' : d.label}
+                              </div>
+                              <div className="font-mono text-[1.15vh] text-zinc-600">
+                                {d.env > 0 ? `${dayRate}%` : '—'}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -800,30 +921,30 @@ export default function TVPage() {
                 <div className="surface-card flex min-h-0 flex-col rounded-2xl px-[1.8vw] py-[2vh]">
                   <div className="mb-[1.6vh] flex items-center justify-between">
                     <div>
-                      <h2 className="text-[2.1vh] font-semibold tracking-tight text-white">
+                      <h2 className="text-[2vh] font-semibold tracking-tight text-white">
                         Situação iFood
                       </h2>
-                      <p className="mt-0.5 text-[1.4vh] text-zinc-500">Últimos {ifood.days} dias</p>
+                      <p className="mt-0.5 text-[1.35vh] text-zinc-500">Últimos {ifood.days} dias</p>
                     </div>
-                    <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-mono text-[1.6vh] font-medium text-white">
+                    <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-mono text-[1.55vh] font-medium text-white">
                       {ifood.total}
                     </span>
                   </div>
 
                   <div className="flex min-h-0 flex-1 flex-col justify-between py-[0.5vh]">
                     {ifood.porCategoria.map((c) => (
-                      <div key={c.categoria} className="space-y-[0.6vh]">
-                        <div className="flex items-center justify-between text-[1.65vh]">
+                      <div key={c.categoria} className="space-y-[0.55vh]">
+                        <div className="flex items-center justify-between text-[1.6vh]">
                           <span className="text-zinc-300">{c.categoria}</span>
                           <span className="font-mono tabular-nums text-white">
                             {c.count}{' '}
-                            <span className="text-[1.35vh] text-zinc-500">({c.pct}%)</span>
+                            <span className="text-[1.3vh] text-zinc-500">({c.pct}%)</span>
                           </span>
                         </div>
                         <ConversionBar
                           percent={Math.max(c.count > 0 ? 2 : 0, c.pct)}
                           color={c.cor}
-                          className="h-[0.7vh]"
+                          className="h-[0.65vh]"
                         />
                       </div>
                     ))}
