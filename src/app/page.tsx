@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -34,15 +35,13 @@ import {
   AdminSidebar,
   type DashboardTabKey,
 } from '@/components/admin/AdminSidebar';
-import { PerformanceView } from '@/components/admin/PerformanceView';
-import { TvBuilder } from '@/components/admin/TvBuilder';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { BrandAmbientBackground } from '@/components/ui/BrandAmbientBackground';
 import { CommandPalette, type CommandItem } from '@/components/ui/CommandPalette';
 import { ConversionBar } from '@/components/ui/ConversionBar';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { EntregoLogo } from '@/components/ui/EntregoLogo';
-import { LeadDrilldownDrawer, type DrilldownContext } from '@/components/ui/LeadDrilldownDrawer';
+import type { DrilldownContext } from '@/components/ui/LeadDrilldownDrawer';
 import { OperationalInsightsStrip } from '@/components/ui/OperationalInsightsStrip';
 import { RadialGauge } from '@/components/ui/RadialGauge';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -53,19 +52,38 @@ import { ATENDENTES, CATEGORIAS_IFOOD, CORES_IFOOD, REGIOES, SEM_REGIAO } from '
 import {
   addDaysISO,
   computeIfoodSummary,
-  computeLeadTimeMetrics,
   computeMonthlySummary,
   computeOperationalInsights,
   computeRangeSummary,
-  computeSevenDaysSummary,
-  computeSlaRadar,
-  computeWeekOverWeek,
   findAtendenteIndex,
   formatDateBR,
 } from '@/lib/domain';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
-import { sanitizeTvConfig, type TvConfig } from '@/lib/tv-config';
-import type { DashboardFullPayload, RowMetric } from '@/lib/types';
+import { DEFAULT_TV_CONFIG, sanitizeTvConfig, type TvConfig } from '@/lib/tv-config';
+import type { DashboardFullPayload, RangeSummary, RowMetric, SyncState } from '@/lib/types';
+
+const TabLoadingFallback = () => (
+  <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-white/[0.06] bg-[#0F0F13]/80">
+    <span className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+      Carregando módulo…
+    </span>
+  </div>
+);
+
+const PerformanceView = dynamic(
+  () => import('@/components/admin/PerformanceView').then((m) => m.PerformanceView),
+  { ssr: false, loading: TabLoadingFallback }
+);
+
+const TvBuilder = dynamic(
+  () => import('@/components/admin/TvBuilder').then((m) => m.TvBuilder),
+  { ssr: false, loading: TabLoadingFallback }
+);
+
+const LeadDrilldownDrawer = dynamic(
+  () => import('@/components/ui/LeadDrilldownDrawer').then((m) => m.LeadDrilldownDrawer),
+  { ssr: false }
+);
 
 type TabKey = DashboardTabKey;
 type ChartKind = 'area' | 'bar';
@@ -84,7 +102,7 @@ const CHART_TOOLTIP_STYLE = {
   color: '#FAFAFA',
 };
 
-function PrecisionTable({
+const PrecisionTable = memo(function PrecisionTable({
   title,
   colLabel,
   rows,
@@ -179,9 +197,9 @@ function PrecisionTable({
       </div>
     </SpotlightCard>
   );
-}
+});
 
-function TelemetryChart({
+const TelemetryChart = memo(function TelemetryChart({
   title,
   subtitle,
   data,
@@ -266,12 +284,13 @@ function TelemetryChart({
       </div>
     </SpotlightCard>
   );
-}
+});
 
 export default function DashboardPage() {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>('geral');
   const [data, setData] = useState<DashboardFullPayload | null>(null);
+  const [tvConfig, setTvConfig] = useState<TvConfig>(DEFAULT_TV_CONFIG);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -333,6 +352,9 @@ export default function DashboardPage() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as DashboardFullPayload;
       setData(json);
+      if (json.tvConfig) {
+        setTvConfig(sanitizeTvConfig(json.tvConfig));
+      }
       setRangeStart((prev) => prev || json.hoje);
       setRangeEnd((prev) => prev || json.hoje);
       setSelectedMonth((prev) => prev || json.hoje.slice(0, 7));
@@ -347,23 +369,46 @@ export default function DashboardPage() {
     loadData();
   }, [loadData]);
 
+  const reloadDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
+    const scheduleReload = () => {
+      if (reloadDebounceRef.current) clearTimeout(reloadDebounceRef.current);
+      reloadDebounceRef.current = setTimeout(() => {
+        reloadDebounceRef.current = null;
+        loadData();
+      }, 400);
+    };
+
     const channel = sb
       .channel('admin-telemetry-v3')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sync_state' }, (payload) => {
+        const nextRow = (payload as { new?: Partial<SyncState> })?.new;
+        if (nextRow && nextRow.in_progress === true) {
+          // Sincronização iniciou: atualiza apenas o indicador local sem baixar 2MB à toa
+          setData((prev) =>
+            prev ? { ...prev, syncState: { ...prev.syncState, ...nextRow } } : prev
+          );
+          return;
+        }
+        scheduleReload();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_layout_config' }, (payload) => {
         const rec = (payload as { new?: { config?: unknown } })?.new;
         if (rec?.config) {
-          const nextCfg = sanitizeTvConfig(rec.config);
-          setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
+          setTvConfig(sanitizeTvConfig(rec.config));
         } else {
-          loadData();
+          scheduleReload();
         }
       })
       .subscribe((status) => setRealtimeOk(status === 'SUBSCRIBED'));
 
     return () => {
+      if (reloadDebounceRef.current) {
+        clearTimeout(reloadDebounceRef.current);
+        reloadDebounceRef.current = null;
+      }
       sb.removeChannel(channel);
     };
   }, [loadData]);
@@ -409,50 +454,70 @@ export default function DashboardPage() {
   const activeEnd = rangeEnd || data?.hoje || '';
   const activeMonth = selectedMonth || (data?.hoje ? data.hoje.slice(0, 7) : '');
 
-  const rangeSummary = useMemo(() => {
+  const rangeSummary = useMemo((): RangeSummary | null => {
     if (!data || !activeStart || !activeEnd) return null;
+    if (activeStart === data.hoje && activeEnd === data.hoje && data.daySummary) {
+      const ds = data.daySummary;
+      return {
+        startDate: ds.dataRef,
+        endDate: ds.dataRef,
+        daysCount: 1,
+        isSingleDay: true,
+        ontem: ds.ontem,
+        totais: ds.totais,
+        comparativoAnterior: {
+          label: 'vs ontem',
+          env: ds.comparativoOntem.env,
+          lib: ds.comparativoOntem.lib,
+          rod: ds.comparativoOntem.rod,
+        },
+        serieDiaria: [],
+        porRegiao: ds.porRegiao,
+        porAtendente: ds.porAtendente,
+        filaAguardando: ds.filaAguardando,
+      };
+    }
     return computeRangeSummary(data.leads, activeStart, activeEnd);
   }, [data, activeStart, activeEnd]);
 
-  const sevenDays = useMemo(() => {
-    if (!data) return null;
-    return computeSevenDaysSummary(data.leads, data.hoje);
-  }, [data]);
+  const sevenDays = data?.sevenDays ?? null;
 
   const monthly = useMemo(() => {
     if (!data || !activeMonth) return null;
+    if (activeMonth === data.hoje.slice(0, 7) && !useDt1 && data.monthly) {
+      return data.monthly;
+    }
     return computeMonthlySummary(data.leads, activeMonth, data.hoje, 0, useDt1);
   }, [data, activeMonth, useDt1]);
 
   const ifood = useMemo(() => {
     if (!data) return null;
+    if (ifoodDays === '14' && data.ifood) return data.ifood;
     return computeIfoodSummary(data.leads, data.hoje, Number(ifoodDays));
   }, [data, ifoodDays]);
 
-  const leadTime30 = useMemo(() => {
-    if (!data) return null;
-    return computeLeadTimeMetrics(data.leads, addDaysISO(data.hoje, -29), data.hoje);
-  }, [data]);
-
-  const slaRadar = useMemo(() => {
-    if (!data) return null;
-    return computeSlaRadar(data.leads, data.hoje);
-  }, [data]);
-
-  const weekOverWeek = useMemo(() => {
-    if (!data) return null;
-    return computeWeekOverWeek(data.leads, data.hoje);
-  }, [data]);
+  const leadTime30 = data?.leadTime ?? null;
+  const slaRadar = data?.slaRadar ?? null;
+  const weekOverWeek = data?.weekOverWeek ?? null;
 
   const rangeInsights = useMemo(() => {
     if (!rangeSummary || !leadTime30) return null;
+    if (
+      data &&
+      activeStart === data.hoje &&
+      activeEnd === data.hoje &&
+      data.daySummary.totais.env > 0 &&
+      data.insights
+    ) {
+      return data.insights;
+    }
     return computeOperationalInsights(
       rangeSummary.porAtendente,
       rangeSummary.porRegiao,
       rangeSummary.filaAguardando,
       leadTime30
     );
-  }, [leadTime30, rangeSummary]);
+  }, [activeEnd, activeStart, data, leadTime30, rangeSummary]);
 
   // Funções de Drill-Down Drawer (clique em Região, Atendente, Etapa ou Célula da Matriz)
   const openRegionDrilldown = useCallback(
@@ -623,9 +688,11 @@ export default function DashboardPage() {
     setPage(1);
   };
 
+  const deferredSearch = useDeferredValue(search);
+
   const filteredLeads = useMemo(() => {
-    if (!data?.leads) return [];
-    const q = search.trim().toLowerCase();
+    if (tab !== 'base' || !data?.leads) return [];
+    const q = deferredSearch.trim().toLowerCase();
     return data.leads.filter((l) => {
       if (filterEtapa && l.etapa !== filterEtapa) return false;
       if (filterRegiao && l.regiao !== filterRegiao) return false;
@@ -637,15 +704,15 @@ export default function DashboardPage() {
       }
       return true;
     });
-  }, [data?.leads, filterAtendente, filterEtapa, filterIfood, filterRegiao, search]);
+  }, [data?.leads, deferredSearch, filterAtendente, filterEtapa, filterIfood, filterRegiao, tab]);
 
   const uniqueRegioes = useMemo(
-    () => Array.from(new Set((data?.leads || []).map((l) => l.regiao))).sort(),
-    [data?.leads]
+    () => (tab === 'base' ? Array.from(new Set((data?.leads || []).map((l) => l.regiao))).sort() : []),
+    [data?.leads, tab]
   );
   const uniqueAtendentes = useMemo(
-    () => Array.from(new Set((data?.leads || []).map((l) => l.attendant))).sort(),
-    [data?.leads]
+    () => (tab === 'base' ? Array.from(new Set((data?.leads || []).map((l) => l.attendant))).sort() : []),
+    [data?.leads, tab]
   );
 
   const PAGE_SIZE = 50;
@@ -726,14 +793,14 @@ export default function DashboardPage() {
 
   const handleTvConfigSaved = useCallback(
     (nextCfg: TvConfig, silent = false) => {
-      setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
+      setTvConfig(nextCfg);
       if (!silent) flash('Configuração aplicada na TV em tempo real!');
     },
     [flash]
   );
 
   const handleTvPreviewChange = useCallback((nextCfg: TvConfig) => {
-    setData((prev) => (prev ? { ...prev, tvConfig: nextCfg } : prev));
+    setTvConfig(nextCfg);
   }, []);
 
   if (loading || !data || !rangeSummary || !sevenDays || !monthly || !ifood) {
@@ -759,15 +826,15 @@ export default function DashboardPage() {
       <BrandAmbientBackground
         variant="admin"
         hasSidebar={true}
-        pattern={data.tvConfig.bgPattern}
-        intensity={data.tvConfig.ambientIntensity}
-        accentColor={data.tvConfig.primaryColor}
-        secondaryColor={data.tvConfig.secondaryColor}
-        motion={data.tvConfig.bgMotion}
-        bgIntensity={data.tvConfig.bgIntensity}
+        pattern={tvConfig.bgPattern}
+        intensity={tvConfig.ambientIntensity}
+        accentColor={tvConfig.primaryColor}
+        secondaryColor={tvConfig.secondaryColor}
+        motion={tvConfig.bgMotion}
+        bgIntensity={tvConfig.bgIntensity}
       />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
-      <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />
+      {drilldown && <LeadDrilldownDrawer context={drilldown} onClose={() => setDrilldown(null)} />}
 
       {/* ================= SIDEBAR EXECUTIVA COMPARTILHADA ================= */}
       <AdminSidebar
@@ -1825,7 +1892,7 @@ export default function DashboardPage() {
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
                 <TvBuilder
-                  initialConfig={data.tvConfig}
+                  initialConfig={tvConfig}
                   onSaved={handleTvConfigSaved}
                   onPreviewChange={handleTvPreviewChange}
                 />

@@ -27,6 +27,23 @@ import {
 
 export const maxDuration = 60;
 
+function hasLeadFieldsChanged(a: PipelineLead, b: PipelineLead): boolean {
+  return (
+    a.lead_name !== b.lead_name ||
+    a.phone !== b.phone ||
+    a.regiao !== b.regiao ||
+    a.subpraca !== b.subpraca ||
+    a.rodando !== b.rodando ||
+    a.ifood !== b.ifood ||
+    a.categoria_ifood !== b.categoria_ifood ||
+    a.modal !== b.modal ||
+    a.dt_enviar !== b.dt_enviar ||
+    a.dt_1 !== b.dt_1 ||
+    a.liberado_dia !== b.liberado_dia ||
+    a.rodou_dia !== b.rodou_dia
+  );
+}
+
 async function runSync(options: {
   force: boolean;
   cooldownSec: number;
@@ -80,13 +97,17 @@ async function runSync(options: {
       if (raw.leadsOnly.length > 0) {
         const extraIds = raw.leadsOnly.map((l) => l.id).filter(Boolean);
         const existingMap = new Map<string, PipelineLead>();
-        for (let i = 0; i < extraIds.length; i += 150) {
-          const slice = extraIds.slice(i, i + 150);
-          const { data: existingRows } = await sb
-            .from('pipeline_leads')
-            .select('*')
-            .in('lead_id', slice);
-          for (const row of (existingRows || []) as PipelineLead[]) {
+        const slices: string[][] = [];
+        for (let i = 0; i < extraIds.length; i += 200) {
+          slices.push(extraIds.slice(i, i + 200));
+        }
+        const chunkResults = await Promise.all(
+          slices.map((slice) =>
+            sb.from('pipeline_leads').select('*').in('lead_id', slice)
+          )
+        );
+        for (const res of chunkResults) {
+          for (const row of (res.data || []) as PipelineLead[]) {
             existingMap.set(row.lead_id, row);
           }
         }
@@ -105,7 +126,10 @@ async function runSync(options: {
           if (!leadObj.id || upsertById.has(leadObj.id)) continue;
           const existing = existingMap.get(leadObj.id);
           if (existing) {
-            upsertById.set(leadObj.id, mergeLeadAdditionalFields(existing, leadObj));
+            const merged = mergeLeadAdditionalFields(existing, leadObj);
+            if (hasLeadFieldsChanged(existing, merged)) {
+              upsertById.set(leadObj.id, merged);
+            }
           } else {
             const hasDate =
               Boolean(extractDateISO(getAdditionalField(leadObj, CAMPOS_DATACRAZY.dtEnviar))) ||

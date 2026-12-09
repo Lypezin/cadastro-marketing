@@ -249,6 +249,56 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
 .span-3{grid-column:span 3}.span-4{grid-column:span 4}.span-6{grid-column:span 6}.span-8{grid-column:span 8}.span-9{grid-column:span 9}.span-12{grid-column:span 12}
 .rspan-1{grid-row:span 1}.rspan-2{grid-row:span 2}
 
+/* Auto-escalonamento dinâmico para 2 linhas (4 a 6 cards simultâneos 100% visíveis sem corte) */
+.tv-body.has-two-rows .kpi-outer{margin-bottom:0.85vh}
+.tv-body.has-two-rows .kpi-outer.pos-bottom{margin-bottom:0;margin-top:0.85vh}
+.tv-body.has-two-rows .kpi-card-inner{padding:0.9vh 1.1vw}
+.tv-body.has-two-rows .kpi-num{font-size:5.1vh;margin-top:0.35vh}
+.tv-body.has-two-rows .kpi-num.compact{font-size:4.3vh}
+.tv-body.has-two-rows .kpi-num.hero{font-size:6.1vh}
+.tv-body.has-two-rows .kpi-foot{margin-top:0.4vh;font-size:1.05vh}
+.tv-body.has-two-rows .tv-ticker{margin-top:0.75vh;padding:0.55vh 1.1vw;font-size:1.08vh}
+.tv-body.has-two-rows .panels-wrap{grid-gap:0.85vw;gap:0.85vw}
+
+.panels-wrap.rows-2 .card-slot.rspan-1 .card-inner{padding:0.9vh 0.95vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .card-hdr{padding-bottom:0.48vh;margin-bottom:0.52vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .hdr-pip{height:1.45vh;margin-right:0.5vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .card-title{font-size:1.42vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .card-sub{display:none}
+.panels-wrap.rows-2 .card-slot.rspan-1 .hdr-pill{font-size:0.9vh;padding:0.15vh 0.4vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .tv-tbl th{font-size:0.88vh;padding:0 0.25vw 0.35vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .tv-tbl td{font-size:1.22vh;padding:0.1vh 0.25vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .tv-tbl tr.tot-row td{font-size:1.26vh;padding-top:0.24vh;padding-bottom:0.24vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .rank-badge{width:1.8vh;height:1.8vh;line-height:1.7vh;font-size:0.85vh;margin-right:0.35vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .leader-tag{font-size:0.74vh;padding:0.08vh 0.28vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .conv-bar{width:2.1vw;height:4px;margin-right:0.35vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .conv-pct{font-size:1.05vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .list-tile{padding:0.42vh 0.65vw 0.42vh 0.8vw;margin-bottom:0.35vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .list-name{font-size:1.24vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .list-meta{font-size:0.96vh;margin-top:0.1vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .metric-tile{padding:0.34vh 0.65vw;margin-bottom:0.32vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .metric-row{font-size:1.18vh;margin-bottom:0.26vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .metric-pct-pill{font-size:0.94vh;padding:0.08vh 0.32vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .bar-track{height:5px}
+.panels-wrap.rows-2 .card-slot.rspan-1 .sla-boxes,.panels-wrap.rows-2 .card-slot.rspan-1 .wow-grid{margin-bottom:0.48vh;grid-gap:0.4vw;gap:0.4vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .sla-box,.panels-wrap.rows-2 .card-slot.rspan-1 .wow-card{padding:0.36vh 0.4vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .sla-box-lbl,.panels-wrap.rows-2 .card-slot.rspan-1 .wow-lbl{font-size:0.8vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .sla-box-val,.panels-wrap.rows-2 .card-slot.rspan-1 .wow-val{font-size:1.62vh;margin-top:0.12vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .month-rows{grid-gap:0.4vh;gap:0.4vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .month-tile{padding:0.42vh 0.72vw 0.42vh 0.88vw}
+.panels-wrap.rows-2 .card-slot.rspan-1 .month-val{font-size:2.35vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .hm-row{margin-bottom:2px}
+.panels-wrap.rows-2 .card-slot.rspan-1 .hm-day{font-size:0.86vh;width:14px;margin-right:5px}
+.panels-wrap.rows-2 .card-slot.rspan-1 .hm-cells{grid-gap:3px;gap:3px}
+.panels-wrap.rows-2 .card-slot.rspan-1 .hm-cell{height:1.42vh;line-height:1.42vh;font-size:0.8vh;border-radius:3px}
+.panels-wrap.rows-2 .card-slot.rspan-1 .day-lbl{font-size:0.96vh;margin-top:0.3vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .day-rate{font-size:0.84vh}
+.panels-wrap.rows-2 .card-slot.rspan-1 .bar-val{font-size:0.88vh}
+#tv-root.scale-large .panels-wrap.rows-2 .card-slot.rspan-1 .tv-tbl td,#tv-root.scale-xlarge .panels-wrap.rows-2 .card-slot.rspan-1 .tv-tbl td{font-size:1.34vh}
+#tv-root.scale-large .panels-wrap.rows-2 .card-slot.rspan-1 .card-title,#tv-root.scale-xlarge .panels-wrap.rows-2 .card-slot.rspan-1 .card-title{font-size:1.58vh}
+#tv-root.scale-large .panels-wrap.rows-2 .card-slot.rspan-1 .list-name,#tv-root.scale-xlarge .panels-wrap.rows-2 .card-slot.rspan-1 .list-name{font-size:1.38vh}
+#tv-root.scale-large .panels-wrap.rows-2 .card-slot.rspan-1 .metric-row,#tv-root.scale-xlarge .panels-wrap.rows-2 .card-slot.rspan-1 .metric-row{font-size:1.32vh}
+
 /* Superfície dos Cards com profundidade real */
 .card-slot{min-height:0;min-width:0;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
 .card-bezel{background:var(--tv-bezel);border:1px solid var(--tv-border);padding:3px;border-radius:16px;height:100%;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;min-height:0;box-shadow:0 14px 34px rgba(0,0,0,0.42)}
@@ -626,12 +676,107 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     return m > 0 ? (h + 'h ' + m + 'm') : (h + 'h');
   }
 
+  function getScaleCapEs5(fontScale) {
+    if (fontScale === 'tv40') return { maxKpis: 4, maxPanels: 3, maxCols: 12, maxRows: 1 };
+    if (fontScale === 'xlarge') return { maxKpis: 4, maxPanels: 4, maxCols: 24, maxRows: 2 };
+    if (fontScale === 'large') return { maxKpis: 5, maxPanels: 4, maxCols: 24, maxRows: 2 };
+    return { maxKpis: 6, maxPanels: 6, maxCols: 24, maxRows: 2 };
+  }
+
+  function simulateGridRowsEs5(slots) {
+    if (!slots || !slots.length) return { totalCells: 0, rows: 1, hasRowSpan2: false };
+    var occupied = [];
+    var totalCells = 0;
+    var hasRowSpan2 = false;
+    var usedRows = 1;
+    function ensureR(r) {
+      while (occupied.length <= r) {
+        var rowArr = [];
+        for (var ci = 0; ci < 12; ci++) rowArr.push(false);
+        occupied.push(rowArr);
+      }
+    }
+    for (var i = 0; i < slots.length; i++) {
+      var sl = slots[i];
+      var cs = sl.colSpan || 4;
+      if (cs < 1) cs = 1;
+      if (cs > 12) cs = 12;
+      var rs = sl.rowSpan === 2 ? 2 : 1;
+      if (rs === 2) hasRowSpan2 = true;
+      totalCells += cs * rs;
+      var placed = false;
+      for (var r = 0; !placed && r < 12; r++) {
+        for (var c = 0; c <= 12 - cs; c++) {
+          var ok = true;
+          for (var dr = 0; dr < rs && ok; dr++) {
+            ensureR(r + dr);
+            for (var dc = 0; dc < cs; dc++) {
+              if (occupied[r + dr][c + dc]) { ok = false; break; }
+            }
+          }
+          if (ok) {
+            for (var dr2 = 0; dr2 < rs; dr2++) {
+              for (var dc2 = 0; dc2 < cs; dc2++) {
+                occupied[r + dr2][c + dc2] = true;
+              }
+            }
+            if (r + rs > usedRows) usedRows = r + rs;
+            placed = true;
+            break;
+          }
+        }
+      }
+    }
+    return { totalCells: totalCells, rows: usedRows, hasRowSpan2: hasRowSpan2 };
+  }
+
+  function autoBalanceSlotsEs5(slots, maxRows) {
+    var n = slots.length;
+    if (n === 0) return [];
+    var spans = [];
+    var isW = function(id) { return id === 'panel_evolucao_7d' || id === 'panel_heatmap'; };
+    if (n === 1) spans = [12];
+    else if (n === 2) {
+      if (isW(slots[0].id) && !isW(slots[1].id)) spans = [8, 4];
+      else if (isW(slots[1].id) && !isW(slots[0].id)) spans = [4, 8];
+      else spans = [6, 6];
+    } else if (n === 3) spans = [4, 4, 4];
+    else if (n === 4) spans = maxRows === 1 ? [3, 3, 3, 3] : [6, 6, 6, 6];
+    else if (n === 5) spans = [4, 4, 4, 6, 6];
+    else spans = [4, 4, 4, 4, 4, 4];
+
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var s = slots[i];
+      out.push({
+        id: s.id,
+        colSpan: spans[i] || 4,
+        rowSpan: 1,
+        variant: s.variant || 'default',
+        accent: s.accent === 'none' ? 'none' : 'brand'
+      });
+    }
+    return out;
+  }
+
+  function normalizeSlotsEs5(rawSlots, maxPanels, maxRows) {
+    if (!rawSlots || !rawSlots.length) return [];
+    var trimmed = rawSlots.slice(0, maxPanels);
+    var usage = simulateGridRowsEs5(trimmed);
+    if (usage.rows > maxRows || usage.totalCells > maxRows * 12 || (maxRows === 1 && usage.hasRowSpan2)) {
+      return autoBalanceSlotsEs5(trimmed, maxRows);
+    }
+    return trimmed;
+  }
+
   function getConfig() {
     var cfg = (state.data && state.data.tvConfig) ? state.data.tvConfig : {};
-    var kpis = (cfg.kpis && cfg.kpis.length !== undefined) ? cfg.kpis : ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando'];
+    var fontScale = (cfg.fontScale === 'large' || cfg.fontScale === 'xlarge' || cfg.fontScale === 'tv40') ? cfg.fontScale : 'normal';
+    var cap = getScaleCapEs5(fontScale);
+    var kpis = (cfg.kpis && cfg.kpis.length !== undefined) ? cfg.kpis.slice(0, cap.maxKpis) : ['kpi_enviados', 'kpi_liberados', 'kpi_comecou_ontem', 'kpi_aguardando'];
     var kpiSlots = [];
     if (cfg.kpiSlots && cfg.kpiSlots.length) {
-      for (var ksi = 0; ksi < cfg.kpiSlots.length; ksi++) {
+      for (var ksi = 0; ksi < cfg.kpiSlots.length && kpiSlots.length < cap.maxKpis; ksi++) {
         var rawK = cfg.kpiSlots[ksi];
         if (!rawK || !rawK.id) continue;
         kpiSlots.push({
@@ -645,17 +790,19 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
         });
       }
     } else {
-      for (var kfi = 0; kfi < kpis.length; kfi++) {
+      for (var kfi = 0; kfi < kpis.length && kpiSlots.length < cap.maxKpis; kfi++) {
         kpiSlots.push({ id: kpis[kfi], size: 'sm', style: 'default', accent: 'brand', colorMode: 'auto', showMeta: true, customLabel: '' });
       }
     }
-    var s1 = (cfg.slide1Slots && cfg.slide1Slots.length) ? cfg.slide1Slots : [
+    var rawS1 = (cfg.slide1Slots && cfg.slide1Slots.length) ? cfg.slide1Slots : [
       { id: 'panel_regioes', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' },
       { id: 'panel_atendentes', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' },
       { id: 'panel_sla_radar', colSpan: 4, rowSpan: 1, variant: 'default', accent: 'brand' }
     ];
+    var s1 = normalizeSlotsEs5(rawS1, cap.maxPanels, cap.maxRows);
     // Respeita estritamente array vazio [] para o Slide 2 nunca voltar sozinho
-    var s2 = (cfg.slide2Slots && cfg.slide2Slots.length) ? cfg.slide2Slots : [];
+    var rawS2 = (cfg.slide2Slots && cfg.slide2Slots.length) ? cfg.slide2Slots : [];
+    var s2 = normalizeSlotsEs5(rawS2, cap.maxPanels, cap.maxRows);
     var mode = (cfg.mode === 'single' || s2.length === 0) ? 'single' : 'carousel';
     var rawTheme = cfg.themePreset || 'entrego-blue';
     var leg = LEGACY_THEMES[rawTheme] || null;
@@ -704,7 +851,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
       tvTitle: tvTitle,
       tvSubtitle: tvSubtitle,
       showClockSeconds: cfg.showClockSeconds !== false,
-      fontScale: (cfg.fontScale === 'large' || cfg.fontScale === 'xlarge' || cfg.fontScale === 'tv40') ? cfg.fontScale : 'normal',
+      fontScale: fontScale,
       kpiLayout: cfg.kpiLayout || 'bento',
       kpiPosition: cfg.kpiPosition || 'top',
       surfaceStyle: cfg.surfaceStyle || 'bezel',
@@ -1553,12 +1700,13 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     return '<div class="card-hdr"><div class="card-hdr-left"><span class="hdr-pip"></span><div style="min-width:0"><h2 class="card-title">' + title + '</h2>' + (subtitle ? '<div class="card-sub mono">' + subtitle + '</div>' : '') + '</div></div>' + (rightHtml || '') + '</div>';
   }
 
-  function renderPanel(slot, data, surface, theme, showGlobalAccent) {
+  function renderPanel(slot, data, surface, theme, showGlobalAccent, isHalfHeight) {
     var id = slot.id;
     var variant = slot.variant || 'default';
     var accent = (showGlobalAccent !== false && slot.accent !== 'none') ? 'brand' : 'none';
     var isCompact = variant === 'compact';
     var isExpanded = variant === 'expanded';
+    var halfH = Boolean(isHalfHeight);
     var ds = data.daySummary;
     var sd = data.sevenDays;
     var mo = data.monthly;
@@ -1574,7 +1722,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     var i, rows, maxV, pct, barColor;
 
     if (id === 'panel_tempo_atendentes') {
-      var atList = (attTime.attendants || []).slice(0, isCompact ? 5 : 6);
+      var atList = (attTime.attendants || []).slice(0, halfH ? 4 : (isCompact ? 5 : 6));
       maxV = 15;
       for (i = 0; i < atList.length; i++) {
         if (atList[i].avgWaitMin !== null && atList[i].avgWaitMin > maxV) maxV = atList[i].avgWaitMin;
@@ -1680,7 +1828,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
 
     if (id === 'panel_fila') {
       var fila = ds.filaAguardando || [];
-      var perPage = isExpanded ? 8 : isCompact ? 4 : 6;
+      var perPage = halfH ? 3 : (isExpanded ? 8 : isCompact ? 4 : 6);
       var totalP = Math.max(1, Math.ceil(fila.length / perPage));
       var curPage = (state.queuePage % totalP) + 1;
       var start = (curPage - 1) * perPage;
@@ -1704,7 +1852,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
 
     if (id === 'panel_sla_radar') {
       var items = sla.items || [];
-      var sp = isExpanded ? 7 : isCompact ? 3 : 5;
+      var sp = halfH ? 2 : (isExpanded ? 7 : isCompact ? 3 : 5);
       var stp = Math.max(1, Math.ceil(items.length / sp));
       var sPage = (state.queuePage % stp) + 1;
       var sStart = (sPage - 1) * sp;
@@ -1801,7 +1949,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     }
 
     if (id === 'panel_subpracas_modal') {
-      var subs = (sub.topSubpracas || []).slice(0, isCompact ? 5 : 6);
+      var subs = (sub.topSubpracas || []).slice(0, halfH ? 4 : (isCompact ? 5 : 6));
       maxV = 1;
       for (i = 0; i < subs.length; i++) {
         var sv = subs[i].lib || subs[i].env;
@@ -1827,7 +1975,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     }
 
     if (id === 'panel_funil_etapas') {
-      var stages = funnel.slice(0, isCompact ? 5 : 7);
+      var stages = funnel.slice(0, halfH ? 4 : (isCompact ? 5 : 7));
       maxV = 1;
       var totF = 0;
       for (i = 0; i < funnel.length; i++) totF += funnel[i].count;
@@ -1848,7 +1996,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
     }
 
     if (id === 'panel_feed_recente') {
-      var lim = isCompact ? 4 : isExpanded ? 8 : 6;
+      var lim = halfH ? 3 : (isCompact ? 4 : isExpanded ? 8 : 6);
       var evHtml = '<div class="list-stack">';
       for (i = 0; i < Math.min(lim, recent.length); i++) {
         var ev = recent[i];
@@ -1890,7 +2038,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
       }
       mHtml += '</div>';
       return wrapPanel(surface, accent, variant,
-        renderPanelHdr('Consolidado do M\\u00eas', esc(mo.monthKey) + ' \\u00b7 Dia ' + mo.diasDecorridos + ' de ' + mo.diasNoMes, renderRadialGauge(mo.totais.taxaLib, 52, theme.secondary, theme.isLight)) +
+        renderPanelHdr('Consolidado do M\\u00eas', esc(mo.monthKey) + ' \\u00b7 Dia ' + mo.diasDecorridos + ' de ' + mo.diasNoMes, renderRadialGauge(mo.totais.taxaLib, halfH ? 36 : 52, theme.secondary, theme.isLight)) +
         '<div class="card-body">' + mHtml + '</div>'
       );
     }
@@ -1911,8 +2059,8 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
       }
       lHtml += '</div>';
       return wrapPanel(surface, accent, variant,
-        renderPanelHdr('Velocidade de Libera\\u00e7\\u00e3o', 'Tempo envio \\u2192 liberado (30 dias)', renderRadialGauge(lt.sameDayPct, 54, theme.secondary, theme.isLight)) +
-        '<div class="card-body">' + (isCompact ? '' : ltSummary) + lHtml + '</div>'
+        renderPanelHdr('Velocidade de Libera\\u00e7\\u00e3o', 'Tempo envio \\u2192 liberado (30 dias)', renderRadialGauge(lt.sameDayPct, halfH ? 36 : 54, theme.secondary, theme.isLight)) +
+        '<div class="card-body">' + ((isCompact || halfH) ? '' : ltSummary) + lHtml + '</div>'
       );
     }
 
@@ -2063,21 +2211,17 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
       kpiHtml = '<div class="' + kOuterCls + '"><section class="kpi-grid" style="grid-template-columns:' + kCols + '">' + kCards + '</section></div>';
     }
 
-    // 12-Col Panels Grid
-    var totalCols = 0;
-    var twoRows = false;
-    for (var si = 0; si < slots.length; si++) {
-      totalCols += slots[si].colSpan || 4;
-      if (slots[si].rowSpan === 2) twoRows = true;
-    }
-    if (totalCols > 12) twoRows = true;
+    // 12-Col Panels Grid (com auto-detecção real de linhas e proteção contra 3ª linha cortada)
+    var gridUsage = simulateGridRowsEs5(slots);
+    var twoRows = gridUsage.rows > 1 || gridUsage.hasRowSpan2;
 
     var panelsHtml = '<div class="panels-wrap ' + (twoRows ? 'rows-2' : 'rows-1') + '">';
     for (var pi = 0; pi < slots.length; pi++) {
       var sl = slots[pi];
       var cSpan = sl.colSpan || 4;
       var rSpan = twoRows && sl.rowSpan === 2 ? 2 : 1;
-      panelsHtml += '<div class="card-slot span-' + cSpan + ' rspan-' + rSpan + '">' + renderPanel(sl, data, cfg.surfaceStyle, theme, cfg.cardTopAccent) + '</div>';
+      var isHalfH = Boolean(twoRows && rSpan === 1);
+      panelsHtml += '<div class="card-slot span-' + cSpan + ' rspan-' + rSpan + '">' + renderPanel(sl, data, cfg.surfaceStyle, theme, cfg.cardTopAccent, isHalfH) + '</div>';
     }
     panelsHtml += '</div>';
 
@@ -2103,7 +2247,7 @@ body.theme-arctic-light .ambient-wm.subtle,#tv-root.theme-arctic-light .ambient-
         '</footer>';
     }
 
-    var bodyCls = 'tv-body density-' + cfg.density;
+    var bodyCls = 'tv-body density-' + cfg.density + (twoRows ? ' has-two-rows' : '');
 
     root.innerHTML =
       headerHtml +

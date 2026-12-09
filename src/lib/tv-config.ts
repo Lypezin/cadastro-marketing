@@ -498,6 +498,123 @@ export const TV_PANEL_CATALOG: TvPanelMeta[] = [
   },
 ];
 
+export interface TvCapacityRules {
+  maxKpis: number;
+  maxPanels: number;
+  maxCols: number;
+  maxRows: 1 | 2;
+  label: string;
+}
+
+export const TV_CAPACITY_BY_SCALE: Record<TvFontScale, TvCapacityRules> = {
+  normal: { maxKpis: 6, maxPanels: 6, maxCols: 24, maxRows: 2, label: 'Até 6 cards · 2 linhas' },
+  large: { maxKpis: 5, maxPanels: 4, maxCols: 24, maxRows: 2, label: 'Até 4 cards · 2 linhas' },
+  xlarge: { maxKpis: 4, maxPanels: 4, maxCols: 24, maxRows: 2, label: 'Até 4 cards · 2 linhas' },
+  tv40: { maxKpis: 4, maxPanels: 3, maxCols: 12, maxRows: 1, label: 'TV ≤40″ · até 3 cards em 1 linha' },
+};
+
+export function getTvCapacity(fontScale: TvFontScale): TvCapacityRules {
+  return TV_CAPACITY_BY_SCALE[fontScale] || TV_CAPACITY_BY_SCALE.normal;
+}
+
+export interface SlideGridUsage {
+  totalCells: number;
+  rows: number;
+  hasRowSpan2: boolean;
+  overflows: boolean;
+}
+
+export function computeSlideGridUsage(slots: TvPanelSlot[], maxRows: 1 | 2 = 2): SlideGridUsage {
+  if (!slots.length) {
+    return { totalCells: 0, rows: 1, hasRowSpan2: false, overflows: false };
+  }
+  const hasRowSpan2 = slots.some((s) => s.rowSpan === 2);
+  let totalCells = 0;
+  // Simula grid-auto-flow: dense em 12 colunas para detectar quebras reais de linha
+  const occupied: boolean[][] = [];
+  const ensureRow = (r: number) => {
+    while (occupied.length <= r) occupied.push(new Array<boolean>(12).fill(false));
+  };
+  let usedRows = 1;
+
+  for (const s of slots) {
+    const cs = Math.min(12, Math.max(1, s.colSpan || 4));
+    const rs = s.rowSpan === 2 ? 2 : 1;
+    totalCells += cs * rs;
+    let placed = false;
+    for (let r = 0; !placed && r < 12; r++) {
+      for (let c = 0; c <= 12 - cs; c++) {
+        let ok = true;
+        for (let dr = 0; dr < rs && ok; dr++) {
+          ensureRow(r + dr);
+          for (let dc = 0; dc < cs; dc++) {
+            if (occupied[r + dr][c + dc]) {
+              ok = false;
+              break;
+            }
+          }
+        }
+        if (ok) {
+          for (let dr = 0; dr < rs; dr++) {
+            for (let dc = 0; dc < cs; dc++) {
+              occupied[r + dr][c + dc] = true;
+            }
+          }
+          if (r + rs > usedRows) usedRows = r + rs;
+          placed = true;
+          break;
+        }
+      }
+    }
+  }
+
+  const maxCols = maxRows * 12;
+  return {
+    totalCells,
+    rows: usedRows,
+    hasRowSpan2,
+    overflows: usedRows > maxRows || totalCells > maxCols,
+  };
+}
+
+function isWideVisualPanel(id: TvPanelId): boolean {
+  return id === 'panel_evolucao_7d' || id === 'panel_heatmap';
+}
+
+export function autoBalanceSlideSlots(
+  slots: TvPanelSlot[],
+  maxRows: 1 | 2 = 2
+): TvPanelSlot[] {
+  const n = slots.length;
+  if (n === 0) return [];
+  let spans: TvPanelSpan[];
+  if (n === 1) {
+    spans = [12];
+  } else if (n === 2) {
+    if (isWideVisualPanel(slots[0].id) && !isWideVisualPanel(slots[1].id)) {
+      spans = [8, 4];
+    } else if (isWideVisualPanel(slots[1].id) && !isWideVisualPanel(slots[0].id)) {
+      spans = [4, 8];
+    } else {
+      spans = [6, 6];
+    }
+  } else if (n === 3) {
+    spans = [4, 4, 4];
+  } else if (n === 4) {
+    spans = maxRows === 1 ? [3, 3, 3, 3] : [6, 6, 6, 6];
+  } else if (n === 5) {
+    spans = [4, 4, 4, 6, 6];
+  } else {
+    spans = [4, 4, 4, 4, 4, 4];
+  }
+
+  return slots.map((s, idx) => ({
+    ...s,
+    colSpan: spans[idx] ?? 4,
+    rowSpan: 1,
+  }));
+}
+
 export function defaultKpiSlot(id: TvKpiId): TvKpiSlot {
   return {
     id,
@@ -949,25 +1066,40 @@ export function sanitizeTvConfig(raw: unknown): TvConfig {
   const headerStyle: TvHeaderStyle =
     obj.headerStyle === 'compact' || obj.headerStyle === 'minimal' ? obj.headerStyle : 'editorial';
 
-  const rawKpiIds = Array.isArray(obj.kpis)
-    ? Array.from(new Set(obj.kpis.filter((k): k is TvKpiId => typeof k === 'string' && VALID_KPI_IDS.has(k)))).slice(0, 6)
-    : DEFAULT_TV_CONFIG.kpis;
+  const cap = getTvCapacity(fontScale);
 
-  const kpiSlots = sanitizeKpiSlots(obj.kpiSlots, rawKpiIds);
+  const rawKpiIds = Array.isArray(obj.kpis)
+    ? Array.from(new Set(obj.kpis.filter((k): k is TvKpiId => typeof k === 'string' && VALID_KPI_IDS.has(k)))).slice(0, cap.maxKpis)
+    : DEFAULT_TV_CONFIG.kpis.slice(0, cap.maxKpis);
+
+  const kpiSlots = sanitizeKpiSlots(obj.kpiSlots, rawKpiIds).slice(0, cap.maxKpis);
   const kpis = kpiSlots.map((k) => k.id);
 
   const legacySlide1 = Array.isArray(obj.slide1Panels)
-    ? Array.from(new Set(obj.slide1Panels.filter((p): p is TvPanelId => typeof p === 'string' && VALID_PANEL_IDS.has(p)))).slice(0, 6)
-    : DEFAULT_TV_CONFIG.slide1Panels;
+    ? Array.from(new Set(obj.slide1Panels.filter((p): p is TvPanelId => typeof p === 'string' && VALID_PANEL_IDS.has(p)))).slice(0, cap.maxPanels)
+    : DEFAULT_TV_CONFIG.slide1Panels.slice(0, cap.maxPanels);
 
   const legacySlide2 = Array.isArray(obj.slide2Panels)
-    ? Array.from(new Set(obj.slide2Panels.filter((p): p is TvPanelId => typeof p === 'string' && VALID_PANEL_IDS.has(p)))).slice(0, 6)
+    ? Array.from(new Set(obj.slide2Panels.filter((p): p is TvPanelId => typeof p === 'string' && VALID_PANEL_IDS.has(p)))).slice(0, cap.maxPanels)
     : [];
 
-  const slide1Slots = sanitizeSlots(obj.slide1Slots, legacySlide1);
-  const slide2Slots = sanitizeSlots(obj.slide2Slots, legacySlide2);
+  const normalizeSlide = (slots: TvPanelSlot[]): TvPanelSlot[] => {
+    const trimmed = slots.slice(0, cap.maxPanels);
+    if (!trimmed.length) return [];
+    const usage = computeSlideGridUsage(trimmed, cap.maxRows);
+    if (usage.overflows || (cap.maxRows === 1 && usage.hasRowSpan2)) {
+      return autoBalanceSlideSlots(trimmed, cap.maxRows);
+    }
+    return trimmed;
+  };
 
-  const finalSlide1 = slide1Slots.length > 0 ? slide1Slots : DEFAULT_TV_CONFIG.slide1Slots;
+  const slide1Slots = normalizeSlide(sanitizeSlots(obj.slide1Slots, legacySlide1));
+  const slide2Slots = normalizeSlide(sanitizeSlots(obj.slide2Slots, legacySlide2));
+
+  const finalSlide1 =
+    slide1Slots.length > 0
+      ? slide1Slots
+      : normalizeSlide(DEFAULT_TV_CONFIG.slide1Slots);
   const requestedMode = obj.mode === 'single' ? 'single' : 'carousel';
   const mode: 'carousel' | 'single' = slide2Slots.length === 0 ? 'single' : requestedMode;
 

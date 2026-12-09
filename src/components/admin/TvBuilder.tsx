@@ -34,13 +34,17 @@ import {
   TV_SECONDARY_SWATCHES,
   TV_SPAN_OPTIONS,
   TV_THEME_CATALOG,
+  autoBalanceSlideSlots,
+  computeSlideGridUsage,
   defaultKpiSlot,
+  getTvCapacity,
   type TvBgIntensity,
   type TvBgMotion,
   type TvBgPattern,
   type TvBorderStyle,
   type TvCardRadius,
   type TvConfig,
+  type TvFontScale,
   type TvKpiColorMode,
   type TvKpiId,
   type TvKpiSize,
@@ -676,11 +680,13 @@ export function TvBuilder({
     );
   };
 
+  const cap = getTvCapacity(cfg.fontScale);
+
   const addPanelToSlide = (slide: 1 | 2, id: TvPanelId) => {
     const meta = panelMetaMap[id];
     updateSlideSlots(slide, (slots) => {
-      if (slots.some((s) => s.id === id) || slots.length >= 6) return slots;
-      return [
+      if (slots.some((s) => s.id === id) || slots.length >= cap.maxPanels) return slots;
+      const next: TvPanelSlot[] = [
         ...slots,
         {
           id,
@@ -690,15 +696,18 @@ export function TvBuilder({
           accent: 'brand',
         },
       ];
+      return autoBalanceSlideSlots(next, cap.maxRows);
     });
     setActiveSlide(slide);
     setSelectedId(id);
+    setSelectedKpiId(null);
   };
 
   const removePanel = (slide: 1 | 2, id: TvPanelId) => {
     updateSlideSlots(slide, (slots) => {
       if (slide === 1 && slots.length <= 1) return slots;
-      return slots.filter((s) => s.id !== id);
+      const next = slots.filter((s) => s.id !== id);
+      return autoBalanceSlideSlots(next, cap.maxRows);
     });
     if (selectedId === id) setSelectedId(null);
   };
@@ -744,14 +753,18 @@ export function TvBuilder({
     const toSlide = fromSlide === 1 ? 2 : 1;
     setSaveError(null);
     setCfg((prev) => {
+      const pCap = getTvCapacity(prev.fontScale);
       const fromKey = fromSlide === 1 ? 'slide1Slots' : 'slide2Slots';
       const toKey = toSlide === 1 ? 'slide1Slots' : 'slide2Slots';
       if (fromSlide === 1 && prev.slide1Slots.length <= 1) return prev;
-      if (prev[toKey].some((s) => s.id === id) || prev[toKey].length >= 6) return prev;
+      if (prev[toKey].some((s) => s.id === id) || prev[toKey].length >= pCap.maxPanels) return prev;
       const item = prev[fromKey].find((s) => s.id === id);
       if (!item) return prev;
-      const nextFrom = prev[fromKey].filter((s) => s.id !== id);
-      const nextTo = [...prev[toKey], item];
+      const nextFrom = autoBalanceSlideSlots(
+        prev[fromKey].filter((s) => s.id !== id),
+        pCap.maxRows
+      );
+      const nextTo = autoBalanceSlideSlots([...prev[toKey], item], pCap.maxRows);
       const nextSlide2 = toSlide === 2 ? nextTo : nextFrom;
       return syncMirrorPanels({
         ...prev,
@@ -762,14 +775,44 @@ export function TvBuilder({
     });
   };
 
+  const handleFontScaleChange = (fontScale: TvFontScale) => {
+    setSaveError(null);
+    setCfg((prev) => {
+      const nextCap = getTvCapacity(fontScale);
+      const curKpis = prev.kpiSlots?.length ? prev.kpiSlots : prev.kpis.map(defaultKpiSlot);
+      const nextKpiSlots = curKpis.slice(0, nextCap.maxKpis);
+      const fitSlide = (slots: TvPanelSlot[]) => {
+        const trimmed = slots.slice(0, nextCap.maxPanels);
+        if (!trimmed.length) return [];
+        const u = computeSlideGridUsage(trimmed, nextCap.maxRows);
+        if (u.overflows || (nextCap.maxRows === 1 && u.hasRowSpan2)) {
+          return autoBalanceSlideSlots(trimmed, nextCap.maxRows);
+        }
+        return trimmed;
+      };
+      const nextS1 = fitSlide(prev.slide1Slots);
+      const nextS2 = fitSlide(prev.slide2Slots);
+      return syncMirrorPanels({
+        ...prev,
+        fontScale,
+        kpiSlots: nextKpiSlots,
+        kpis: nextKpiSlots.map((k) => k.id),
+        slide1Slots: nextS1,
+        slide2Slots: nextS2,
+      });
+    });
+  };
+
   const toggleKpi = (id: TvKpiId) => {
     setSaveError(null);
     setCfg((prev) => {
+      const pCap = getTvCapacity(prev.fontScale);
       const current = prev.kpiSlots?.length ? prev.kpiSlots : prev.kpis.map(defaultKpiSlot);
       const exists = current.some((k) => k.id === id);
+      if (!exists && current.length >= pCap.maxKpis) return prev;
       const nextSlots = exists
         ? current.filter((k) => k.id !== id)
-        : [...current, defaultKpiSlot(id)].slice(0, 6);
+        : [...current, defaultKpiSlot(id)].slice(0, pCap.maxKpis);
       return syncMirrorPanels({
         ...prev,
         kpiSlots: nextSlots,
@@ -860,8 +903,8 @@ export function TvBuilder({
     handleSave(DEFAULT_TV_CONFIG);
   };
 
-  const totalCols = currentSlots.reduce((s, item) => s + item.colSpan, 0);
-  const needsTwoRows = totalCols > 12 || currentSlots.some((s) => s.rowSpan === 2);
+  const gridUsage = computeSlideGridUsage(currentSlots, cap.maxRows);
+  const needsTwoRows = gridUsage.rows > 1 || gridUsage.hasRowSpan2;
 
   const availablePanels = TV_PANEL_CATALOG.filter((p) => {
     if (currentSlots.some((s) => s.id === p.id)) return false;
@@ -1370,11 +1413,14 @@ export function TvBuilder({
               </div>
 
               <div className="min-w-0 space-y-2">
-                <div className="text-xs text-zinc-400">Tamanho da Fonte na TV</div>
+                <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                  <span>Tamanho da Fonte na TV</span>
+                  <span className="font-mono text-[10px] text-zinc-500">{cap.label}</span>
+                </div>
                 <SegmentedControl
                   layoutId="tv-font-scale"
                   value={cfg.fontScale}
-                  onChange={(fontScale) => setCfg((p) => ({ ...p, fontScale }))}
+                  onChange={handleFontScaleChange}
                   options={[
                     { value: 'normal', label: 'Padrão' },
                     { value: 'large', label: 'Grande' },
@@ -1591,15 +1637,23 @@ export function TvBuilder({
                 type="button"
                 onClick={() => {
                   setSaveError(null);
-                  setCfg((prev) =>
-                    syncMirrorPanels({
+                  setCfg((prev) => {
+                    const prevCap = getTvCapacity(prev.fontScale);
+                    const needsNormalScale =
+                      !preset.layout.fontScale &&
+                      (preset.layout.slide1Slots.length > prevCap.maxPanels ||
+                        preset.layout.slide2Slots.length > prevCap.maxPanels ||
+                        preset.layout.kpis.length > prevCap.maxKpis ||
+                        computeSlideGridUsage(preset.layout.slide1Slots, prevCap.maxRows).overflows);
+                    const nextFontScale = preset.layout.fontScale ?? (needsNormalScale ? 'normal' : prev.fontScale);
+                    return syncMirrorPanels({
                       ...prev,
                       ...preset.layout,
-                      fontScale: preset.layout.fontScale ?? prev.fontScale,
+                      fontScale: nextFontScale,
                       kpiSlots:
                         preset.layout.kpiSlots ?? preset.layout.kpis.map((id) => defaultKpiSlot(id)),
-                    })
-                  );
+                    });
+                  });
                   setActiveSlide(1);
                   setSelectedKpiId(null);
                   setSelectedId(preset.layout.slide1Slots[0]?.id ?? null);
@@ -1666,16 +1720,38 @@ export function TvBuilder({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-400">
-            <span className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1">
-              {totalCols} col · {needsTwoRows ? '2 linhas' : '1 linha'}
+            <span className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 text-zinc-300">
+              {currentSlots.length}/{cap.maxPanels} cards · {gridUsage.totalCells}/{cap.maxCols} col · {gridUsage.rows} {gridUsage.rows === 1 ? 'linha' : 'linhas'}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 text-zinc-300">
+            {currentSlots.length > 0 && (
               <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: cfg.primaryColor }}
-              />
-              {activeTheme.name} · {activeBgMeta.label}
-            </span>
+                className={cn(
+                  'rounded border px-2 py-1 text-[10px] font-semibold',
+                  gridUsage.overflows
+                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                )}
+              >
+                {gridUsage.overflows ? 'Excede a tela' : 'Encaixe perfeito'}
+              </span>
+            )}
+            {currentSlots.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateSlideSlots(activeSlide, (slots) => autoBalanceSlideSlots(slots, cap.maxRows))
+                }
+                className={cn(
+                  'rounded border px-2.5 py-1 text-[10px] font-semibold transition',
+                  gridUsage.overflows
+                    ? 'border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                    : 'border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:border-white/25 hover:bg-white/[0.08]'
+                )}
+                title="Distribui automaticamente as colunas de todos os cards deste slide para caber 100% na TV"
+              >
+                Auto-ajustar grade
+              </button>
+            )}
           </div>
         </div>
 
@@ -2271,20 +2347,29 @@ export function TvBuilder({
               </div>
 
               <div className="min-w-0 space-y-1.5">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Altura do Card
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  <span>Altura do Card</span>
+                  {cap.maxRows === 1 && (
+                    <span className="normal-case text-amber-400">1 linha fixa na TV ≤40″</span>
+                  )}
                 </div>
-                <SegmentedControl
-                  layoutId="slot-rowspan"
-                  value={String(selectedSlot.rowSpan) as '1' | '2'}
-                  onChange={(v) =>
-                    updateSlotProps(selectedSlot.id, { rowSpan: Number(v) as TvPanelRowSpan })
-                  }
-                  options={[
-                    { value: '1', label: '1× Padrão' },
-                    { value: '2', label: '2× Destaque' },
-                  ]}
-                />
+                {cap.maxRows === 1 ? (
+                  <div className="rounded-lg border border-white/[0.07] bg-[#121216] px-3 py-1.5 text-[11px] text-zinc-400">
+                    1× Padrão (altura cheia para máxima legibilidade)
+                  </div>
+                ) : (
+                  <SegmentedControl
+                    layoutId="slot-rowspan"
+                    value={String(selectedSlot.rowSpan) as '1' | '2'}
+                    onChange={(v) =>
+                      updateSlotProps(selectedSlot.id, { rowSpan: Number(v) as TvPanelRowSpan })
+                    }
+                    options={[
+                      { value: '1', label: '1× Padrão' },
+                      { value: '2', label: '2× Destaque' },
+                    ]}
+                  />
+                )}
               </div>
 
               <div className="min-w-0 space-y-1.5">
@@ -2332,7 +2417,7 @@ export function TvBuilder({
         <div className="mt-5 min-w-0 border-t border-white/[0.07] pt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-              Biblioteca de Módulos · Adicionar ao Slide 0{activeSlide} ({currentSlots.length}/6)
+              Biblioteca de Módulos · Adicionar ao Slide 0{activeSlide} ({currentSlots.length}/{cap.maxPanels})
             </span>
             <SegmentedControl
               layoutId="lib-cat"
@@ -2348,9 +2433,9 @@ export function TvBuilder({
             />
           </div>
 
-          {currentSlots.length >= 6 ? (
-            <p className="text-xs text-zinc-500">
-              Limite de 6 cards no Slide 0{activeSlide} atingido. Remova um ou adicione no outro slide.
+          {currentSlots.length >= cap.maxPanels ? (
+            <p className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-200/90">
+              Limite de {cap.maxPanels} cards no Slide 0{activeSlide} ({cap.label}) atingido para manter tudo 100% visível sem corte. Remova um card, adicione no Slide 0{activeSlide === 1 ? 2 : 1} ou ajuste o tamanho da fonte.
             </p>
           ) : availablePanels.length === 0 ? (
             <p className="text-xs text-zinc-500">
@@ -2388,16 +2473,17 @@ export function TvBuilder({
           <div>
             <h3 className="text-sm font-semibold text-white">Indicadores da Faixa de KPIs (Cards de Cima)</h3>
             <p className="text-xs text-zinc-500">
-              Escolha até 6 indicadores entre os {TV_KPI_CATALOG.length} disponíveis e clique em qualquer KPI no preview acima (ou no botão Editar) para ajustar largura, estilo, cor e título.
+              Escolha até {cap.maxKpis} indicadores ({cap.label}) entre os {TV_KPI_CATALOG.length} disponíveis e clique em qualquer KPI no preview acima (ou em Editar) para ajustar largura, estilo, cor e título.
             </p>
           </div>
-          <span className="font-mono text-xs text-zinc-400">{cfg.kpis.length} / 6 ativos</span>
+          <span className="font-mono text-xs text-zinc-400">{cfg.kpis.length} / {cap.maxKpis} ativos</span>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {TV_KPI_CATALOG.map((k) => {
             const idx = cfg.kpis.indexOf(k.id);
             const active = idx >= 0;
+            const atKpiLimit = !active && cfg.kpis.length >= cap.maxKpis;
             return (
               <div
                 key={k.id}
@@ -2405,7 +2491,9 @@ export function TvBuilder({
                   'flex min-w-0 flex-col justify-between rounded-xl border p-3.5 transition',
                   active
                     ? 'border-[#0A66FF]/40 bg-[#0A66FF]/[0.06]'
-                    : 'border-white/[0.07] bg-[#0D0D10]'
+                    : atKpiLimit
+                      ? 'border-white/[0.05] bg-[#0B0B0E] opacity-55'
+                      : 'border-white/[0.07] bg-[#0D0D10]'
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -2421,9 +2509,11 @@ export function TvBuilder({
                   </div>
                   <button
                     type="button"
+                    disabled={atKpiLimit}
                     onClick={() => toggleKpi(k.id)}
+                    title={atKpiLimit ? `Limite de ${cap.maxKpis} KPIs atingido para o tamanho de fonte atual` : undefined}
                     className={cn(
-                      'shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition',
+                      'shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40',
                       active
                         ? 'bg-[#0A66FF] text-white'
                         : 'border border-white/[0.1] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]'
